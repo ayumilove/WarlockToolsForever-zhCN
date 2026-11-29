@@ -1,8 +1,8 @@
 # WoW Forever 术士助手（zhCN 汉化增强版）
 
 魔兽世界：无限（WoW Forever）可用的术士工具插件汉化增强包。基于 Dyre 的
-[WarlockToolsForever](https://github.com/jbedworth/WarlockToolsForever) v1.14.0、
-DyresDebuffTracker v1.8.0 与 DyresToolkit v2.18.0，界面与通报已汉化，
+[WarlockToolsForever](https://github.com/jbedworth/WarlockToolsForever) v1.15.0、
+DyresDebuffTracker v1.8.5 与 DyresToolkit v2.21.0，界面与通报已汉化，
 并增强了灵魂石/治疗石体验与 Debuff 追踪。
 
 非官方汉化版，与原作者无隶属关系；原版功能与代码版权归 Dyre（John Bedworth），
@@ -12,7 +12,7 @@ MIT 许可，各插件目录内附原始 LICENSE。
 
 持续伤害追踪（含姓名板圆点、伤害预测、智能诅咒）与控制条（宏、恐惧/放逐通报）
 已由上游移到 **Dyre's Debuff Tracker**。本包里的 WTF 设置页保留原来的
-“持续伤害追踪 / 持续伤害 / 控制”位置；WTF 1.14.0 起直接内嵌 DDT 的设置行
+“持续伤害追踪 / 持续伤害 / 控制”位置；WTF 1.15.0 起直接内嵌 DDT 的设置行
 （旧版 Toolkit 下显示为跳转按钮）。因此 **DyresDebuffTracker 现在是必需依赖**。
 本仓库里的 DDT 与 DyresToolkit 已完整汉化，并加入了下面列出的增强。
 
@@ -20,11 +20,11 @@ MIT 许可，各插件目录内附原始 LICENSE。
 
 | 文件夹 | 版本 | 说明 |
 | --- | --- | --- |
-| `WarlockToolsForever/` | 1.14.0-fork.1 | 汉化增强版：碎片管理（含右键裁剪）、石头按钮、团队通报 |
-| `DyresToolkit/` | 2.18.0-fork.1 | **必需依赖**：汉化；追踪条悬停金色连线 |
-| `DyresDebuffTracker/` | 1.8.0-fork.1 | **必需依赖**：汉化；DoT/放逐快结束提醒、法师深冬之寒冰弧 |
-| `DyresShieldsUp/` | 1.6.0 | 可选：护盾剩余量新月条；未改动 |
-| `DyresBuffReminders/` | 1.15.0 | 可选：职业增益提醒、冷却与触发提示；未改动 |
+| `WarlockToolsForever/` | 1.15.0-fork.1 | 汉化增强版：碎片管理（含右键裁剪）、石头按钮（法术石/火焰石就绪发光）、团队通报 |
+| `DyresToolkit/` | 2.21.0-fork.1 | **必需依赖**：汉化；追踪条悬停金色连线 |
+| `DyresDebuffTracker/` | 1.8.5-fork.1 | **必需依赖**：汉化；DoT/放逐快结束提醒、法师深冬之寒冰弧 |
+| `DyresShieldsUp/` | 1.8.0 | 可选：护盾剩余量新月条；未改动 |
+| `DyresBuffReminders/` | 1.16.1 | 可选：职业增益提醒、冷却与触发提示；未改动 |
 
 法师的深冬之寒层数“音阶”提示需要 **Dyre's Sounds**（`DyresSounds`）。
 它没有打包在本仓库里（音效文件较大），请从 CurseForge 安装；
@@ -49,7 +49,7 @@ MIT 许可，各插件目录内附原始 LICENSE。
 - 宏名（`! Healthstone` 等）、斜杠命令与调试输出保持英文，便于脚本引用。
 - 中文文案为魔女口吻，不含插件署名。
 
-增强（`X-WTF-Fork: 1.14.0-fork.1`）：
+增强（`X-WTF-Fork: 1.15.0-fork.1`）：
 
 - **给自己绑灵魂石不再通报**，也不再提示“你的灵魂石已结束”；`/wtf stones`
   仍可查看自己灵魂石的剩余时间。不会再覆盖已给其他玩家的灵魂石记录。
@@ -64,16 +64,17 @@ MIT 许可，各插件目录内附原始 LICENSE。
   用上这块治疗石”。
 - **碎片计数器右键裁剪**：一键删除超出上限的灵魂碎片；副本内被游戏拒绝时
   改为离开副本后补删（上游 1.12 功能，已汉化）。
-- 1.14.0 上游功能全部保留：设置页“直通”DDT / DBR / Shields Up 的设置行
+- 1.15.0 上游功能全部保留：设置页“直通”DDT / DBR / Shields Up 的设置行
   （需要 Toolkit 2.17+；插件未装时显示介绍框），石头栏可排成一行或一列
-  （需要 Toolkit 2.18），登录欢迎语仍由 DyresToolkit 统一管理。
+  （需要 Toolkit 2.21），法术石/火焰石按钮与就绪发光，登录欢迎语仍由
+  DyresToolkit 统一管理。
 
 ## DyresDebuffTracker / DyresToolkit 汉化
 
 - 与 WTF 同一套 `Locales.lua` → `DDT.T()` / `ns.T()` 查表方案，
   `GetLocale() == "zhCN"` 时生效；缺词条回落英文。
-- DDT 263 条、Toolkit 336 条中文词条，0 缺失；设置页、追踪条、控制条、
-  姓名板文案、`/ddt` 命令提示均已覆盖。
+- DDT 258/263 条（汉化版/增强版）、Toolkit 372 条中文词条，0 缺失；设置页、
+  追踪条、控制条、姓名板文案、命名配置与 `/ddt` 命令提示均已覆盖；WTF 330 条。
 - 法术名保持客户端原文（`ClassData` 的 label），在显示时再翻译，
   确保与 Forever 中文客户端的法术名一致。
 - 调试输出、引擎字符串、宏名保留英文。
@@ -95,8 +96,24 @@ MIT 许可，各插件目录内附原始 LICENSE。
 追踪条“目标/焦点”标签、点名字选怪、悬停金线、追踪条本地化）已随功能一起
 移到 DyresDebuffTracker，并在本仓库的 DDT 中汉化、补回提醒与金线。
 
-## 上游新功能（WTF 1.14.0 / DDT 1.8.0 / Toolkit 2.18.0）
+## 上游新功能（WTF 1.15.0 / DDT 1.8.5 / Toolkit 2.21.0）
 
+- **通报不再带署名**（WTF 1.15.0、DDT 1.8.5）：默认通报改为纯文本；已保存的
+  旧默认值、导入值会自动识别并清洗掉“via …”，不会误判成自定义通报。
+- **法术石 / 火焰石按钮**（WTF 1.15.0 + Toolkit 2.21.0）：Stones 栏可显示对应
+  按钮，左键涂抹主手、右键制造；武器无石头且背包有时按钮发光。底层由 Toolkit
+  新增的 `MainHandEnchant` / `OnWeaponEnchantChanged` 检测主手附魔。
+- **命名配置**（Toolkit 2.19/2.20）：账号级配置档，可新建、切换、删除、复制、
+  导入；列表显示“本角色自己的配置”与各命名配置。角色名带姓氏的旧配置会自动
+  归并；2.19 测试版的单一共享配置迁移为 “Shared”。
+- **按钮栏战斗内外不透明度**（Toolkit 2.19）：每个按钮栏有“战斗外/战斗内”
+  两个不透明度滑条，鼠标悬停时至少 80%，战斗中也不会点到看不见的按钮。
+- **短描边标签**（Toolkit 2.20）：未锁定时标签只显示“插件缩写: 名字”
+  （WTF / DDT / DBR…），贴边时自动改为角落对齐；拖动说明改为悬停提示。
+- **恐惧多目标时长**（Toolkit 2.21）：恐惧各等级 10/15/20 秒，控制条按施法
+  估算（带“~”标记），并能识别焦点与列表里的同一只怪。
+- **霜冻姓名板修复**（DDT 1.8.5）：姓名板单位过滤更严格，重算阵营事件，
+  避免暴雪 UI 污染（taint）。
 - **设置页直通**（WTF 1.14.0，需 Toolkit 2.17+）：WTF 设置页里“持续伤害追踪 /
   持续伤害 / 控制 / Shields Up / 冷却提示音 / 触发 / 提醒”各页不再只有跳转
   按钮，而是直接显示所属 Dyre 插件的设置行，读写对方设置；对应插件未安装时
@@ -120,22 +137,22 @@ MIT 许可，各插件目录内附原始 LICENSE。
 - **法师：深冬之寒冰弧与层数音阶**（DDT，需冰霜天赋与 Dyre's Sounds）：冰弧仍在，
   每层点亮一段，可预览、调大小与高度；音阶每层响一声，第 5 层为收束音。
   Forever 客户端禁止战斗日志，音阶走游戏自带施法光环音效（固定音符）。
-- `DyresShieldsUp` 1.6.0 与 `DyresBuffReminders` 1.15.0 为上游原样，未做汉化，
+- `DyresShieldsUp` 1.8.0 与 `DyresBuffReminders` 1.16.1 为上游原样，未做汉化，
   可照常通过 CurseForge 更新。
 - 以上新功能均已汉化。
 
 ## 更新与兼容
 
 - 客户端：Forever（Interface 16001），简体中文客户端。
-- `## Version` 保持与上游一致（1.14.0 / 1.8.0 / 2.18.0），只用
+- `## Version` 保持与上游一致（1.15.0 / 1.8.5 / 2.21.0），只用
   `X-WTF-Fork` / `X-DDT-Fork` / `X-DTK-Fork` 标记本版本，避免被当成新版本
   反复覆盖。
-- WTF 1.14.0 的设置直通与石头栏布局需要 DyresToolkit 2.18.0；旧版 Toolkit
-  下会退回原来的跳转按钮与 WTF 自带石头栏。
+- WTF 1.15.0 的设置直通、石头栏布局与石头按钮发光需要 DyresToolkit 2.21.0；
+  旧版 Toolkit 下会退回原来的跳转按钮与 WTF 自带石头栏（无发光）。
 - **不要用 CurseForge 更新这三个插件**，会覆盖回英文原版。
   上游发新版时，以新上游为准重新合并汉化。
 - `DyresShieldsUp`、`DyresBuffReminders` 未改动，可以照常通过 CurseForge 更新；
-  但请保持 DBR 1.13.3 或更新（本包为 1.15.0）：1.13.3 起 DBR 把深冬之寒音阶
+  但请保持 DBR 1.13.3 或更新（本包为 1.16.1）：1.13.3 起 DBR 把深冬之寒音阶
   交给 DDT，旧版在 Forever 上可能和 DDT 同时响。
 - `DyresDebuffTracker`（以及 `DyresShieldsUp`）的 TOC 里把 `DyresSounds`
   列为可选依赖，没有它也能正常加载。

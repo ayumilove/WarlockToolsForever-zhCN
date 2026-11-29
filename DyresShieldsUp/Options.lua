@@ -122,6 +122,7 @@ end
 -- The switches above each kind of row.
 local UNDER_DISPLAY = {"enabled"}
 local UNDER_SOUND = {"enabled", "breakSound"}
+local UNDER_ICONS = {"enabled", "icons"}
 
 -- The gold default mark, as on the toolkit's own sliders (2.2.0).
 local function AddDefaultTick(slider, display)
@@ -153,12 +154,23 @@ local function SetSize(name, value)
     DSU.RefreshShield()
 end
 
+-- The Reset size row's name on a host page (John, 2026-11-27: one name per
+-- section, as WTF's Crowd Control page): "Shield display" with a toolkit
+-- that can rename the row (WIDGET_RESET_NAME); else the AddOn's title, as
+-- the toolkit's own row says.
+local function HostResetName(toolkit)
+    if toolkit and toolkit.WIDGET_RESET_NAME then
+        return SECTION_TITLE
+    end
+    return TITLE
+end
+
 -- The three size sliders and "Reset size" on a host page drawn before DSU's
 -- PLAYER_LOGIN has made the ring a widget, or with a toolkit whose
 -- AddWidgetSettings cannot rename its variables (sections version 1). The
 -- variables are the widget's own names through ctx.variable, as the
 -- toolkit's would be, on the same saved sizes.
-local function AddHostSizes(page, layout, ctx, display, note, watch)
+local function AddHostSizes(page, layout, ctx, display, note, watch, watchIcons)
     local variables = {}
     for _, name in ipairs(SIZE_NAMES) do
         local variable = ctx.variable(WIDGET_VARIABLE .. name:upper())
@@ -166,14 +178,16 @@ local function AddHostSizes(page, layout, ctx, display, note, watch)
         local setting = Proxy(page, variable, Settings.VarType.Number, SIZE_LABELS[name], display.DEFAULT_SCALE,
             function() return GetSize(name) end,
             function(value) SetSize(name, value) end)
+        local icons = name == "iconScale"
         local slider = GreyUnlessOwner(Settings.CreateSlider(page, setting,
             SliderOptions(display.SCALE_MIN, display.SCALE_MAX, display.SCALE_STEP), SIZE_TOOLTIPS[name] .. note),
-            display, UNDER_DISPLAY, watch)
+            display, icons and UNDER_ICONS or UNDER_DISPLAY, icons and watchIcons or watch)
         AddDefaultTick(slider, display)
     end
     if type(CreateSettingsButtonInitializer) == "function" and type(layout) == "table"
             and type(layout.AddInitializer) == "function" then
-        local reset = GreyUnlessOwner(CreateSettingsButtonInitializer(TITLE, "Reset size", function()
+        local reset = GreyUnlessOwner(CreateSettingsButtonInitializer(HostResetName(DSU.toolkit or DSU.Toolkit()),
+                "Reset size", function()
             for _, name in ipairs(SIZE_NAMES) do
                 SetSize(name, display.DEFAULT_SCALE)
             end
@@ -188,6 +202,26 @@ local function AddHostSizes(page, layout, ctx, display, note, watch)
             toolkit.GreyButtonLabel(reset)
         end
         layout:AddInitializer(reset)
+    end
+end
+
+-- Icon size greys with "Show shield icons" (lead, 2026-11-28). The
+-- toolkit's AddWidgetSettings gives every slider one predicate, so DSU finds
+-- its Icon size row in the page's layout (the client's public
+-- GetInitializers; Settings.CreateSlider adds each row there) by its
+-- variable and adds the switch's predicate and watch to that row only.
+local function GreyIconSize(layout, variable, display, watchIcons)
+    if type(layout) ~= "table" or type(layout.GetInitializers) ~= "function" then
+        return
+    end
+    for _, initializer in ipairs(layout:GetInitializers() or {}) do
+        local setting = type(initializer) == "table" and type(initializer.GetSetting) == "function"
+            and initializer:GetSetting()
+        if type(setting) == "table" and type(setting.GetVariable) == "function"
+                and setting:GetVariable() == variable then
+            GreyUnlessOwner(initializer, display, UNDER_ICONS, watchIcons)
+            return
+        end
     end
 end
 
@@ -212,6 +246,7 @@ local function BuildShieldSection(page, layout, ctx)
     -- "Shield display" is on its top page, under the same prefix).
     local watchDisplay = {V("DSU_SHIELD_ENABLED")}
     local watchSound = {V("DSU_SHIELD_ENABLED"), V("DSU_SHIELD_BREAK_SOUND")}
+    local watchIcons = {V("DSU_SHIELD_ENABLED"), V("DSU_SHIELD_ICONS")}
     if part ~= "rest" then
         GreyUnlessOwner(Flag(page, V("DSU_SHIELD_ENABLED"), SECTION_TITLE, "enabled", true,
             "A crescent beside your character that shows how much of your shield is left: full when it "
@@ -245,24 +280,34 @@ local function BuildShieldSection(page, layout, ctx)
     if type(dropdown.SetParentInitializer) == "function" then
         dropdown:SetParentInitializer(soundSwitch, function() return DSU.db.shield.breakSound end)
     end
+    -- Right above the sizes, so it sits by Icon size (a CurseForge player's
+    -- request; John, 2026-11-28: "I agree with this one").
+    GreyUnlessOwner(Flag(page, V("DSU_SHIELD_ICONS"), "Show shield icons", "icons", true,
+        "Shows the icon of each shield under the crescent." .. note), display, UNDER_DISPLAY, watchDisplay)
     local toolkit = DSU.toolkit or DSU.Toolkit()
     local renames = toolkit and type(toolkit.SETTINGS_SECTIONS_VERSION) == "number"
         and toolkit.SETTINGS_SECTIONS_VERSION >= 2
     if DSU.shieldWidget and (ctx.own or renames) then
         -- The ring is a widget: the toolkit's size sliders (from the center,
         -- with their default marks) and "Reset size"; on a host page with
-        -- the host's prefix (opts.variable, sections version 2).
+        -- the host's prefix (opts.variable, sections version 2) and the
+        -- section's name on the Reset row (opts.resetName; an older toolkit
+        -- ignores it and names the row "Dyre's Shields Up").
         toolkit.AddWidgetSettings(page, layout, DSU.shieldWidget, {
             labels = {scale = SIZE_LABELS.scale},
             tooltips = SIZE_TOOLTIPS,
             resetTooltip = RESET_TOOLTIP,
+            resetName = not ctx.own and SECTION_TITLE or nil,
             variable = not ctx.own and ctx.variable or nil,
             -- Sections version 3; an older toolkit ignores it.
             modify = function() return Allowed(display, UNDER_DISPLAY) end,
             watch = watchDisplay,
         })
+        local iconVariable = WIDGET_VARIABLE .. "ICONSCALE"
+        -- The toolkit's row already watches "Shield display".
+        GreyIconSize(layout, ctx.own and iconVariable or V(iconVariable), display, {V("DSU_SHIELD_ICONS")})
     elseif not ctx.own then
-        AddHostSizes(page, layout, ctx, display, note, watchDisplay)
+        AddHostSizes(page, layout, ctx, display, note, watchDisplay, watchIcons)
     else
         -- Another AddOn draws the ring, so this only keeps the saved size.
         local scale = Proxy(page, V("DSU_SHIELD_SCALE"), Settings.VarType.Number, SIZE_LABELS.scale,

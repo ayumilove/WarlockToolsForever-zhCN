@@ -10,8 +10,8 @@ local _, DDT = ...
 
 local enUS = {
     announce = {
-        untargeted = "%s! - via Dyre's Debuff Tracker",
-        targeted = "%s on >> %T <<%s - via Dyre's Debuff Tracker",
+        untargeted = "%s!",
+        targeted = "%s on >> %T <<%s",
     },
 }
 

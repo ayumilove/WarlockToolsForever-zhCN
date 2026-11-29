@@ -217,6 +217,8 @@ function ns.HandleCommand(message)
             or ns.T("Frames no longer snap to the grid."))
     elseif command == "minimap" then
         ns.SetMinimapShown(ns.db.minimap.hide == true)
+    elseif command == "weapon" and ns.ReportWeaponEnchant then
+        ns.ReportWeaponEnchant()
     elseif command == "debug" then
         -- Until reload: failing hooks of other AddOns are said in chat
         -- (HealthBars.lua), the ones so far first.
@@ -256,7 +258,7 @@ events:SetScript("OnEvent", function(self, event, name)
     -- (where its sections were before 2.16.0), then the Profile section.
     local category, layout = ns.HomeCategory()
     DyresToolkit.AddSettingsLink(category, layout, {addon = "DyresCombatTools",
-        name = ns.T("Threat, tank tools, and swing timer"), button = ns.T("Open"),
+        name = ns.T("Threat and Combat Tools"), button = ns.T("Open"),
         tooltip = ns.T("Dyre's Threat and Combat Tools: threat labels and sounds, tank tools, and the swing "
             .. "timer."),
         missing = ns.T("These are now in Dyre's Threat and Combat Tools: install it from CurseForge.")})

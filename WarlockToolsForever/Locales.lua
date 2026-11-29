@@ -14,13 +14,13 @@ local _, WTF = ...
 
 local enUS = {
     announceDefaults = {
-        summonGroupText = "The ritual hungers! Click the portal to drag >> %T << through the Twisting Nether - via Warlock Tools Forever (WTF)",
-        soulstoneGroupText = "A piece of >> %T <<'s soul now rests in my keeping. Death is merely an inconvenience - via Warlock Tools Forever (WTF)",
-        summonWhisperText = "Summoning you to %Z, since your sloth-like pace would get you there sometime next week. Accept the summon when it pops up (and tell me if it doesn't). Courtesy of Warlock Tools Forever (WTF)",
-        soulstoneWhisperText = "I've trapped a sliver of your soul in a stone. If you die, it drags you back to life right where you fell, so if you're going to die, die in a good spot. Courtesy of Warlock Tools Forever (WTF)",
-        healthstoneEmoteText = "crushes a Soul Shard and forges a Healthstone from the screaming essence within. - via Warlock Tools Forever (WTF)",
-        soulstoneEmoteText = "binds a captured soul into a Soulstone. Someone's afterlife just got an escape hatch. - via Warlock Tools Forever (WTF)",
-        healthstoneWhisperText = "Here, have a Healthstone. Some poor creature's essence gives you more health! Courtesy of Warlock Tools Forever (WTF)",
+        summonGroupText = "Summoning >> %T <<. Please click the portal.",
+        soulstoneGroupText = "Soulstone on >> %T <<.",
+        summonWhisperText = "Summoning you to %Z. Accept the summon when it pops up, and tell me if it doesn't.",
+        soulstoneWhisperText = "I put a Soulstone on you. If you die, you can come back to life right where you fell.",
+        healthstoneEmoteText = "creates a Healthstone.",
+        soulstoneEmoteText = "creates a Soulstone.",
+        healthstoneWhisperText = "Here's a Healthstone. Use it when your health runs low.",
         fearGroupText = "Fearing >> %T <<. Let it run; chase it and you bring friends - via Warlock Tools Forever (WTF)",
         banishGroupText = "Banishing >> %T << %M to the Twisting Nether. Hands off until it comes back - via Warlock Tools Forever (WTF)",
         enslaveGroupText = "Enslaving >> %T <<. It works for me now; leave my new pet alone - via Warlock Tools Forever (WTF)",
@@ -28,9 +28,6 @@ local enUS = {
     },
     announcePage = {
         title = "Announce",
-        help = "%T is the target's full name and %Z your zone. Press Enter to keep an edit, Escape to undo it. "
-            .. "Nothing is sent for yourself or for a cast that fails. The Fear and Banish announcements are on "
-            .. "the Control page, in Dyre's Debuff Tracker.",
         channelLabel = "Group messages go to",
         channelGroup = "Raid or party (nothing when alone)",
         channelSay = "Say (the game may block it outdoors)",
@@ -78,8 +75,6 @@ local zhCN = {
     },
     announcePage = {
         title = "通报",
-        help = "%T 是目标的全名，%Z 是你的区域。按回车保存修改，按 Esc 撤销。对自己施放或施放失败时不会发送任何"
-            .. "消息。恐惧与放逐的通报在 Dyre's Debuff Tracker 的控制页。",
         channelLabel = "团队消息发送到",
         channelGroup = "团队或小队（单人时不发送）",
         channelSay = "说（野外可能被系统拦截）",
@@ -115,6 +110,28 @@ WTF.L = WTF.LOCALES[type(GetLocale) == "function" and GetLocale() or "enUS"] or 
 -- Spell and item proper nouns never go through this table: WTF.SpellName and
 -- WTF.ItemName take them from the client, so they match its language exactly.
 local zhText = {
+    ["%T is your target's full name, and %Z is your zone. Press Enter to keep an edit, or Escape to undo it. "] =
+        "%T 是目标的完整名字，%Z 是你所在的区域。按回车保存修改，按 Esc 撤销。",
+    ["The Fear and Banish messages are on the %s page."] = "恐惧与放逐的通报在“%s”页面。",
+    ["Install Dyre's Debuff Tracker to get Fear and Banish messages too."] =
+        "安装 Dyre's Debuff Tracker 后也能获得恐惧与放逐的通报。",
+    ["The bar with your stone buttons."] = "带有你各色石头按钮的栏。",
+    ["Show a Spellstone button on the Stones bar that puts the stone on your weapon or creates one."] =
+        "在石头栏上显示法术石按钮：把法术石涂到武器上，或制造一个。",
+    ["Show a Firestone button on the Stones bar that puts the stone on your weapon or creates one."] =
+        "在石头栏上显示火焰石按钮：把火焰石涂到武器上，或制造一个。",
+    ["Glow when a stone is ready to apply"] = "石头可涂抹时发光",
+    ["Make the Spellstone or Firestone button glow when you carry that stone and your weapon has neither on."] =
+        "当你携带法术石或火焰石、而武器上两者都没涂时，让对应按钮发光。",
+    ["You do not know %s yet."] = "你还不会%s。",
+    ["No %s in your bags. Right-click to create one."] = "背包里没有%s。右键制造一个。",
+    ["Left-click: put %s on your main-hand weapon."] = "左键：把 %s 涂到主手武器上。",
+    ["Right-click: you learn %s at level %d."] = "右键：%d 级学会%s。",
+    ["Right-click deletes the Soul Shards above your limit."] = "右键删除超出上限的灵魂碎片。",
+    ["Spellstone"] = "法术石",
+    ["Firestone"] = "火焰石",
+    ["Create Spellstone"] = "制造法术石",
+    ["Create Firestone"] = "制造火焰石",
     -- Reused
     ["None"] = "无",
     ["you"] = "你",

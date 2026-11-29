@@ -346,14 +346,23 @@ end
 -- Chat messages longer than this are cut by the client.
 WTF.ANNOUNCE_MAX_LENGTH = 255
 
+-- Plain texts that never name the AddOn upstream (John, 2026-11-28); the
+-- Chinese ones keep their own voice (WTF.L.announceDefaults).
 WTF.ANNOUNCE_DEFAULTS = WTF.L.announceDefaults
 -- Saved copies of earlier defaults, never edited, become the new ones.
 local OLD_ANNOUNCE_DEFAULTS = {
-    summonGroupText = {"Summoning >> %T << click please", "Summoning >> %T << click please - via Warlock Tools Forever (WTF)"},
-    summonWhisperText = {"Summoning you to %Z now. Watch for the summon prompt and accept it. If it doesn't appear, tell me.", "Summoning you to %Z now. Watch for the summon prompt and accept it. If it doesn't appear, tell me. - via Warlock Tools Forever (WTF)"},
-    soulstoneGroupText = {"Soulstone on >> %T <<", "Soulstone on >> %T << - via Warlock Tools Forever (WTF)"},
-    soulstoneWhisperText = {"I've applied a soulstone to you, this means if you die, you can revive yourself where you fell. So, if you're going to die, die in a good spot.", "I've applied a soulstone to you, this means if you die, you can revive yourself where you fell. So, if you're going to die, die in a good spot. - via Warlock Tools Forever (WTF)"},
-    healthstoneWhisperText = {"Enjoy the Healthstone, %T! Use it when your health runs low. - via Warlock Tools Forever (WTF)"},
+    summonGroupText = {"Summoning >> %T << click please", "Summoning >> %T << click please - via Warlock Tools Forever (WTF)",
+        "The ritual hungers! Click the portal to drag >> %T << through the Twisting Nether - via Warlock Tools Forever (WTF)"},
+    summonWhisperText = {"Summoning you to %Z now. Watch for the summon prompt and accept it. If it doesn't appear, tell me.", "Summoning you to %Z now. Watch for the summon prompt and accept it. If it doesn't appear, tell me. - via Warlock Tools Forever (WTF)",
+        "Summoning you to %Z, since your sloth-like pace would get you there sometime next week. Accept the summon when it pops up (and tell me if it doesn't). Courtesy of Warlock Tools Forever (WTF)"},
+    soulstoneGroupText = {"Soulstone on >> %T <<", "Soulstone on >> %T << - via Warlock Tools Forever (WTF)",
+        "A piece of >> %T <<'s soul now rests in my keeping. Death is merely an inconvenience - via Warlock Tools Forever (WTF)"},
+    soulstoneWhisperText = {"I've applied a soulstone to you, this means if you die, you can revive yourself where you fell. So, if you're going to die, die in a good spot.", "I've applied a soulstone to you, this means if you die, you can revive yourself where you fell. So, if you're going to die, die in a good spot. - via Warlock Tools Forever (WTF)",
+        "I've trapped a sliver of your soul in a stone. If you die, it drags you back to life right where you fell, so if you're going to die, die in a good spot. Courtesy of Warlock Tools Forever (WTF)"},
+    healthstoneWhisperText = {"Enjoy the Healthstone, %T! Use it when your health runs low. - via Warlock Tools Forever (WTF)",
+        "Here, have a Healthstone. Some poor creature's essence gives you more health! Courtesy of Warlock Tools Forever (WTF)"},
+    healthstoneEmoteText = {"crushes a Soul Shard and forges a Healthstone from the screaming essence within. - via Warlock Tools Forever (WTF)"},
+    soulstoneEmoteText = {"binds a captured soul into a Soulstone. Someone's afterlife just got an escape hatch. - via Warlock Tools Forever (WTF)"},
 }
 -- 1.5.1's first Chinese texts, before the Snow White rewrite and the credit's
 -- removal: a copy left at one follows the current defaults too.
@@ -468,6 +477,11 @@ function WTF.SanitizeDB(db)
         macros = stones.macros ~= false,
         remindSoulstone = stones.remindSoulstone ~= false,
         remindHealthstone = stones.remindHealthstone ~= false,
+        -- Spellstone and Firestone buttons on the bar (on by default).
+        showSpellstone = stones.showSpellstone ~= false,
+        showFirestone = stones.showFirestone ~= false,
+        -- The ready glow on those buttons (on by default).
+        glowStones = stones.glowStones ~= false,
         soulstone = soulstone and type(soulstone.name) == "string" and type(soulstone.ends) == "number"
             and {name = soulstone.name, ends = soulstone.ends} or nil,
     }
@@ -638,9 +652,25 @@ local function InstallInputHooks()
     WorldFrame:HookScript("OnMouseDown", OnInput)
 end
 
--- While unlocked, a frame shows a gold outline and a hint (author-approved).
--- A plain child, so it can show and hide also in combat.
-function WTF.CreateMover(frame)
+-- Toolkit 2.20.0's short outline label (OUTLINE_LABEL_VERSION 1; John: "you
+-- missed the soul shard widget"): "<short name>: <frame name>" on the
+-- outline, the move instructions as a tooltip while unlocked, and the label
+-- kept on screen.
+local function HasOutlineLabel()
+    local toolkit = WTF.toolkit
+    return toolkit and (tonumber(toolkit.OUTLINE_LABEL_VERSION) or 0) >= 1
+        and type(toolkit.SetOutlineLabel) == "function"
+end
+
+-- Each outline's "place the label again", called as frames unlock.
+local labelPlacers = {}
+
+-- While unlocked, a frame shows a gold outline and a short label
+-- (author-approved). A plain child, so it can show and hide also in combat.
+-- name: the frame's name for players; tips: more tooltip lines for the
+-- toolkit's label, one plain sentence each. Without the toolkit's label, the
+-- name alone (John: "It's still way too crowded").
+function WTF.CreateMover(frame, name, tips)
     local mover = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     -- On its frame's strata, so the outline is never under what covers it.
     mover:SetFrameStrata(frame:GetFrameStrata())
@@ -650,7 +680,13 @@ function WTF.CreateMover(frame)
     mover:SetBackdropBorderColor(1, 0.82, 0)
     mover.hint = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mover.hint:SetPoint("BOTTOM", mover, "TOP", 0, 2)
-    mover.hint:SetText(WTF.T("Drag to move · /wtf lock when done"))
+    local place = HasOutlineLabel() and WTF.toolkit.SetOutlineLabel(frame, mover, mover.hint, {
+        addon = addonName, name = name, tips = tips, locked = function() return WTF.db.locked end})
+    if type(place) == "function" then
+        labelPlacers[#labelPlacers + 1] = place
+    else
+        mover.hint:SetText(name)
+    end
     mover:SetShown(not WTF.db.locked)
     return mover
 end
@@ -735,6 +771,11 @@ function WTF.SetFramesLocked(locked, quiet)
     WTF.RefreshStonesMover()
     WTF.RefreshShardCounter()
     WTF.RefreshGrid()
+    if not locked then
+        for _, place in ipairs(labelPlacers) do
+            place()
+        end
+    end
     if quiet then
         return
     end

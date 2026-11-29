@@ -357,7 +357,7 @@ local zhCN = {
     ["Tank buttons"] = "坦克按钮",
 
     -- Tracking frames
-    ["  |cff999999%d s|r"] = "  |cff999999%d 秒|r",
+    ["  |cff999999%s%d s|r"] = "  |cff999999%s%d 秒|r",
     ["%d m"] = "%d 分",
     ["%d s"] = "%d 秒",
     ["Focus (sample)"] = "焦点（示例）",
@@ -530,6 +530,49 @@ local zhCN = {
     ["Switch between a row and a column."] = "在一行与一列之间切换。",
     ["Pick another character's settings, or Defaults, then press Copy."] =
         "选择另一个角色的设置，或“默认”，然后按“复制”。",
+
+    -- Toolkit 2.21.0: named profiles, bar opacity, short outline labels
+    ["Target"] = "目标",
+    ["Others"] = "其他",
+    ["This character"] = "本角色",
+    [" (profile)"] = "（配置）",
+    ["Threat and Combat Tools"] = "威胁与战斗工具",
+    ["That profile is empty or gone."] = "该配置为空或已被删除。",
+    ["Type a name for the profile."] = "请为配置输入名称。",
+    ["Use up to %d letters, numbers, spaces, or ' - _ ."] = "最多 %d 个字符：字母、数字、空格，或 ' - _ .",
+    ["A profile named %s already exists."] = "名为 %s 的配置已存在。",
+    ["That profile is gone."] = "该配置已不存在。",
+    ["Use it"] = "使用",
+    ["Create"] = "创建",
+    ["Delete"] = "删除",
+    ["This character now uses the profile %s"] = "本角色现在使用配置 %s",
+    ["This character now uses its own profile"] = "本角色现在使用自己的配置",
+    ["This character now uses the new profile %s."] = "本角色现在使用新配置 %s。",
+    ["Profile %s deleted"] = "配置 %s 已删除",
+    ["Use the profile %s on this character?"] = "在本角色上使用配置 %s？",
+    ["Go back to this character's own profile?"] = "回到本角色自己的配置？",
+    ["Profile in use"] = "使用中的配置",
+    ["This character's own"] = "本角色自己的配置",
+    ["The profile this character uses; your other characters can use the same one."] =
+        "本角色使用的配置；你的其他角色也可以使用同一个配置。",
+    ["New profile"] = "新建配置",
+    ["New"] = "新建",
+    ["Name the new profile.\n\nIt starts with the settings you use now, and this character uses it."] =
+        "为新的配置命名。\n\n它从你当前使用的设置开始，并由本角色使用。",
+    ["Makes a named profile from the settings you use now, for any of your characters."] =
+        "用你当前使用的设置创建一个命名配置，可供你的任意角色使用。",
+    ["Delete profile"] = "删除配置",
+    ["Pick a named profile in the list to delete it."] = "请在列表中选择一个命名配置进行删除。",
+    ["Delete the profile %s?\n\nThis character goes back to its own settings. Other characters that use it go back to theirs at their next login."] =
+        "删除配置 %s 吗？\n\n本角色将回到自己的设置。使用该配置的其他角色将在下次登录时回到各自的设置。",
+    ["Deletes the named profile this character uses."] = "删除本角色使用的命名配置。",
+    ["Drag to move."] = "拖动以移动。",
+    ["Type /dyre lock when done."] = "完成后输入 /dyre lock。",
+    ["Opacity out of combat"] = "战斗外不透明度",
+    ["How solid the bar is out of combat."] = "战斗外该栏的实心程度。",
+    ["Opacity in combat"] = "战斗内不透明度",
+    ["How solid the bar is in combat. It shows at 80% or more while your mouse is over it."] =
+        "战斗内该栏的实心程度。鼠标移上去时至少显示为 80%。",
 }
 
 ns.LOCALES = {enUS = enUS, zhCN = zhCN}

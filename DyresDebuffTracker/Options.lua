@@ -180,11 +180,19 @@ local function Switch(initializer, variable)
     return initializer
 end
 
--- Shown only while the chosen look is this one (the list checks it again on
--- each setting change).
-local function ShowFor(initializer, predicate)
-    if initializer and type(initializer.AddShownPredicate) == "function" then
-        initializer:AddShownPredicate(predicate)
+-- Greyed while the chosen look is not this one; the row watches the Theme
+-- variable (Nest's `also`), so it greys live.
+--
+-- Never AddShownPredicate on a settings row: the family rule is "listed and
+-- greyed, never hidden" (lead, 2026-11-27). A row that does not apply now is
+-- greyed; one that never applies to this character is not added. A test fails
+-- on any AddShownPredicate call. Not the cause of the Options search error
+-- "ADDON FORBIDDEN: IsUserOAuthed()": that is a Blizzard bug any
+-- vertical-layout AddOn settings page triggers (John's taint log, 2026-11-27;
+-- QuestieTrace gives it too, with every Dyre's AddOn off).
+local function ForLook(initializer, predicate)
+    if initializer and type(initializer.AddModifyPredicate) == "function" then
+        initializer:AddModifyPredicate(predicate)
     end
     return initializer
 end
@@ -584,18 +592,19 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
                         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, spec.key == "textScale"
                             and function(value) return string.format("%d%%", value) end or DDT.WholeLabel)
                     end
-                    Nest(ShowFor(OnlyWhenOurs(DefaultTick(Settings.CreateSlider(category, setting, options,
+                    Nest(ForLook(OnlyWhenOurs(DefaultTick(Settings.CreateSlider(category, setting, options,
                         SIZE_TIPS[spec.key] or string.format(DDT.T("In the %s look, this panel's %s."), look,
-                            label:lower())), spec), "dots"), ThisLook), master, On)
+                            label:lower())), spec), "dots"), ThisLook), master, On, {"DDT_DOTS_THEME"})
                 end
             end
             local positions = {}
             for _, position in ipairs(DDT.NAME_POSITIONS[theme]) do
                 positions[#positions + 1] = {position, NAME_POSITION_LABELS[position]}
             end
-            Nest(ShowFor(OnlyWhenOurs(Choice(category, id .. theme:upper() .. "_NAMEPOSITION",
+            Nest(ForLook(OnlyWhenOurs(Choice(category, id .. theme:upper() .. "_NAMEPOSITION",
                 DDT.T("Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
-                DDT.T("Where the mob's name sits in this panel's rows."), Rebuilt), "dots"), ThisLook), master, On)
+                DDT.T("Where the mob's name sits in this panel's rows."), Rebuilt), "dots"), ThisLook), master, On,
+                {"DDT_DOTS_THEME"})
         end
         local function PanelColors() return DDT.db.dots.panelColors end
         local function PanelOpacity() return DDT.db.dots.panelOpacity end
@@ -719,18 +728,19 @@ local function TrackerSection(category, layout, ctx)
                     options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, spec.key == "textScale"
                         and function(value) return string.format("%d%%", value) end or DDT.WholeLabel)
                 end
-                Nest(ShowFor(OnlyWhenOurs(DefaultTick(Settings.CreateSlider(category, setting, options,
+                Nest(ForLook(OnlyWhenOurs(DefaultTick(Settings.CreateSlider(category, setting, options,
                     SIZE_TIPS[spec.key] or string.format(DDT.T("In the %s look, the DoT tracker's %s."), look,
-                        label:lower())), spec), "dots"), ThisLook), master, On)
+                        label:lower())), spec), "dots"), ThisLook), master, On, {"DDT_DOTS_THEME"})
             end
         end
         local positions = {}
         for _, key in ipairs(DDT.NAME_POSITIONS[theme]) do
             positions[#positions + 1] = {key, NAME_POSITION_LABELS[key]}
         end
-        Nest(ShowFor(OnlyWhenOurs(Choice(category, "DDT_DOTS_" .. theme:upper() .. "_NAMEPOSITION",
+        Nest(ForLook(OnlyWhenOurs(Choice(category, "DDT_DOTS_" .. theme:upper() .. "_NAMEPOSITION",
             DDT.T("Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
-            DDT.T("Where the mob's name sits in each row."), Rebuilt), "dots"), ThisLook), master, On)
+            DDT.T("Where the mob's name sits in each row."), Rebuilt), "dots"), ThisLook), master, On,
+            {"DDT_DOTS_THEME"})
     end
     Greyed(Button(layout, DDT.T("Tracker size"), DDT.T("Reset size"), function()
         local dots = DDT.db.dots
@@ -998,14 +1008,12 @@ end
 -- "cues": this AddOn's own marks on enemy nameplates for a debuff (the
 -- Mage's frozen, chilled, and Winter's Chill arcs; the Warlock's Demonic
 -- Brand). Hosts draw it on their "Procs" page (John, 2026-11-27: "add all
--- the Warlock procs/alerts"), so it starts with its heading there. No single
--- top switch: each cue has its own Show.
+-- the Warlock procs/alerts"). Each cue has its own heading, also there (no
+-- "Debuff Cues" heading above them: John, 2026-11-27). No single top switch:
+-- each cue has its own Show.
 local function CuesSection(category, layout, ctx)
     if Part(ctx) == "master" or (ctx.class ~= nil and ctx.class ~= DDT.class) or not HasCues() then
         return false
-    end
-    if not ctx.own then
-        Heading(layout, TITLES.cues)
     end
     FrostSection(category, layout)
     ChillSection(category, layout)

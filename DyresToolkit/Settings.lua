@@ -7,7 +7,7 @@ local DyresToolkit = ns.toolkit
 -- CategoryList.lua). The category is made the first time anyone asks for it,
 -- so it does not matter whose PLAYER_LOGIN runs first.
 
-local HOME = ns.T("Dyre's AddOns")
+local HOME = "Dyre's AddOns"
 local REQUIRED = {
     "RegisterVerticalLayoutCategory", "RegisterVerticalLayoutSubcategory", "RegisterProxySetting",
     "RegisterAddOnCategory", "CreateCheckbox", "CreateSlider", "CreateSliderOptions", "OpenToCategory",
@@ -76,11 +76,11 @@ end
 function DyresToolkit.OpenSettings(category)
     local target = category or Home()
     if not target then
-        ns.Report(ns.T("The settings page is unavailable on this client. Use /dyre unlock and /dyre lock."))
+        ns.Report("The settings page is unavailable on this client. Use /dyre unlock and /dyre lock.")
         return false
     end
     if InCombatLockdown() then
-        ns.Report(ns.T("The settings open out of combat."))
+        ns.Report("The settings open out of combat.")
         return false
     end
     Settings.OpenToCategory(target:GetID())
@@ -108,7 +108,7 @@ function DyresToolkit.AddSettingsLink(category, layout, opts)
             or type(layout.AddInitializer) ~= "function" then
         return nil
     end
-    local missing = opts.missing or ns.T("Install %s from CurseForge."):format(opts.addon)
+    local missing = opts.missing or ("Install " .. opts.addon .. " from CurseForge.")
     local function Open()
         local info = Member(opts.addon)
         if not info or type(info.openSettings) ~= "function" then
@@ -116,13 +116,13 @@ function DyresToolkit.AddSettingsLink(category, layout, opts)
             return
         end
         if InCombatLockdown() then
-            ns.Report(ns.T("The settings open out of combat."))
+            ns.Report("The settings open out of combat.")
             return
         end
         info.openSettings()
     end
     local present = Member(opts.addon) ~= nil
-    local initializer = CreateSettingsButtonInitializer(opts.name, opts.button or ns.T("Open settings"), Open,
+    local initializer = CreateSettingsButtonInitializer(opts.name, opts.button or "Open settings", Open,
         present and opts.tooltip or missing, true)
     if type(initializer.AddModifyPredicate) == "function" then
         initializer:AddModifyPredicate(function() return Member(opts.addon) ~= nil end)
@@ -412,24 +412,24 @@ function ns.InitializeSettings()
     if not Home() then
         return
     end
-    Flag("DYRE_UNLOCKED", ns.T("Unlock frames"), function() return not ns.db.locked end,
+    Flag("DYRE_UNLOCKED", "Unlock frames", function() return not ns.db.locked end,
         function(value) DyresToolkit.SetLocked(value ~= true) end,
-        ns.T("Shows every Dyre's AddOn frame so you can drag it."))
-    Flag("DYRE_GRID", ns.T("Show the grid"), function() return ns.db.grid end, ns.SetGrid,
-        ns.T("Shows a grid across the screen while frames are unlocked."))
-    Flag("DYRE_SNAP_GRID", ns.T("Snap to the grid"), function() return ns.db.snapToGrid end, ns.SetSnapToGrid,
-        ns.T("Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly."))
-    local size = Settings.RegisterProxySetting(home, "DYRE_GRID_SIZE", Settings.VarType.Number, ns.T("Grid size"),
+        "Shows every Dyre's AddOn frame so you can drag it.")
+    Flag("DYRE_GRID", "Show the grid", function() return ns.db.grid end, ns.SetGrid,
+        "Shows a grid across the screen while frames are unlocked.")
+    Flag("DYRE_SNAP_GRID", "Snap to the grid", function() return ns.db.snapToGrid end, ns.SetSnapToGrid,
+        "Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly.")
+    local size = Settings.RegisterProxySetting(home, "DYRE_GRID_SIZE", Settings.VarType.Number, "Grid size",
         ns.DEFAULT_GRID, function() return ns.db.gridSize end, ns.SetGridSize)
     local options = Settings.CreateSliderOptions(ns.GRID_MIN, ns.GRID_MAX, ns.GRID_STEP)
     if type(options.SetLabelFormatter) == "function" and type(MinimalSliderWithSteppersMixin) == "table"
             and MinimalSliderWithSteppersMixin.Label then
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
     end
-    ns.AddDefaultTick(Settings.CreateSlider(home, size, options, ns.T("The space between grid lines.")),
+    ns.AddDefaultTick(Settings.CreateSlider(home, size, options, "The space between grid lines."),
         {min = ns.GRID_MIN, max = ns.GRID_MAX, default = ns.DEFAULT_GRID})
-    Flag("DYRE_MINIMAP", ns.T("Minimap button"), function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
-        ns.T("Shows the Dyre's AddOns button on the minimap."))
-    Flag("DYRE_WELCOME", ns.T("Welcome messages at login"), function() return ns.db.welcome end, ns.SetWelcome,
-        ns.T("Each Dyre's AddOn says its name and version in chat at login."))
+    Flag("DYRE_MINIMAP", "Minimap button", function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
+        "Shows the Dyre's AddOns button on the minimap.")
+    Flag("DYRE_WELCOME", "Welcome messages at login", function() return ns.db.welcome end, ns.SetWelcome,
+        "Each Dyre's AddOn says its name and version in chat at login.")
 end

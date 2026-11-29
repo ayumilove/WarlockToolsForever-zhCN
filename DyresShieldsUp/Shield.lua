@@ -39,8 +39,8 @@ local addonName, ns = ...
 -- crescents are separate slots in two containers, one under each frame.
 --
 -- Shields with no absorb amount drain with time instead (see `timed` below):
--- Mana Shield in the inner crescent, and bubbles (Divine Shield, Divine
--- Protection, Blessing of Protection: immunities with only a duration) in the
+-- Mana Shield in the inner crescent, and bubbles (Ice Block, Divine Shield,
+-- Divine Protection, Blessing of Protection: immunities with only a duration) in the
 -- innermost one (author-approved: concentric arcs where they can work, by
 -- time, since the client gives AddOns only the combined absorb).
 --
@@ -63,7 +63,7 @@ local addonName, ns = ...
 -- other copy says which AddOn shows it. Version 1 copies elect among every
 -- registered copy, so a version 1 copy stands down for any newer one.
 
-local VERSION = 12
+local VERSION = 13
 local REGISTRY_NAME = "ShieldForeverRegistry"
 
 local ARC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ShieldArc"
@@ -126,10 +126,11 @@ local GATE_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 -- Seconds after your shield cast during which an absorb change is that shield
 -- landing, so its total is the shield's size.
 local CAPTURE_SECONDS = 0.5
--- While unlocked the outer crescent shows full, with a label for the number,
--- so its shape and place are plain (a part-filled sample looked broken).
+-- While unlocked the outer crescent shows full, with a sample number, so its
+-- shape and place are plain (a part-filled sample looked broken) and Text
+-- size shows. No "drag me" (John, 2026-11-28): the outline's tooltip says how.
 local SAMPLE_FILL = 1
-local SAMPLE_TEXT = "drag me"
+local SAMPLE_AMOUNT = 1234
 -- Seconds past a shield's end before the ring hides, for timing slack.
 local END_SLACK = 0.2
 -- How long an absorb MTF cannot name shows after it changes: the longest
@@ -179,6 +180,10 @@ local SHIELDS = {
         ranks = {543, 8457, 8458, 10223, 10225}},
     {key = "frostward", class = "MAGE", spell = 6143, color = {0.6, 0.92, 1}, seconds = 30,
         ranks = {6143, 8461, 8462, 10177, 28609}},
+    -- A bubble in pale ice (John, 2026-11-28). 11958 is Forever's ID (Dyre's
+    -- Buff Reminders' Ice Block chime and Good-to-Go's Camelot list use it).
+    {key = "iceblock", class = "MAGE", timed = true, innermost = true, spell = 11958,
+        color = {0.8, 0.97, 1}, seconds = 10, ranks = {11958}},
     {key = "powerwordshield", spell = 17, color = {1, 1, 0.85}, seconds = 30,
         ranks = {17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901}},
     {key = "shadowward", class = "WARLOCK", spell = 6229, color = {0.55, 0.3, 0.85}, seconds = 30,
@@ -337,6 +342,7 @@ function ShieldDisplay.Sanitize(settings)
         position = position and {point = position.point, relativePoint = position.relativePoint,
             x = position.x, y = position.y},
         number = settings.number ~= false,
+        icons = settings.icons ~= false,
         breakSound = settings.breakSound == true,
         breakSoundKey = ShieldDisplay.SanitizeBreakSound(settings.breakSoundKey),
         scale = ShieldDisplay.SanitizeScale(settings.scale),
@@ -523,7 +529,7 @@ local function UpdateFill()
         frame.bar:Show()
         frame.bar:SetMinMaxValues(0, 1)
         frame.bar:SetValue(SAMPLE_FILL)
-        frame.text:SetText(SAMPLE_TEXT)
+        frame.text:SetText(Config().number and SAMPLE_AMOUNT or "")
         return
     end
     local absorb = UnitGetTotalAbsorbs("player")
@@ -626,6 +632,10 @@ function ShieldDisplay.Refresh()
     local arcs = frame:GetScale()
     frame.textHolder:SetScale(settings.textScale / 100 / arcs)
     frame.iconHolder:SetScale(settings.iconScale / 100 / arcs)
+    -- "Show shield icons" off hides the whole row, the sample's too; nothing
+    -- sits under it, so no gap is left. A plain frame, changed in combat as
+    -- its scale is (the engine still shows and hides the slots inside it).
+    frame.iconHolder:SetShown(settings.icons)
     if frame.sample then
         frame.sample:SetShown(not settings.locked)
         frame.sampleIcons:SetShown(not settings.locked)
@@ -1142,14 +1152,14 @@ local function CreateRing()
         local point, _, relativePoint, x, y = self:GetPoint()
         Config().position = {point = point, relativePoint = relativePoint, x = x, y = y}
     end)
-    -- While unlocked: a gold outline and a hint, so the sample reads as movable.
+    -- While unlocked: a gold outline, and the host's hint if it gives one.
     frame.mover = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     frame.mover:SetAllPoints()
     frame.mover:SetBackdrop({edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12})
     frame.mover:SetBackdropBorderColor(1, 0.82, 0)
     frame.mover.hint = frame.mover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     frame.mover.hint:SetPoint("BOTTOM", frame.mover, "TOP", 0, 4)
-    frame.mover.hint:SetText(host.unlockHint or "Drag to move")
+    frame.mover.hint:SetText(host.unlockHint or "")
     frame.mover:Hide()
     frame:Hide()
     -- Sized before it is placed, so a saved place (in the ring's own scaled

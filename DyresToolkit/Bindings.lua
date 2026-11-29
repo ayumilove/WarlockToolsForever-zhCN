@@ -13,17 +13,17 @@
 -- (a CLICK binding needs no Bindings.xml row, only the named button).
 local addonName, ns = ...
 
-BINDING_HEADER_DYRESTOOLKIT = ns.T("Dyre's Threat and Combat Tools")
+BINDING_HEADER_DYRESTOOLKIT = "Dyre's Threat and Combat Tools"
 
 ns.BINDING_NAMES = {
-    Skull = ns.T("Skull mouseover, else target"),
-    NextMarker = ns.T("Next marker (mouse, else target)"),
-    MarkPing = ns.T("Skull and ping Attack, mouseover, else target"),
-    PingAttack = ns.T("Ping Attack on your target"),
-    PingWarning = ns.T("Ping Warning on your target"),
-    PingAssist = ns.T("Ping Assist on your target"),
-    PingOnmyway = ns.T("Ping On my way on your target"),
-    Pull = ns.T("Pull countdown"),
+    Skull = "Skull mouseover, else target",
+    NextMarker = "Next marker (mouse, else target)",
+    MarkPing = "Skull and ping Attack, mouseover, else target",
+    PingAttack = "Ping Attack on your target",
+    PingWarning = "Ping Warning on your target",
+    PingAssist = "Ping Assist on your target",
+    PingOnmyway = "Ping On my way on your target",
+    Pull = "Pull countdown",
 }
 for name, text in pairs(ns.BINDING_NAMES) do
     _G["BINDING_NAME_CLICK DyresToolkit" .. name .. ":LeftButton"] = text

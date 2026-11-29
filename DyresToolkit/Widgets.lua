@@ -142,11 +142,70 @@ local function Apply(widget)
     return true
 end
 
+-- Bar opacity in and out of combat (2.19.0; an MTF player asked to set the
+-- Portals and Conjure bars "to 0% in-combat, 80% out-of-combat (100%
+-- mouse-over)"; John, 2026-11-27: for every button bar, no checkbox, "always
+-- at least 80% opacity (or the out-of-combat opacity, whichever is higher) on
+-- mouseover; that solves the problem", and both sliders start at the bar's
+-- current opacity). So a bar at 0% in combat shows as the mouse reaches it,
+-- and a secure button is never clicked unseen. A bar is a widget laid out by
+-- LayoutButtons. Its out-of-combat opacity is its Opacity setting when it has
+-- one, else store.opacityOut; its in-combat opacity is store.opacityIn, set
+-- to the out-of-combat one the first time. SetAlpha is allowed in combat.
+-- Events only: PLAYER_REGEN_DISABLED/ENABLED and the mouse entering and
+-- leaving the bar and its buttons (HookScript; the buttons' own scripts run
+-- first). While frames are unlocked a bar shows fully.
+DyresToolkit.BAR_OPACITY_VERSION = 1
+local BAR_OPACITY = {min = 0, max = 100, step = 5, default = 100}
+local MOUSEOVER_OPACITY = 80
+local barCombat = type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
+local hovered = setmetatable({}, {__mode = "k"})
+local hoverHooked = setmetatable({}, {__mode = "k"})
+
+local function OpacityNumber(value, default)
+    if type(value) ~= "number" or value ~= value then
+        return default
+    end
+    return Clamp(BAR_OPACITY, value)
+end
+
+local function BarOutOpacity(widget)
+    if widget.dyre.sizes.opacity then
+        return Value(widget, "opacity")
+    end
+    return OpacityNumber(widget.dyre.store.opacityOut, 100)
+end
+
+local function BarInOpacity(widget)
+    local store = widget.dyre.store
+    if store.opacityIn == nil then
+        store.opacityIn = BarOutOpacity(widget)
+    end
+    return OpacityNumber(store.opacityIn, BarOutOpacity(widget))
+end
+
+-- The opacity a bar shows now, in percent.
+local function BarOpacity(widget)
+    if not ns.db.locked then
+        return 100
+    end
+    local out = BarOutOpacity(widget)
+    local opacity = barCombat and BarInOpacity(widget) or out
+    if hovered[widget] then
+        opacity = math.max(opacity, MOUSEOVER_OPACITY, out)
+    end
+    return opacity
+end
+
 local function ApplyOpacity(widget)
-    if not widget.dyre.sizes.opacity then
+    local alpha
+    if widget.dyre.bar then
+        alpha = BarOpacity(widget) / 100
+    elseif widget.dyre.sizes.opacity then
+        alpha = Value(widget, "opacity") / 100
+    else
         return
     end
-    local alpha = Value(widget, "opacity") / 100
     widget:SetAlpha(alpha)
     if widget.dyre.onOpacity then
         widget.dyre.onOpacity(widget, alpha)
@@ -203,10 +262,32 @@ end
 -- "Warning messages" outlines in layout mode: "I can't tell what the top
 -- warning messages are from"): the AddOn's title, "Dyre's " said once, before
 -- the hint. The toolkit's own widgets have none.
-local function OwnerPrefix(widget)
-    local addon = widget.dyre.addon
+-- 2.20.0 (John, 2026-11-28: "It's still way too crowded, try the acronym
+-- (e.g. DBR)"): the AddOn's short form, the capitals of its folder name
+-- (DyresBuffReminders: DBR; WarlockToolsForever: WTF), except where the
+-- family's own short form differs (Weapon Skills Forever is WSK, since WSF
+-- is Weapon Sets Forever). Else the title, "Dyre's " said once.
+local ACRONYMS = {WeaponSkillsForever = "WSK"}
+
+local function Acronym(addon)
+    if ACRONYMS[addon] then
+        return ACRONYMS[addon]
+    end
+    local capitals = addon:gsub("[^A-Z]", "")
+    if #capitals >= 2 and #capitals <= 5 then
+        return capitals
+    end
+    return nil
+end
+ns.AddOnAcronym = Acronym
+
+local function OwnerPrefixFor(addon)
     if type(addon) ~= "string" or addon == "DyresToolkit" then
         return ""
+    end
+    local short = Acronym(addon)
+    if short then
+        return short .. ": "
     end
     local read = type(C_AddOns) == "table" and C_AddOns.GetAddOnMetadata or rawget(_G, "GetAddOnMetadata")
     local ok, title = false, nil
@@ -220,7 +301,197 @@ local function OwnerPrefix(widget)
     return ns.ShortName(title) .. ": "
 end
 
+local function OwnerPrefix(widget)
+    return OwnerPrefixFor(widget.dyre.addon)
+end
+
 local FLIP_SIZE = 24
+
+-- Short outline labels (2.20.0; John's layout-mode shot, 2026-11-27: two
+-- labels drawn on top of each other read "Buff Dragtolmove...", and one ran
+-- off the screen; John: "Yes, build it"). The label is the AddOn and the
+-- frame's name only: the hint's first part (before " · "), else the title.
+-- The instructions, the hint's other parts and the default ones, are a
+-- tooltip while frames are unlocked. A label near a screen edge is anchored
+-- to the outline's inner corner, so it stays on screen.
+local DEFAULT_TIPS = {ns.T("Drag to move."), ns.T("Type /dyre lock when done.")}
+
+local function Trim(text)
+    return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- The label's name, and the tooltip's lines.
+local function LabelParts(widget)
+    local text = widget.dyre.hint or widget.dyre.title or ""
+    local parts = {}
+    for part in (text .. " · "):gmatch("(.-) · ") do
+        part = Trim(part)
+        if part ~= "" then
+            parts[#parts + 1] = part
+        end
+    end
+    local name = table.remove(parts, 1) or Trim(text)
+    local tips, seen = {}, {}
+    for _, part in ipairs(parts) do
+        local line = part:sub(1, 1):upper() .. part:sub(2)
+        if not line:find("[%.!?。！？]$") then
+            line = line .. "."
+        end
+        local key = line:lower()
+        if key ~= DEFAULT_TIPS[1]:lower() and key ~= DEFAULT_TIPS[2]:lower() and not seen[key] then
+            seen[key] = true
+            tips[#tips + 1] = line
+        end
+    end
+    table.insert(tips, 1, DEFAULT_TIPS[1])
+    tips[#tips + 1] = DEFAULT_TIPS[2]
+    return name, tips
+end
+ns.WidgetLabelParts = LabelParts
+
+-- The label over the outline's center, or from an inner corner near an edge.
+local function PlaceLabelOn(widget, mover, label, gap)
+    if not mover or not label or type(label.GetStringWidth) ~= "function" or type(ns.FrameCenter) ~= "function" then
+        return
+    end
+    gap = gap or 2
+    local anchor = "center"
+    local ok, x = pcall(ns.FrameCenter, widget)
+    local width = label:GetStringWidth()
+    local screen = UIParent and type(UIParent.GetWidth) == "function" and UIParent:GetWidth()
+    if ok and type(x) == "number" and type(width) == "number" and type(screen) == "number" then
+        local ratio = 1
+        if type(widget.GetEffectiveScale) == "function" and type(UIParent.GetEffectiveScale) == "function" then
+            local mine, parent = widget:GetEffectiveScale(), UIParent:GetEffectiveScale()
+            if type(mine) == "number" and type(parent) == "number" and parent > 0 then
+                ratio = mine / parent
+            end
+        end
+        local center, half = x * ratio, width * ratio / 2
+        if center - half < 0 then
+            anchor = "left"
+        elseif center + half > screen then
+            anchor = "right"
+        end
+    end
+    if label.dyreAnchor == anchor then
+        return
+    end
+    label.dyreAnchor = anchor
+    label:ClearAllPoints()
+    if anchor == "left" then
+        label:SetPoint("BOTTOMLEFT", mover, "TOPLEFT", 0, gap)
+    elseif anchor == "right" then
+        label:SetPoint("BOTTOMRIGHT", mover, "TOPRIGHT", 0, gap)
+    else
+        label:SetPoint("BOTTOM", mover, "TOP", 0, gap)
+    end
+end
+
+local function PlaceLabel(widget)
+    local mover = widget.dyre.mover
+    PlaceLabelOn(widget, mover, mover and mover.hint, 2)
+end
+ns.PlaceWidgetLabel = PlaceLabel
+
+-- While unlocked, the mouse on the widget shows its name and the instructions.
+local function HookLabelTooltip(widget)
+    if type(widget.HookScript) ~= "function" then
+        return
+    end
+    widget:HookScript("OnEnter", function(self)
+        if ns.db.locked or not GameTooltip then
+            return
+        end
+        local name, tips = LabelParts(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(name, GOLD[1], GOLD[2], GOLD[3])
+        for _, line in ipairs(tips) do
+            GameTooltip:AddLine(line, 1, 1, 1, true)
+        end
+        GameTooltip:Show()
+        self.dyre.tooltipShown = true
+    end)
+    widget:HookScript("OnLeave", function(self)
+        if self.dyre.tooltipShown and GameTooltip then
+            GameTooltip:Hide()
+        end
+        self.dyre.tooltipShown = nil
+    end)
+    widget:HookScript("OnDragStop", function(self)
+        PlaceLabel(self)
+    end)
+end
+
+-- The same label for an AddOn's own outline, one that is not a toolkit
+-- widget (2.20.0; John: "you missed the soul shard widget": Warlock Tools
+-- Forever's shard counter and Dyre's Shields Up's ring draw their own).
+-- DyresToolkit.SetOutlineLabel(frame, mover, label, opts): frame is the
+-- moved frame, mover its outline, label the outline's FontString. opts.addon
+-- (folder, for the "Short name: " prefix), opts.name (the frame's name),
+-- opts.tips (more tooltip lines), opts.locked (a function; default the
+-- toolkit's lock), opts.gap (the label's gap above the outline, default 2).
+-- Sets the label to the name only, shows the instructions as a tooltip on
+-- the frame while unlocked (HookScript, once per frame), and keeps the label
+-- on screen now and after a drag. Returns a function that places the label
+-- again (call it as frames unlock), or nil for bad arguments.
+DyresToolkit.OUTLINE_LABEL_VERSION = 1
+local outlineHooked = setmetatable({}, {__mode = "k"})
+
+function DyresToolkit.SetOutlineLabel(frame, mover, label, opts)
+    if type(frame) ~= "table" or type(mover) ~= "table" or type(label) ~= "table" or type(opts) ~= "table"
+            or type(opts.name) ~= "string" or opts.name == "" or type(label.SetText) ~= "function" then
+        return nil
+    end
+    label:SetText(OwnerPrefixFor(opts.addon) .. opts.name)
+    local tips = {DEFAULT_TIPS[1]}
+    for _, line in ipairs(type(opts.tips) == "table" and opts.tips or {}) do
+        if type(line) == "string" and line ~= "" then
+            tips[#tips + 1] = line
+        end
+    end
+    tips[#tips + 1] = DEFAULT_TIPS[2]
+    local function Locked()
+        if type(opts.locked) == "function" then
+            return opts.locked() and true or false
+        end
+        return ns.db.locked and true or false
+    end
+    local function Place()
+        PlaceLabelOn(frame, mover, label, type(opts.gap) == "number" and opts.gap or 2)
+    end
+    local state = outlineHooked[frame]
+    if not state and type(frame.HookScript) == "function" then
+        state = {}
+        outlineHooked[frame] = state
+        frame:HookScript("OnEnter", function(self)
+            if state.locked() or not GameTooltip then
+                return
+            end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(state.name, GOLD[1], GOLD[2], GOLD[3])
+            for _, line in ipairs(state.tips) do
+                GameTooltip:AddLine(line, 1, 1, 1, true)
+            end
+            GameTooltip:Show()
+            state.shown = true
+        end)
+        frame:HookScript("OnLeave", function()
+            if state.shown and GameTooltip then
+                GameTooltip:Hide()
+            end
+            state.shown = nil
+        end)
+        frame:HookScript("OnDragStop", function()
+            state.place()
+        end)
+    end
+    if state then
+        state.name, state.tips, state.locked, state.place = opts.name, tips, Locked, Place
+    end
+    Place()
+    return Place
+end
 
 local function CreateMover(widget)
     local mover = CreateFrame("Frame", nil, widget, "BackdropTemplate")
@@ -233,8 +504,7 @@ local function CreateMover(widget)
     mover:EnableMouse(false)
     mover.hint = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mover.hint:SetPoint("BOTTOM", mover, "TOP", 0, 2)
-    mover.hint:SetText(OwnerPrefix(widget) .. (widget.dyre.hint
-        or ns.T("%s · drag to move · /dyre lock when done"):format(widget.dyre.title)))
+    mover.hint:SetText(OwnerPrefix(widget) .. (LabelParts(widget)))
     -- The flip button (2.18.0; John, 2026-11-27: users "are going to want a
     -- way to flip the bar from vertical to horizontal in unlocked mode";
     -- "A button with an arrow going around"): on the outline's top-right
@@ -273,6 +543,12 @@ function ns.RefreshWidgets()
     local unlocked = not ns.db.locked
     for _, widget in ipairs(widgets) do
         widget.dyre.mover:SetShown(unlocked)
+        if unlocked then
+            PlaceLabel(widget)
+        end
+        if widget.dyre.bar then
+            ApplyOpacity(widget)
+        end
         if widget.dyre.onUnlock then
             widget.dyre.onUnlock(widget, unlocked)
         end
@@ -301,6 +577,39 @@ ns.widgetEvents:SetScript("OnEvent", function(self)
         end
     end
 end)
+
+-- Combat starts or ends: every bar takes its opacity for it.
+local barEvents = CreateFrame("Frame")
+barEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
+barEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+barEvents:SetScript("OnEvent", function(_, event)
+    barCombat = event == "PLAYER_REGEN_DISABLED"
+    for _, widget in ipairs(widgets) do
+        if widget.dyre.bar then
+            ApplyOpacity(widget)
+        end
+    end
+end)
+
+local function SetHovered(widget, on)
+    on = on and true or nil
+    if hovered[widget] ~= on then
+        hovered[widget] = on
+        ApplyOpacity(widget)
+    end
+end
+
+-- The mouse over the bar or one of its buttons shows the bar.
+local function HookHover(widget, frame)
+    if type(frame) ~= "table" or hoverHooked[frame] or type(frame.HookScript) ~= "function" then
+        return
+    end
+    hoverHooked[frame] = true
+    frame:HookScript("OnEnter", function() SetHovered(widget, true) end)
+    frame:HookScript("OnLeave", function()
+        SetHovered(widget, type(widget.IsMouseOver) == "function" and widget:IsMouseOver() == true)
+    end)
+end
 
 local WidgetMethods = {}
 
@@ -342,6 +651,11 @@ end
 function WidgetMethods.LayoutButtons(widget, buttons, opts)
     opts = type(opts) == "table" and opts or {}
     widget.dyre.bar = {buttons = buttons, opts = opts}
+    BarInOpacity(widget)
+    HookHover(widget, widget)
+    for _, button in ipairs(type(buttons) == "table" and buttons or {}) do
+        HookHover(widget, button)
+    end
     if widget.dyre.mover and widget.dyre.mover.flip then
         widget.dyre.mover.flip:Show()
     end
@@ -367,6 +681,7 @@ function WidgetMethods.LayoutButtons(widget, buttons, opts)
     else
         widget:SetContentSize(long, short, opts.anchor)
     end
+    ApplyOpacity(widget)
     return vertical and "vertical" or "horizontal"
 end
 
@@ -432,7 +747,36 @@ function DyresToolkit.AddBarLayoutSetting(category, layout, widget, opts)
             DyresToolkit.WatchSettings(initializer, opts.watch)
         end
     end
+    -- The bar's opacity in and out of combat, under its Layout row (2.19.0).
+    if opts.opacity ~= false and type(DyresToolkit.AddBarOpacitySettings) == "function" then
+        DyresToolkit.AddBarOpacitySettings(category, widget, opts)
+    end
     return initializer
+end
+
+-- A bar's opacity out of combat or in combat ("out", "in"), in percent.
+function WidgetMethods.GetBarOpacity(widget, which)
+    if which == "in" then
+        return BarInOpacity(widget)
+    end
+    return BarOutOpacity(widget)
+end
+
+function WidgetMethods.SetBarOpacity(widget, which, value)
+    value = OpacityNumber(value, nil)
+    if value == nil then
+        return
+    end
+    BarInOpacity(widget)
+    if which == "in" then
+        widget.dyre.store.opacityIn = value
+    elseif widget.dyre.sizes.opacity then
+        widget:SetSetting("opacity", value)
+        return
+    else
+        widget.dyre.store.opacityOut = value
+    end
+    ApplyOpacity(widget)
 end
 
 -- One of scale, width, height, opacity: clamped, saved, and applied.
@@ -548,6 +892,7 @@ function DyresToolkit.CreateWidget(spec)
     end)
     widget.dyre.mover = CreateMover(widget)
     widget.dyre.mover:SetShown(not ns.db.locked)
+    HookLabelTooltip(widget)
     widgets[#widgets + 1] = widget
     byAddOn[spec.addon] = byAddOn[spec.addon] or {}
     byAddOn[spec.addon][#byAddOn[spec.addon] + 1] = widget
@@ -655,6 +1000,47 @@ local function SliderOptions(name, range)
     return options
 end
 
+-- "Opacity out of combat" and "Opacity in combat" for a bar (2.19.0), added
+-- by AddBarLayoutSetting under its Layout row. opts as there (variable,
+-- modify, watch). Gives the two initializers, or nil without the settings API.
+function DyresToolkit.AddBarOpacitySettings(category, widget, opts)
+    if type(Settings) ~= "table" or type(Settings.RegisterProxySetting) ~= "function"
+            or type(Settings.CreateSlider) ~= "function" or type(Settings.CreateSliderOptions) ~= "function"
+            or type(category) ~= "table" or type(widget) ~= "table" or type(widget.dyre) ~= "table" then
+        return nil
+    end
+    opts = type(opts) == "table" and opts or {}
+    local rows = {}
+    local specs = {
+        {which = "out", suffix = "OPACITY_OUT", label = ns.T("Opacity out of combat"),
+            tooltip = ns.T("How solid the bar is out of combat.")},
+        {which = "in", suffix = "OPACITY_IN", label = ns.T("Opacity in combat"),
+            tooltip = ns.T("How solid the bar is in combat. It shows at 80% or more while your mouse is over it.")},
+    }
+    for _, spec in ipairs(specs) do
+        local name = ("DYRE_" .. widget.dyre.addon .. "_" .. widget.dyre.widgetKey .. "_" .. spec.suffix):upper()
+            :gsub("[^%w_]", "_")
+        if type(opts.variable) == "function" then
+            name = opts.variable(name)
+        end
+        local setting = Settings.RegisterProxySetting(category, name, Settings.VarType.Number, spec.label,
+            BAR_OPACITY.default, function() return widget:GetBarOpacity(spec.which) end,
+            function(value) widget:SetBarOpacity(spec.which, value) end)
+        local slider = Settings.CreateSlider(category, setting, SliderOptions("opacity", BAR_OPACITY), spec.tooltip)
+        if type(slider) == "table" then
+            if type(opts.modify) == "function" and type(slider.AddModifyPredicate) == "function" then
+                slider:AddModifyPredicate(opts.modify)
+            end
+            if opts.watch then
+                DyresToolkit.WatchSettings(slider, opts.watch)
+            end
+            ns.AddDefaultTick(slider, BAR_OPACITY)
+        end
+        rows[spec.which] = slider
+    end
+    return rows
+end
+
 local function VariableName(widget, name)
     return ("DYRE_" .. widget.dyre.addon .. "_" .. widget.dyre.widgetKey .. "_" .. name):upper():gsub("[^%w_]", "_")
 end
@@ -665,7 +1051,13 @@ end
 -- registered the plain names already), modify (2.17.0: a function; the rows
 -- are greyed while it gives false, e.g. the feature's switch is off), watch
 -- (2.17.0: a variable or a list; the rows check modify again live when one
--- of them changes; see WatchSettings).
+-- of them changes; see WatchSettings), skip (2.19.0: size names to leave
+-- out, such as {"opacity"} for a bar whose Layout row brings its opacity
+-- sliders), resetName (2.18.1: the Reset row's
+-- name, default the widget's title; John's client, 2026-11-27: a host page
+-- calls the section "Shield display" while the title is "Dyre's Shields Up";
+-- feature flag WIDGET_RESET_NAME).
+DyresToolkit.WIDGET_RESET_NAME = 1
 function DyresToolkit.AddWidgetSettings(category, layout, widget, opts)
     if type(Settings) ~= "table" or type(category) ~= "table" or type(widget) ~= "table" or not widget.dyre.sizes then
         return false
@@ -673,8 +1065,12 @@ function DyresToolkit.AddWidgetSettings(category, layout, widget, opts)
     opts = opts or {}
     local labels, tooltips = opts.labels or {}, opts.tooltips or {}
     local variables = {}
+    local skip = {}
+    for _, name in ipairs(type(opts.skip) == "table" and opts.skip or {}) do
+        skip[name] = true
+    end
     for _, name in ipairs(widget.dyre.sizes.order) do
-        local range = widget.dyre.sizes[name]
+        local range = not skip[name] and widget.dyre.sizes[name]
         if range then
             local variable = VariableName(widget, name)
             if type(opts.variable) == "function" then
@@ -702,8 +1098,9 @@ function DyresToolkit.AddWidgetSettings(category, layout, widget, opts)
     local resizable = #widget.dyre.sizes.order > (widget.dyre.sizes.opacity and 1 or 0)
     if resizable and type(CreateSettingsButtonInitializer) == "function" and type(layout) == "table"
             and type(layout.AddInitializer) == "function" then
-        local reset = CreateSettingsButtonInitializer(widget.dyre.title,
-            opts.resetLabel or ns.T("Reset size"),
+        local resetName = type(opts.resetName) == "string" and opts.resetName ~= "" and opts.resetName
+            or widget.dyre.title
+        local reset = CreateSettingsButtonInitializer(resetName, opts.resetLabel or ns.T("Reset size"),
             function()
                 widget:ResetSize()
                 for _, variable in ipairs(variables) do

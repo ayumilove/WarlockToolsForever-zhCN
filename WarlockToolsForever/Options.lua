@@ -61,18 +61,6 @@ local function Flag(page, variable, name, group, key, default, tooltip, onChange
     return Settings.CreateCheckbox(page, setting, tooltip)
 end
 
--- A greyed-out checkbox for a planned feature (author-approved): never on,
--- never saved.
-local function ComingSoon(page, variable, name, tooltip)
-    local setting = Proxy(page, variable, Settings.VarType.Boolean, name .. WTF.T(" (Coming soon)"), false,
-        function() return false end, function() end)
-    local initializer = Settings.CreateCheckbox(page, setting, tooltip)
-    if type(initializer.AddModifyPredicate) == "function" then
-        initializer:AddModifyPredicate(function() return false end)
-    end
-    return initializer
-end
-
 local function RefreshShardCounter()
     if WTF.RefreshShardCounter then
         WTF.RefreshShardCounter()
@@ -270,31 +258,6 @@ local function OpenProcOwner(key)
     info.openSettings()
 end
 
--- The owner's row: "<proc> arcs and sound", a button that opens the owner's
--- settings. Its tooltip names the owner, again on each owner change.
-local function AddProcOwnerRow(layout, moved)
-    if type(CreateSettingsButtonInitializer) ~= "function" or type(layout) ~= "table"
-            or type(layout.AddInitializer) ~= "function" then
-        return nil
-    end
-    local key = moved.procKey
-    local name = string.format(WTF.T("%s arcs and sound"), ProcName(key))
-    local row = CreateSettingsButtonInitializer(name, WTF.T("Open settings"), function() OpenProcOwner(key) end,
-        ProcOwnerTooltip(key), true)
-    layout:AddInitializer(row)
-    local toolkit = rawget(_G, "DyresToolkit")
-    if type(toolkit) == "table" and type(toolkit.OnOwnerChanged) == "function"
-            and type(toolkit.PROC_KIND_PREFIX) == "string" then
-        toolkit.OnOwnerChanged(toolkit.PROC_KIND_PREFIX .. key, function()
-            local data = type(row.GetData) == "function" and row:GetData() or row
-            if type(data) == "table" then
-                data.tooltip = ProcOwnerTooltip(key)
-            end
-        end)
-    end
-    return row
-end
-
 local function Missing(moved)
     return string.format(WTF.T("Install %s from CurseForge for %s."), moved.owner,
         moved.what:gsub("^The", "the"))
@@ -305,6 +268,70 @@ local function LinkOptions(moved)
     return {addon = moved.addon, name = moved.name, button = moved.button, missing = Missing(moved),
         tooltip = string.format(WTF.T("Opens %s settings for %s."), Possessive(moved.owner),
             moved.what:gsub("^The", "the"))}
+end
+
+-- The proc row's label, button, and tooltip for the owner now: with an owner,
+-- "<proc> arcs and sound"; with none, the page's link to Dyre's Buff
+-- Reminders' Proc Sounds, as before.
+local function ProcRowText(moved)
+    local key = moved.procKey
+    if WTF.ProcOwner(key) then
+        return string.format(WTF.T("%s arcs and sound"), ProcName(key)), WTF.T("Open settings"),
+            ProcOwnerTooltip(key)
+    end
+    local options = LinkOptions(moved)
+    return options.name, options.button, Member(moved.addon) and options.tooltip or options.missing
+end
+
+-- The click asks for the owner again.
+local function OpenProcRow(moved)
+    if WTF.ProcOwner(moved.procKey) then
+        OpenProcOwner(moved.procKey)
+        return
+    end
+    local info = Member(moved.addon)
+    if not info or type(info.openSettings) ~= "function" then
+        WTF.Report(Missing(moved))
+        return
+    end
+    if InCombatLockdown() then
+        WTF.Report(WTF.T("The settings open out of combat."))
+        return
+    end
+    info.openSettings()
+end
+
+-- The proc row: one button whose words and click follow the owner,
+-- rewritten on each owner change, since the owner claims at its PLAYER_LOGIN,
+-- which can come after this page is built. Greyed while there is no owner and
+-- Dyre's Buff Reminders is missing. Never a shown predicate: the family rule
+-- is "listed and greyed, never hidden".
+local function AddProcRow(layout, moved)
+    if type(CreateSettingsButtonInitializer) ~= "function" or type(layout) ~= "table"
+            or type(layout.AddInitializer) ~= "function" then
+        return nil
+    end
+    local key = moved.procKey
+    local name, button, tooltip = ProcRowText(moved)
+    local row = CreateSettingsButtonInitializer(name, button, function() OpenProcRow(moved) end, tooltip, true)
+    if type(row.AddModifyPredicate) == "function" then
+        row:AddModifyPredicate(function() return WTF.ProcOwner(key) ~= nil or Member(moved.addon) ~= nil end)
+    end
+    if WTF.toolkit and type(WTF.toolkit.GreyButtonLabel) == "function" then
+        WTF.toolkit.GreyButtonLabel(row)
+    end
+    layout:AddInitializer(row)
+    local toolkit = rawget(_G, "DyresToolkit")
+    if type(toolkit) == "table" and type(toolkit.OnOwnerChanged) == "function"
+            and type(toolkit.PROC_KIND_PREFIX) == "string" then
+        toolkit.OnOwnerChanged(toolkit.PROC_KIND_PREFIX .. key, function()
+            local data = type(row.GetData) == "function" and row:GetData() or row
+            if type(data) == "table" then
+                data.name, data.buttonText, data.tooltip = ProcRowText(moved)
+            end
+        end)
+    end
+    return row
 end
 
 -- One row: the Toolkit's link, else (without Dyre's Toolkit 2.3.0) the note only.
@@ -396,10 +423,6 @@ local function Loaded(addon)
     return type(isLoaded) == "function" and isLoaded(addon) == true
 end
 
-local function CanShow(row)
-    return type(row) == "table" and type(row.AddShownPredicate) == "function"
-end
-
 local AddOwnerRows
 
 local function AddMovedPage(parent, moved)
@@ -429,41 +452,13 @@ AddOwnerRows = function(page, layout, moved)
         AddMovedRow(page, layout, moved)
         return
     end
-    -- The proc owner rows draw their own primer while Dyre's Buff Reminders is
-    -- missing, shown only while no AddOn plays Nightfall with its arcs.
-    if HasPrimer() and moved.primer and not Loaded(moved.addon) then
-        local primer = WTF.toolkit.AddSettingsPrimer(page, layout, moved.primer)
-        if CanShow(primer) then
-            primer:AddShownPredicate(function() return WTF.ProcOwner(key) == nil end)
-        end
+    -- The primer, while Dyre's Buff Reminders is missing and no AddOn plays
+    -- Nightfall with its arcs when the page is built.
+    if HasPrimer() and moved.primer and not Loaded(moved.addon) and WTF.ProcOwner(key) == nil then
+        WTF.toolkit.AddSettingsPrimer(page, layout, moved.primer)
     end
-    -- A proc (Nightfall): two rows, one shown. With no owner, the old row to
-    -- Dyre's Buff Reminders; with one, the owner's row. The owner is asked
-    -- each time the page draws, since it claims at its PLAYER_LOGIN, which can
-    -- come after this page is built. Without shown predicates, only the row
-    -- for the owner at build time.
-    local function Unowned() return WTF.ProcOwner(key) == nil end
-    local function Owned() return WTF.ProcOwner(key) ~= nil end
-    if Owned() then
-        local row = AddProcOwnerRow(layout, moved)
-        if not row then
-            AddMovedRow(page, layout, moved)
-        elseif CanShow(row) then
-            row:AddShownPredicate(Owned)
-            local old = AddMovedRow(page, layout, moved)
-            if CanShow(old) then
-                old:AddShownPredicate(Unowned)
-            end
-        end
-        return
-    end
-    local old = AddMovedRow(page, layout, moved)
-    if CanShow(old) then
-        old:AddShownPredicate(Unowned)
-        local row = AddProcOwnerRow(layout, moved)
-        if CanShow(row) then
-            row:AddShownPredicate(Owned)
-        end
+    if not AddProcRow(layout, moved) then
+        AddMovedRow(page, layout, moved)
     end
 end
 
@@ -555,7 +550,7 @@ end
 local function AddStonesPage(parent)
     local page = Settings.RegisterVerticalLayoutSubcategory(parent, STONES_TITLE)
     local shownInitializer = GreyUnless(Flag(page, "WTF_STONES_SHOWN", WTF.T("Show the Stones bar"), "stones", "shown",
-        true, WTF.T("The bar with the Soulstone and Healthstone buttons."),
+        true, WTF.T("The bar with your stone buttons."),
         RefreshStones), StonesOn)
     local scale = Proxy(page, "WTF_STONES_SCALE", Settings.VarType.Number, WTF.T("Stones bar size"),
         WTF.DEFAULT_FRAME_SCALE,
@@ -581,18 +576,19 @@ local function AddStonesPage(parent)
         WTF.T("Keep the \"! Healthstone\" and \"! Soulstone\" macros for your action bars: left-click uses your "
             .. "best stone, right-click creates one. Turning this off deletes them."),
         function() WTF.ApplyStoneMacros() end)
-    ComingSoon(page, "WTF_STONES_SPELLSTONE", WTF.T("Spellstone button"),
-        WTF.T("A Spellstone button and macro: left-click uses it, right-click creates one."))
-    ComingSoon(page, "WTF_STONES_FIRESTONE", WTF.T("Firestone button"),
-        WTF.T("A Firestone button and macro: left-click uses it, right-click creates one."))
+    GreyUnless(Flag(page, "WTF_STONES_SPELLSTONE", WTF.T("Spellstone button"), "stones", "showSpellstone", true,
+        WTF.T("Show a Spellstone button on the Stones bar that puts the stone on your weapon or creates one."),
+        RefreshStones), StonesOn)
+    GreyUnless(Flag(page, "WTF_STONES_FIRESTONE", WTF.T("Firestone button"), "stones", "showFirestone", true,
+        WTF.T("Show a Firestone button on the Stones bar that puts the stone on your weapon or creates one."),
+        RefreshStones), StonesOn)
     GreyUnless(Flag(page, "WTF_STONES_REMIND_SOULSTONE", WTF.T("Soulstone reminders"), "stones", "remindSoulstone", true,
         WTF.T("Say in chat when your Soulstone ends or none is up.")), StonesOn)
     GreyUnless(Flag(page, "WTF_STONES_REMIND_HEALTHSTONE", WTF.T("Healthstone reminders"), "stones", "remindHealthstone",
         true, WTF.T("Say in chat when you carry no Healthstone.")), StonesOn)
-    ComingSoon(page, "WTF_STONES_REMIND_SPELLSTONE", WTF.T("Spellstone reminders"),
-        WTF.T("Say in chat when you carry no Spellstone."))
-    ComingSoon(page, "WTF_STONES_REMIND_FIRESTONE", WTF.T("Firestone reminders"),
-        WTF.T("Say in chat when you carry no Firestone."))
+    GreyUnless(Flag(page, "WTF_STONES_GLOW", WTF.T("Glow when a stone is ready to apply"), "stones", "glowStones", true,
+        WTF.T("Make the Spellstone or Firestone button glow when you carry that stone and your weapon has neither on."),
+        function() if WTF.RefreshStoneGlows then WTF.RefreshStoneGlows() end end), StonesOn)
 end
 
 -- Announce page --------------------------------------------------------------
@@ -651,6 +647,23 @@ local function CheckButton(parent, template, label)
     return button
 end
 
+-- The Announce page's help (1.14.1; John, in client 2026-11-27: the Fear and
+-- Banish messages are on the page the player sees as Crowd Control, not
+-- "the Control page, in Dyre's Debuff Tracker"). The page name is the one
+-- WTF's own page shows; without Dyre's Debuff Tracker there are no Fear and
+-- Banish messages, so the help says what to install.
+function WTF.AnnounceHelpText()
+    local text = WTF.T("%T is your target's full name, and %Z is your zone. Press Enter to keep an edit, or Escape to undo it. ")
+    if Loaded(DDT.addon) then
+        for _, moved in ipairs(DDT_PAGES) do
+            if moved.section == "control" then
+                return text .. string.format(WTF.T("The Fear and Banish messages are on the %s page."), PageTitle(moved))
+            end
+        end
+    end
+    return text .. WTF.T("Install Dyre's Debuff Tracker to get Fear and Banish messages too.")
+end
+
 local function CreateAnnouncePage()
     local page = CreateFrame("Frame")
     page.rows, page.channels = {}, {}
@@ -664,10 +677,8 @@ local function CreateAnnouncePage()
     page.scroll, page.content = scroll, content
     local title = Text(content, "GameFontHighlightHuge", ANNOUNCE_TITLE)
     title:SetPoint("TOPLEFT", PAGE_LEFT, -16)
-    local help = Text(content, "GameFontHighlightSmall",
-        WTF.T("%T is the target's full name and %Z your zone. Press Enter to keep an edit, Escape to undo it. "
-            .. "Nothing is sent for yourself or for a cast that fails. The Fear and Banish announcements are on "
-            .. "the Control page, in Dyre's Debuff Tracker."))
+    local help = Text(content, "GameFontHighlightSmall", WTF.AnnounceHelpText())
+    page.help = help
     help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
     help:SetWidth(EDIT_WIDTH)
 

@@ -218,7 +218,7 @@ end
 
 local buttons = {}
 
--- The Stones bar as a Dyre's Toolkit widget (1.14.0; John, 2026-11-27: button
+-- The Stones bar as a Dyre's Toolkit widget (1.14.0; Dyre, 2026-11-27: button
 -- bars horizontal or vertical, a Toolkit feature; the family plan, 2026-10-20:
 -- "all the widget layout, snapping, modifier key move rules, etc., centralized
 -- in Dyre's Tools"). Needs Toolkit 2.18.0 (BAR_LAYOUT_VERSION 1): the toolkit
@@ -446,7 +446,7 @@ function WTF.ApplyStoneMacros()
     end
 end
 
--- The ready glow (John, 2026-11-28: "Once created and one is in your bag and
+-- The ready glow (Dyre, 2026-11-28: "Once created and one is in your bag and
 -- it's not applied, we show the 'glow' reminder around the icon in the bar"):
 -- a Spellstone or Firestone button glows while you carry that stone, know it,
 -- and your main hand has neither stone on. Another enchant (an oil) is not a
@@ -706,7 +706,7 @@ end
 -- AddOn restriction) WTF picks up nothing and clicks nothing; it tries at the
 -- next key press, and if that is restricted too, or too late, it says once to
 -- drag the stone in yourself. WTF never presses Trade for you. No stop is
--- silent (1.7.1, John: the trade opened with nothing in it): each tries
+-- silent (1.7.1, Dyre: the trade opened with nothing in it): each tries
 -- again or warns, and the trade log of /wtf debug_stones names the reason
 -- ("place <reason> <detail>").
 local DRAG_YOURSELF = WTF.T("The game did not let WTF put the Healthstone into the trade window; "
@@ -901,7 +901,7 @@ local function ShowTooltip(button)
     else
         GameTooltip:AddLine(WTF.T("Right-click: you know no rank yet."), 0.7, 0.7, 0.7, true)
     end
-    -- Click hints only (John, 2026-11-27: no follow-on text). A Soulstone
+    -- Click hints only (Dyre, 2026-11-27: no follow-on text). A Soulstone
     -- click in combat says in chat that it cannot be applied.
     if not soulstone then
         GameTooltip:AddLine(WTF.T("Middle-click: use your best Healthstone on yourself."), 1, 1, 1, true)

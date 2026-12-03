@@ -1,6 +1,6 @@
 local _, DDT = ...
 
--- The Mage's Winter's Chill stack chime (John, 2026-11-22, via the lead: "2,
+-- The Mage's Winter's Chill stack chime (Dyre, 2026-11-22, via the lead: "2,
 -- remove it, build it right in DDT"). It moves here from Dyre's Buff
 -- Reminders 1.9.0 to 1.13.2 (its Procs.lua "Winter's Chill stack chimes"),
 -- which 1.13.3 removes: Winter's Chill is a debuff on a mob, so it belongs
@@ -17,7 +17,7 @@ local _, DDT = ...
 --   log is usable. Registered only for a Mage and only while the chime is on.
 -- - "aura" (WoW: Forever, which refuses the combat log): the game plays the
 --   sound itself, C_UnitAuras.AddAuraSound on unitToken "target", ID 12579
---   (John, 2026-11-23, via the lead: "A: one fixed note"). Trigger Added
+--   (Dyre, 2026-11-23, via the lead: "A: one fixed note"). Trigger Added
 --   plays the set's note 1, ApplicationsIncreased its 3rd note (Dyre's Buff
 --   Reminders' COMBO_SECRET_INDEX rule for a count it cannot read). A
 --   registration has no stack condition and no source filter, so it cannot
@@ -30,7 +30,7 @@ local _, DDT = ...
 -- "Patch 1.13.2/API changes"), so the debuff also counts by its name in your
 -- language, read at start and on SPELLS_CHANGED (Dyre's Buff Reminders'
 -- rule). Only your own auras count (source GUID), and only on your target
--- (dest GUID; John, 2026-11-23); the talent of that name is never an aura on
+-- (dest GUID; Dyre, 2026-11-23); the talent of that name is never an aura on
 -- a mob.
 --
 -- While Dyre's Buff Reminders older than 1.13.3 is loaded, it still plays
@@ -280,7 +280,7 @@ chime.events:SetScript("OnEvent", function(_, event)
     if secret(sourceGUID) or sourceGUID ~= chime.player or not IsDebuff(spellID, spellName) then
         return
     end
-    -- Only your target's stacks (John, 2026-11-23: "Just like Rogue combo
+    -- Only your target's stacks (Dyre, 2026-11-23: "Just like Rogue combo
     -- points, if we do chimes, it should only be for the player's primary
     -- target"). A chill on any other mob plays nothing.
     local target = UnitGUID("target")
@@ -304,7 +304,7 @@ end)
 -- Takes the combat log back, only when we registered it. Where the log is
 -- restricted (WoW: Forever), RegisterEvent and UnregisterEvent of it are both
 -- forbidden to AddOns ("tried to call the protected function
--- 'Frame:UnregisterEvent()'", John, 2026-11-28, from a profile refresh), so
+-- 'Frame:UnregisterEvent()'", Dyre, 2026-11-28, from a profile refresh), so
 -- the log is touched only on the log path, and only what we registered.
 local function ReleaseLog()
     if chime.logRegistered then

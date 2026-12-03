@@ -12,14 +12,14 @@ local addonName, DBR = ...
 -- Forever ID that differs would correct itself. A safeguard only: no Classic
 -- ID checked in client has changed on Forever so far (Polymorph, Conjure
 -- Water and Food ranks 1-3); Seal of Fury is a new Forever spell, not a
--- changed one (John, 2026-11-16). None is confirmed in client yet (TESTING.md).
+-- changed one (Dyre, 2026-11-16). None is confirmed in client yet (TESTING.md).
 -- on is the default switch (author: Mage Clearcasting off, the game already
 -- plays a sound for it; Flurry off); sound is a Dyre's Sounds file sound.
 --
 -- reactive: not a buff but an ability that becomes usable for a moment
 -- (Overpower after a dodge, Revenge after a block, dodge, or parry; author:
 -- "Warrior is missing ... Overpower and Revenge procs"; Hunter Mongoose Bite
--- after a dodge, John, 2026-11-24: "Mongoose Bite is like Overpower/Revenge
+-- after a dodge, Dyre, 2026-11-24: "Mongoose Bite is like Overpower/Revenge
 -- ... We should add that to DBR"). Its Classic rank 1
 -- ID; asked for by name, so your highest rank counts. C_Spell.IsSpellUsable
 -- is readable in combat (found in client with /dbr probe), so DBR plays the
@@ -29,39 +29,39 @@ DBR.PROC_SOUNDS = {
     -- Off by default, as in WTF (author-approved: many players use it, others
     -- find it noisy).
     WARLOCK = {
-        {key = "nightfall", label = "Nightfall (Shadow Trance)", buff = "Shadow Trance", spells = {17941},
+        {key = "nightfall", label = DBR.T("Nightfall (Shadow Trance)"), buff = "Shadow Trance", spells = {17941},
             on = false, sound = "impspell"},
     },
     -- Arcane Concentration (talent).
     MAGE = {
-        {key = "mageclearcasting", label = "Clearcasting (Arcane Concentration)", buff = "Clearcasting",
+        {key = "mageclearcasting", label = DBR.T("Clearcasting (Arcane Concentration)"), buff = "Clearcasting",
             spells = {12536}, on = false},
     },
     -- Omen of Clarity, and Nature's Grace (talent): your next spell casts faster.
     DRUID = {
-        {key = "druidclearcasting", label = "Clearcasting (Omen of Clarity)", buff = "Clearcasting",
+        {key = "druidclearcasting", label = DBR.T("Clearcasting (Omen of Clarity)"), buff = "Clearcasting",
             spells = {16870}, on = false},
-        {key = "naturesgrace", label = "Nature's Grace", buff = "Nature's Grace", spells = {16886}, on = true},
+        {key = "naturesgrace", label = DBR.T("Nature's Grace"), buff = "Nature's Grace", spells = {16886}, on = true},
     },
     -- Elemental Focus (talent).
     SHAMAN = {
-        {key = "shamanclearcasting", label = "Clearcasting (Elemental Focus)", buff = "Clearcasting",
+        {key = "shamanclearcasting", label = DBR.T("Clearcasting (Elemental Focus)"), buff = "Clearcasting",
             spells = {16246}, on = false},
     },
     -- Flurry (talent): one buff ID per rank.
     WARRIOR = {
-        {key = "flurry", label = "Flurry", buff = "Flurry", spells = {12966, 12967, 12968, 12969, 12970},
+        {key = "flurry", label = DBR.T("Flurry"), buff = "Flurry", spells = {12966, 12967, 12968, 12969, 12970},
             on = false},
-        {key = "overpower", label = "Overpower", reactive = 7384, on = true, sound = "talent"},
-        {key = "revenge", label = "Revenge", reactive = 6572, on = true, sound = "magical"},
+        {key = "overpower", label = DBR.T("Overpower"), reactive = 7384, on = true, sound = "talent"},
+        {key = "revenge", label = DBR.T("Revenge"), reactive = 6572, on = true, sound = "magical"},
     },
     -- Mongoose Bite (trained, not a talent): usable after your target dodges.
     HUNTER = {
-        {key = "mongoosebite", label = "Mongoose Bite", reactive = 1495, on = true, sound = "talent"},
+        {key = "mongoosebite", label = DBR.T("Mongoose Bite"), reactive = 1495, on = true, sound = "talent"},
     },
 }
 
--- Proc cues (1.13.0; John, 2026-11-20: DBR holds "all buffs/procs ...
+-- Proc cues (1.13.0; Dyre, 2026-11-20: DBR holds "all buffs/procs ...
 -- chimes and visuals", Dyre's Shields Up shields only; docs/CUE_MODEL.md,
 -- families Proc and Window). With Dyre's Toolkit's proc engine 2
 -- (PROC_ENGINE_VERSION, Toolkit 2.12.0) DBR passes this catalog to
@@ -88,7 +88,7 @@ DBR.PROC_SOUNDS = {
 -- 16164) Clearcastings, Overpower and Revenge (usable, rank 1 IDs), and
 -- Mongoose Bite (1.13.4, usable 1495, as Overpower: no talents, so the engine
 -- shows it once you know the spell itself). DBR's own
--- Proc Chimes before 1.13.0 (sound only by default, arcOn = false; John's
+-- Proc Chimes before 1.13.0 (sound only by default, arcOn = false; Dyre's
 -- defaults kept: Mage Clearcasting off, the game plays a sound for it; Flurry
 -- off; Nature's Grace on): Arcane Concentration (Classic ranks 11213,
 -- 12574-12577; TalentsForeverBook names 11213 on Forever), Nature's Grace
@@ -96,56 +96,56 @@ DBR.PROC_SOUNDS = {
 -- TalentsForeverBook names 12319). Sound switches start as Proc Chimes' did
 -- (Nightfall off). No talent or buff ID here is confirmed in client.
 DBR.ARCANE_MISSILES_SPELL = 5143
-DBR.ARCANE_MISSILES_ENGLISH = "Arcane Missiles"
-DBR.MISSILE_BARRAGE_TOOLTIP = "\n\nA macro that catches it, also during a cast:\n"
+DBR.ARCANE_MISSILES_ENGLISH = DBR.T("Arcane Missiles")
+DBR.MISSILE_BARRAGE_TOOLTIP = DBR.T("\n\nA macro that catches it, also during a cast:\n")
 -- One art for every proc for now: white lightning the engine tints with each
 -- proc's color, made by scripts/make_arcane_arcs.py to the engine's geometry
--- (John's own art, from DSU 1.4). New texture files need a full client restart.
+-- (Dyre's own art, from DSU 1.4). New texture files need a full client restart.
 DBR.PROC_ART = {
     right = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ArcaneArc",
     left = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ArcaneArcLeft",
     tint = true,
 }
 DBR.PROC_CUES = {
-    {key = "missilebarrage", label = "Missile Barrage", buff = "Missile Barrage", class = "MAGE",
+    {key = "missilebarrage", label = DBR.T("Missile Barrage"), buff = "Missile Barrage", class = "MAGE",
         talents = {400588, 1326083}, ids = {400589, 44401}, color = {0.62, 0.8, 1}, sound = "alertselect",
         macroTooltip = true},
-    {key = "fingersoffrost", label = "Fingers of Frost", buff = "Fingers of Frost", class = "MAGE",
+    {key = "fingersoffrost", label = DBR.T("Fingers of Frost"), buff = "Fingers of Frost", class = "MAGE",
         talents = {400647}, ids = {400670, 44544}, color = {0.7, 0.95, 1}, sound = "frostyicespell1",
         stacks = 2,
-        tooltip = "\n\nWith two charges up, both arcs show; when you use one, the right arc goes."},
-    {key = "mageclearcasting", label = "Clearcasting (Arcane Concentration)", buff = "Clearcasting",
+        tooltip = DBR.T("\n\nWith two charges up, both arcs show; when you use one, the right arc goes.")},
+    {key = "mageclearcasting", label = DBR.T("Clearcasting (Arcane Concentration)"), buff = "Clearcasting",
         class = "MAGE", talents = {11213, 12574, 12575, 12576, 12577}, ids = {12536}, color = {0.75, 0.85, 1},
         sound = "magical", soundOn = false, arcOn = false,
-        tooltip = "Your next damage spell costs no mana."},
-    {key = "nightfall", label = "Nightfall (Shadow Trance)", buff = "Shadow Trance", class = "WARLOCK",
+        tooltip = DBR.T("Your next damage spell costs no mana.")},
+    {key = "nightfall", label = DBR.T("Nightfall (Shadow Trance)"), buff = "Shadow Trance", class = "WARLOCK",
         talents = {18094, 18095}, ids = {17941}, color = {0.35, 0.95, 0.35}, sound = "impspell", soundOn = false,
-        tooltip = "Shadow Trance: your next Shadow Bolt is instant."},
-    {key = "decimation", label = "Decimation", buff = "Decimation", class = "WARLOCK",
+        tooltip = DBR.T("Shadow Trance: your next Shadow Bolt is instant.")},
+    {key = "decimation", label = DBR.T("Decimation"), buff = "Decimation", class = "WARLOCK",
         talents = {440870}, ids = {}, color = {1, 0.45, 0.1}, sound = "powerup",
-        tooltip = "Soul Fire casts faster and costs no Soul Shard for 10 seconds."},
-    {key = "druidclearcasting", label = "Clearcasting (Omen of Clarity)", buff = "Clearcasting", class = "DRUID",
+        tooltip = DBR.T("Soul Fire casts faster and costs no Soul Shard for 10 seconds.")},
+    {key = "druidclearcasting", label = DBR.T("Clearcasting (Omen of Clarity)"), buff = "Clearcasting", class = "DRUID",
         talents = {16864}, ids = {16870}, color = {0.85, 0.95, 1}, sound = "magical", soundOn = false,
-        tooltip = "Your next damage or healing spell or offensive ability costs nothing."},
-    {key = "naturesgrace", label = "Nature's Grace", buff = "Nature's Grace", class = "DRUID",
+        tooltip = DBR.T("Your next damage or healing spell or offensive ability costs nothing.")},
+    {key = "naturesgrace", label = DBR.T("Nature's Grace"), buff = "Nature's Grace", class = "DRUID",
         talents = {16880}, ids = {16886}, color = {0.4, 1, 0.5}, sound = "magical", arcOn = false,
-        tooltip = "Your next spell casts faster."},
-    {key = "shamanclearcasting", label = "Clearcasting (Elemental Focus)", buff = "Clearcasting",
+        tooltip = DBR.T("Your next spell casts faster.")},
+    {key = "shamanclearcasting", label = DBR.T("Clearcasting (Elemental Focus)"), buff = "Clearcasting",
         class = "SHAMAN", talents = {16164}, ids = {16246}, color = {0.3, 0.6, 1}, sound = "magical",
-        soundOn = false, tooltip = "Your next damage spell costs no mana."},
-    {key = "flurry", label = "Flurry", buff = "Flurry", class = "WARRIOR",
+        soundOn = false, tooltip = DBR.T("Your next damage spell costs no mana.")},
+    {key = "flurry", label = DBR.T("Flurry"), buff = "Flurry", class = "WARRIOR",
         talents = {12319, 12971, 12972, 12973, 12974}, ids = {12966, 12967, 12968, 12969, 12970},
         color = {1, 0.6, 0.3}, sound = "magical", soundOn = false, arcOn = false,
-        tooltip = "Your next three swings are faster."},
-    {key = "overpower", label = "Overpower", class = "WARRIOR", usable = 7384, color = {1, 0.35, 0.2},
+        tooltip = DBR.T("Your next three swings are faster.")},
+    {key = "overpower", label = DBR.T("Overpower"), class = "WARRIOR", usable = 7384, color = {1, 0.35, 0.2},
         sound = "talent",
-        tooltip = "After your target dodges; dimmed while you lack the rage."},
-    {key = "revenge", label = "Revenge", class = "WARRIOR", usable = 6572, color = {1, 0.8, 0.25},
+        tooltip = DBR.T("After your target dodges; dimmed while you lack the rage.")},
+    {key = "revenge", label = DBR.T("Revenge"), class = "WARRIOR", usable = 6572, color = {1, 0.8, 0.25},
         sound = "magical",
-        tooltip = "After you block, dodge, or parry; dimmed while you lack the rage."},
-    {key = "mongoosebite", label = "Mongoose Bite", class = "HUNTER", usable = 1495, color = {0.55, 0.9, 0.3},
+        tooltip = DBR.T("After you block, dodge, or parry; dimmed while you lack the rage.")},
+    {key = "mongoosebite", label = DBR.T("Mongoose Bite"), class = "HUNTER", usable = 1495, color = {0.55, 0.9, 0.3},
         sound = "talent",
-        tooltip = "After your target dodges; dimmed while you lack the mana."},
+        tooltip = DBR.T("After your target dodges; dimmed while you lack the mana.")},
 }
 
 -- Cast chimes (author, 1.4.0: "a sound when Travel Form, Pact of Cheeta and
@@ -167,68 +167,68 @@ DBR.DEFAULT_CAST_SOUND = "voice"
 -- chimes have the same delay"; 2026-11-17: "Can we reduce the delay by about
 -- 75%?": 0.75 s to 0.2 s). Forms are also debounced; casts are not.
 DBR.CAST_CHIME_DELAY = 0.2
-DBR.CAST_SPEECH = "Meep meep"
+DBR.CAST_SPEECH = DBR.T("Meep meep")
 DBR.CAST_SOUNDS = {
     DRUID = {
-        {key = "travelform", label = "Travel Form", spells = {783}, on = true, form = true},
-        {key = "bearform", label = "Bear Form (and Dire Bear)", spells = {5487, 9634}, on = true, form = true,
-            speech = "Rawr"},
-        {key = "catform", label = "Cat Form", spells = {768}, on = true, form = true, speech = "Meow"},
-        {key = "aquaticform", label = "Aquatic Form", spells = {1066}, on = true, form = true, speech = "Splash"},
-        {key = "moonkinform", label = "Moonkin Form", spells = {24858}, on = true, form = true, speech = "Hoot hoot"},
-        {key = "dash", label = "Dash", spells = {1850, 9821, 9823}, on = false},
+        {key = "travelform", label = DBR.T("Travel Form"), spells = {783}, on = true, form = true},
+        {key = "bearform", label = DBR.T("Bear Form (and Dire Bear)"), spells = {5487, 9634}, on = true, form = true,
+            speech = DBR.T("Rawr")},
+        {key = "catform", label = DBR.T("Cat Form"), spells = {768}, on = true, form = true, speech = DBR.T("Meow")},
+        {key = "aquaticform", label = DBR.T("Aquatic Form"), spells = {1066}, on = true, form = true, speech = DBR.T("Splash")},
+        {key = "moonkinform", label = DBR.T("Moonkin Form"), spells = {24858}, on = true, form = true, speech = DBR.T("Hoot hoot")},
+        {key = "dash", label = DBR.T("Dash"), spells = {1850, 9821, 9823}, on = false},
         -- A Druid's Warrior-like abilities (author, 1.5.0: "druid has some
         -- warrior-like abilities/talents (Feral Charge, Enrage) - make sure
         -- they work too"), with Dyre's Aggression sounds. Casts, not forms:
         -- they chime on the cast, after the same wait. Feral Charge is a
         -- talent, so it is listed once known.
-        {key = "feralcharge", label = "Feral Charge", spells = {16979}, on = true, sound = "orccharge",
-            speech = "Feral Charge", whenKnown = true},
-        {key = "enrage", label = "Enrage", spells = {5229}, on = true, sound = "rageattack", speech = "Enrage"},
-        {key = "demoroar", label = "Demoralizing Roar", spells = {99, 1735, 9490, 9747, 9898, 26998}, on = false,
-            sound = "orcangry", speech = "Demoralizing Roar"},
-        {key = "challengingroar", label = "Challenging Roar", spells = {5209}, on = false, sound = "crowdcharge",
-            speech = "Challenging Roar"},
-        {key = "bash", label = "Bash", spells = {5211, 6798, 8983}, on = false, sound = "orcfury", speech = "Bash"},
-        {key = "frenziedregen", label = "Frenzied Regeneration", spells = {22842, 22895, 22896, 26999}, on = false,
-            sound = "raspyshout", speech = "Frenzied Regeneration"},
+        {key = "feralcharge", label = DBR.T("Feral Charge"), spells = {16979}, on = true, sound = "orccharge",
+            speech = DBR.T("Feral Charge"), whenKnown = true},
+        {key = "enrage", label = DBR.T("Enrage"), spells = {5229}, on = true, sound = "rageattack", speech = DBR.T("Enrage")},
+        {key = "demoroar", label = DBR.T("Demoralizing Roar"), spells = {99, 1735, 9490, 9747, 9898, 26998}, on = false,
+            sound = "orcangry", speech = DBR.T("Demoralizing Roar")},
+        {key = "challengingroar", label = DBR.T("Challenging Roar"), spells = {5209}, on = false, sound = "crowdcharge",
+            speech = DBR.T("Challenging Roar")},
+        {key = "bash", label = DBR.T("Bash"), spells = {5211, 6798, 8983}, on = false, sound = "orcfury", speech = DBR.T("Bash")},
+        {key = "frenziedregen", label = DBR.T("Frenzied Regeneration"), spells = {22842, 22895, 22896, 26999}, on = false,
+            sound = "raspyshout", speech = DBR.T("Frenzied Regeneration")},
     },
     HUNTER = {
-        {key = "cheetah", label = "Aspect of the Cheetah", spells = {5118}, on = true},
-        {key = "pack", label = "Aspect of the Pack", spells = {13159}, on = false},
+        {key = "cheetah", label = DBR.T("Aspect of the Cheetah"), spells = {5118}, on = true},
+        {key = "pack", label = DBR.T("Aspect of the Pack"), spells = {13159}, on = false},
     },
     ROGUE = {
-        {key = "sprint", label = "Sprint", spells = {2983, 8696, 11305}, on = true},
+        {key = "sprint", label = DBR.T("Sprint"), spells = {2983, 8696, 11305}, on = true},
     },
     -- Author, 1.5.0 (from a look at Full Steel, which plays sounds on these
     -- casts): Dyre's Sounds 1.2.0's "Dyre's Aggression" sounds; Charge,
     -- Intercept, and Execute on, the rest off. Text to Speech says the name.
     WARRIOR = {
-        {key = "charge", label = "Charge", spells = {100, 6178, 11578}, on = true, sound = "militarycharge",
-            speech = "Charge"},
-        {key = "intercept", label = "Intercept", spells = {20252, 20616, 20617, 25272, 25275}, on = true,
-            sound = "orccharge", speech = "Intercept"},
-        {key = "execute", label = "Execute", spells = {5308, 20658, 20660, 20661, 20662, 25234, 25236}, on = true,
-            sound = "angryscream", speech = "Execute"},
-        {key = "whirlwind", label = "Whirlwind", spells = {1680}, on = false, sound = "rageattack",
-            speech = "Whirlwind"},
-        {key = "battleshoutcast", label = "Battle Shout", spells = {6673, 5242, 6192, 11549, 11550, 11551, 25289, 2048},
-            on = false, sound = "raspyshout", speech = "Battle Shout"},
-        {key = "demoshout", label = "Demoralizing Shout", spells = {1160, 6190, 11554, 11555, 11556, 25202, 25203},
-            on = false, sound = "orcangry", speech = "Demoralizing Shout"},
-        {key = "challengingshout", label = "Challenging Shout", spells = {1161}, on = false, sound = "crowdcharge",
-            speech = "Challenging Shout"},
-        {key = "intimidatingshout", label = "Intimidating Shout", spells = {5246}, on = false, sound = "orcfury",
-            speech = "Intimidating Shout"},
-        {key = "taunt", label = "Taunt", spells = {355}, on = false, sound = "piratecharge", speech = "Taunt"},
-        {key = "rend", label = "Rend", spells = {772, 6546, 6547, 6548, 11572, 11573, 11574, 25208}, on = false,
-            sound = "rageattack", speech = "Rend"},
-        {key = "intervene", label = "Intervene", spells = {3411}, on = false, sound = "whistlecharge",
-            speech = "Intervene", whenKnown = true},
-        {key = "commandingshout", label = "Commanding Shout", spells = {469}, on = false, sound = "raspyshout",
-            speech = "Commanding Shout", whenKnown = true},
-        {key = "victoryrush", label = "Victory Rush", spells = {34428}, on = false, sound = "childrencharge",
-            speech = "Victory Rush", whenKnown = true},
+        {key = "charge", label = DBR.T("Charge"), spells = {100, 6178, 11578}, on = true, sound = "militarycharge",
+            speech = DBR.T("Charge")},
+        {key = "intercept", label = DBR.T("Intercept"), spells = {20252, 20616, 20617, 25272, 25275}, on = true,
+            sound = "orccharge", speech = DBR.T("Intercept")},
+        {key = "execute", label = DBR.T("Execute"), spells = {5308, 20658, 20660, 20661, 20662, 25234, 25236}, on = true,
+            sound = "angryscream", speech = DBR.T("Execute")},
+        {key = "whirlwind", label = DBR.T("Whirlwind"), spells = {1680}, on = false, sound = "rageattack",
+            speech = DBR.T("Whirlwind")},
+        {key = "battleshoutcast", label = DBR.T("Battle Shout"), spells = {6673, 5242, 6192, 11549, 11550, 11551, 25289, 2048},
+            on = false, sound = "raspyshout", speech = DBR.T("Battle Shout")},
+        {key = "demoshout", label = DBR.T("Demoralizing Shout"), spells = {1160, 6190, 11554, 11555, 11556, 25202, 25203},
+            on = false, sound = "orcangry", speech = DBR.T("Demoralizing Shout")},
+        {key = "challengingshout", label = DBR.T("Challenging Shout"), spells = {1161}, on = false, sound = "crowdcharge",
+            speech = DBR.T("Challenging Shout")},
+        {key = "intimidatingshout", label = DBR.T("Intimidating Shout"), spells = {5246}, on = false, sound = "orcfury",
+            speech = DBR.T("Intimidating Shout")},
+        {key = "taunt", label = DBR.T("Taunt"), spells = {355}, on = false, sound = "piratecharge", speech = DBR.T("Taunt")},
+        {key = "rend", label = DBR.T("Rend"), spells = {772, 6546, 6547, 6548, 11572, 11573, 11574, 25208}, on = false,
+            sound = "rageattack", speech = DBR.T("Rend")},
+        {key = "intervene", label = DBR.T("Intervene"), spells = {3411}, on = false, sound = "whistlecharge",
+            speech = DBR.T("Intervene"), whenKnown = true},
+        {key = "commandingshout", label = DBR.T("Commanding Shout"), spells = {469}, on = false, sound = "raspyshout",
+            speech = DBR.T("Commanding Shout"), whenKnown = true},
+        {key = "victoryrush", label = DBR.T("Victory Rush"), spells = {34428}, on = false, sound = "childrencharge",
+            speech = DBR.T("Victory Rush"), whenKnown = true},
     },
 }
 
@@ -245,11 +245,11 @@ DBR.COMBO_CLASSES = {ROGUE = true, DRUID = true}
 -- the most; full and spend: the Full and Spend sounds' defaults. "full" plays
 -- Full's sound for every point and keeps the Full and Spend sounds as they are.
 DBR.COMBO_SETS = {
-    bassoon = {label = "Bassoon", notes = {"bassoon1", "bassoon2", "bassoon3", "bassoon4", "bassoon5", "bassoon6",
+    bassoon = {label = DBR.T("Bassoon"), notes = {"bassoon1", "bassoon2", "bassoon3", "bassoon4", "bassoon5", "bassoon6",
         "bassoon7"}, full = "bassoon8", spend = "bassoon1"},
-    sax = {label = "Sax", notes = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7"}, full = "sax8",
+    sax = {label = DBR.T("Sax"), notes = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7"}, full = "sax8",
         spend = "sax1"},
-    full = {label = "Same as Full"},
+    full = {label = DBR.T("Same as Full")},
 }
 DBR.COMBO_SET_ORDER = {"bassoon", "sax", "full"}
 DBR.COMBO_DEFAULT_SET = "bassoon"

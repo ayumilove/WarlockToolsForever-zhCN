@@ -132,7 +132,7 @@ function DyresToolkit.AddSettingsLink(category, layout, opts)
     return initializer
 end
 
--- Settings sections (2.17.0; John, 2026-11-26: a class AddOn that bundles
+-- Settings sections (2.17.0; Dyre, 2026-11-26: a class AddOn that bundles
 -- other Dyre's AddOns "should surface every setting in the wrapped addon's
 -- settings, and just pass-through the setting to the wrapped addon"; the
 -- same setting stays on the wrapped AddOn's own page). The AddOn that owns
@@ -165,9 +165,9 @@ end
 -- 2: AddProcSettings and AddWidgetSettings take opts.variable (map each
 -- variable, ctx.variable on a host page), and AddProcSettings opts.keys (a
 -- list of proc keys to keep).
--- 3: ctx.part ("all", "master", "rest"; John, 2026-11-27: "the top-level
+-- 3: ctx.part ("all", "master", "rest"; Dyre, 2026-11-27: "the top-level
 -- disable for each section should be on the top-level MTF panel"), and
--- opts.modify on AddWidgetSettings and AddProcSettings (John: "when the
+-- opts.modify on AddWidgetSettings and AddProcSettings (Dyre: "when the
 -- top-level is off, the settings that are controlling a disabled feature
 -- should be disabled too").
 DyresToolkit.SETTINGS_SECTIONS_VERSION = 3
@@ -216,7 +216,7 @@ function DyresToolkit.SettingsSections(addon)
     return keys
 end
 
--- The section's name (2.17.0; John, 2026-11-27: "let's have the same name
+-- The section's name (2.17.0; Dyre, 2026-11-27: "let's have the same name
 -- used consistently ... In DBR, we have sections for "Reminders", "Chimes",
 -- and "Procs" - let's use the same name consistently everywhere"): the
 -- owner's `title`, used as the host's page title and the master's label and
@@ -232,7 +232,7 @@ function DyresToolkit.OwnSettingsContext(addon, key, filter, part)
     return Context(addon, key, nil, filter, part)
 end
 
--- The primer box (2.17.0; John, 2026-11-27: when a bundled AddOn is missing,
+-- The primer box (2.17.0; Dyre, 2026-11-27: when a bundled AddOn is missing,
 -- "there should be a message box on those panels telling people" what they
 -- get if they install it). SettingsTemplates.xml's
 -- DyresToolkitSettingsPrimerTemplate, made through
@@ -281,7 +281,7 @@ function ns.AddOnLoaded(addon)
 end
 
 -- Live greying below a switch that is not the row's direct parent (2.17.0;
--- found by DBR, John's screenshot: grandchildren stayed active). A row
+-- found by DBR, Dyre's screenshot: grandchildren stayed active). A row
 -- evaluates its modify predicates again only when its DIRECT parent's
 -- setting changes (Blizzard_SettingControls.lua SettingsListElementMixin:Init
 -- 297-302). Its initializer's AddEvaluateStateCVar(name) also makes it
@@ -302,7 +302,7 @@ function DyresToolkit.WatchSettings(initializer, variables)
     return initializer
 end
 
--- A greyed button row's label greys too (2.17.0; John's screenshot,
+-- A greyed button row's label greys too (2.17.0; Dyre's screenshot,
 -- 2026-11-27: "the inconsistent label enable/disable": on Forever a button
 -- row greys its button but keeps a gold label, while checkbox and slider
 -- rows grey both; Classic Era's SettingsButtonControlMixin:EvaluateState
@@ -412,24 +412,49 @@ function ns.InitializeSettings()
     if not Home() then
         return
     end
-    Flag("DYRE_UNLOCKED", "Unlock frames", function() return not ns.db.locked end,
+    Flag("DYRE_UNLOCKED", ns.T("Unlock frames"), function() return not ns.db.locked end,
         function(value) DyresToolkit.SetLocked(value ~= true) end,
-        "Shows every Dyre's AddOn frame so you can drag it.")
-    Flag("DYRE_GRID", "Show the grid", function() return ns.db.grid end, ns.SetGrid,
-        "Shows a grid across the screen while frames are unlocked.")
-    Flag("DYRE_SNAP_GRID", "Snap to the grid", function() return ns.db.snapToGrid end, ns.SetSnapToGrid,
-        "Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly.")
-    local size = Settings.RegisterProxySetting(home, "DYRE_GRID_SIZE", Settings.VarType.Number, "Grid size",
-        ns.DEFAULT_GRID, function() return ns.db.gridSize end, ns.SetGridSize)
+        ns.T("Shows every Dyre's AddOn frame so you can drag it."))
+    Flag("DYRE_GRID", ns.T("Show the grid"), function() return ns.db.grid end, ns.SetGrid,
+        ns.T("Shows a grid across the screen while frames are unlocked."))
+    Flag("DYRE_SNAP_GRID", ns.T("Snap to the grid"), function() return ns.db.snapToGrid end, ns.SetSnapToGrid,
+        ns.T("Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly."))
+    local size = Settings.RegisterProxySetting(home, "DYRE_GRID_SIZE", Settings.VarType.Number,
+        ns.T("Grid size"), ns.DEFAULT_GRID, function() return ns.db.gridSize end, ns.SetGridSize)
     local options = Settings.CreateSliderOptions(ns.GRID_MIN, ns.GRID_MAX, ns.GRID_STEP)
     if type(options.SetLabelFormatter) == "function" and type(MinimalSliderWithSteppersMixin) == "table"
             and MinimalSliderWithSteppersMixin.Label then
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
     end
-    ns.AddDefaultTick(Settings.CreateSlider(home, size, options, "The space between grid lines."),
+    ns.AddDefaultTick(Settings.CreateSlider(home, size, options, ns.T("The space between grid lines.")),
         {min = ns.GRID_MIN, max = ns.GRID_MAX, default = ns.DEFAULT_GRID})
-    Flag("DYRE_MINIMAP", "Minimap button", function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
-        "Shows the Dyre's AddOns button on the minimap.")
-    Flag("DYRE_WELCOME", "Welcome messages at login", function() return ns.db.welcome end, ns.SetWelcome,
-        "Each Dyre's AddOn says its name and version in chat at login.")
+    Flag("DYRE_MINIMAP", ns.T("Minimap button"), function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
+        ns.T("Shows the Dyre's AddOns button on the minimap."))
+    Flag("DYRE_WELCOME", ns.T("Welcome messages at login"), function() return ns.db.welcome end, ns.SetWelcome,
+        ns.T("Each Dyre's AddOn says its name and version in chat at login."))
+    -- The Text to Speech voice (Core.lua SpeechVoice). Only where the client
+    -- has the voice list and a dropdown; "" is the game's own voice. The list
+    -- is read as the menu opens, not here: Blizzard's own voice menu first
+    -- reads it after PLAYER_ENTERING_WORLD (TextToSpeechFrame.lua
+    -- CheckLoad), so it may still be empty at PLAYER_LOGIN.
+    if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function"
+            and Settings.VarType.String and type(C_VoiceChat) == "table"
+            and type(C_VoiceChat.GetTtsVoices) == "function" then
+        local voice = Settings.RegisterProxySetting(home, "DYRE_SPEECH_VOICE", Settings.VarType.String,
+            ns.T("Text to Speech voice"), "",
+            function()
+                local id = DyresToolkit.SpeechVoice()
+                return id and tostring(id) or ""
+            end,
+            function(value) ns.SetSpeechVoice(value ~= "" and value or nil) end)
+        local function Voices()
+            local container = Settings.CreateControlTextContainer()
+            container:Add("", ns.T("The game's voice"))
+            for _, entry in ipairs(DyresToolkit.SpeechVoices()) do
+                container:Add(tostring(entry.voiceID), entry.name)
+            end
+            return container:GetData()
+        end
+        Settings.CreateDropdown(home, voice, Voices, ns.T("The voice Dyre's AddOns use when they speak."))
+    end
 end

@@ -246,9 +246,9 @@ local function CreateButton()
     button.bar = bar
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("No seal", GOLD[1], GOLD[2], GOLD[3])
+        GameTooltip:SetText(DBR.T("No seal"), GOLD[1], GOLD[2], GOLD[3])
         if self.spell then
-            GameTooltip:AddLine("Click: " .. self.spell .. ".", 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine(DBR.T("Click: %s."):format(self.spell), 0.7, 0.7, 0.7, true)
         end
         GameTooltip:Show()
     end)
@@ -260,8 +260,8 @@ local function CreateDisplay()
     local display = CreateFrame("Frame", "DyresBuffRemindersSeal", UIParent)
     display:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Seal timer", GOLD[1], GOLD[2], GOLD[3])
-        GameTooltip:AddLine("Drag to move it.", 1, 1, 1, true)
+        GameTooltip:SetText(DBR.T("Seal timer"), GOLD[1], GOLD[2], GOLD[3])
+        GameTooltip:AddLine(DBR.T("Drag to move it."), 1, 1, 1, true)
         GameTooltip:Show()
     end)
     display:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -276,7 +276,7 @@ end
 -- protected: it moves and resizes only out of combat.
 local function CreateWidget()
     DBR.toolkit.CreateWidget({
-        addon = addonName, key = "seal", title = "Seal timer", frame = seal.display, store = DBR.db.seal,
+        addon = addonName, key = "seal", title = DBR.T("Seal timer"), frame = seal.display, store = DBR.db.seal,
         width = ICON_SIZE, height = ICON_SIZE, point = DEFAULT_POINT, sizes = DBR.WIDGET_SIZES,
     })
 end
@@ -387,7 +387,7 @@ function DBR.InitializeSeal(class)
         return
     end
     if not HasAuraContainer() then
-        DBR.Report("The seal timer stays off: this client lacks Blizzard's aura container and aura reads.")
+        DBR.Report(DBR.T("The seal timer stays off: this client lacks Blizzard's aura container and aura reads."))
         return
     end
     events:RegisterEvent("PLAYER_REGEN_ENABLED")

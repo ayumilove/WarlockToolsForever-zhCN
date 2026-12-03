@@ -11,7 +11,7 @@ local MAIN_ANNOUNCE = WTF.L.mainAnnounce
 local TITLE = "Warlock Tools Forever"
 local SHARDS_TITLE = WTF.T("Soul Shards")
 local STONES_TITLE = WTF.T("Stones")
--- The moved pages' titles when the owner gives none (John, 2026-11-27: "let's
+-- The moved pages' titles when the owner gives none (Dyre, 2026-11-27: "let's
 -- use the same name consistently everywhere"): the owner's section title
 -- (SettingsSectionTitle) names the page, so its own heading, this page, and
 -- the switch on WTF's top page read the same.
@@ -112,18 +112,18 @@ end
 -- to the AddOn that has it now (Dyre's Toolkit's AddSettingsLink, which opens
 -- it through the openSettings it joined the Toolkit with; greyed while that
 -- AddOn is missing, and a click then says what to install), instead of
--- mirroring its settings. In 1.11.0 (John, 2026-11-20: "The WTF DoT's
+-- mirroring its settings. In 1.11.0 (Dyre, 2026-11-20: "The WTF DoT's
 -- settings pages should simply redirect users to DDT") the DoT Tracker (with
 -- the prediction and the smart curse), DoTs, and Control pages, in their old
 -- places.
 --
--- Since 1.13.0 (John, 2026-11-26: WTF "should surface every setting in the
+-- Since 1.13.0 (Dyre, 2026-11-26: WTF "should surface every setting in the
 -- wrapped addon's settings, and just pass-through the setting to the wrapped
 -- addon"), each page asks Dyre's Toolkit 2.17.0's AddSettingsSection for the
 -- owner's own rows (`section`, `filter`): they read and write the owner's live
 -- settings, as its own page does. The toolkit draws the link above when the
 -- owner, or its section, is missing; an older toolkit keeps the link as before.
--- `primer` (John, 2026-11-27: when the AddOn is missing, a box that tells
+-- `primer` (Dyre, 2026-11-27: when the AddOn is missing, a box that tells
 -- "people what they get if they install it"): the toolkit shows it above the
 -- link only while the owner is not loaded. At most 400 characters; the box
 -- does not grow, so each stays under 300.
@@ -169,7 +169,7 @@ local MOVED_PAGES = {
         primer = WTF.T("Dyre's Buff Reminders adds the cooldown chimes here: a sound just before your chosen spells, "
             .. "such as Death Coil, are ready again, so you can act the moment they are, also in combat. "
             .. "Install Dyre's Buff Reminders from CurseForge.")},
-    -- Every Warlock proc (John, 2026-11-27: "Let's add all the Warlock
+    -- Every Warlock proc (Dyre, 2026-11-27: "Let's add all the Warlock
     -- procs/alerts and reminders"): no filter. `also`: Dyre's Debuff Tracker's
     -- "cues" (the Demonic Brand pentagram) after it, on the same page.
     {title = PROCS_TITLE, variable = "WTF_MOVED_NIGHTFALL", addon = "DyresBuffReminders",
@@ -374,7 +374,7 @@ local function HasPrimer()
     return WTF.toolkit and type(WTF.toolkit.AddSettingsPrimer) == "function"
 end
 
--- Sections in parts (SETTINGS_SECTIONS_VERSION 3; John, 2026-11-27: "the
+-- Sections in parts (SETTINGS_SECTIONS_VERSION 3; Dyre, 2026-11-27: "the
 -- top-level disable for each section should be on the top-level MTF panel",
 -- and "when the top-level is off, the settings that are controlling a
 -- disabled feature should be disabled too"): each owner's top switch
@@ -395,7 +395,7 @@ end
 -- The owner's top switch on WTF's top page. With the owner missing, or a
 -- section with no single top switch, the toolkit adds nothing: the sub-page
 -- has the link and the primer. No filter: Dyre's Buff Reminders' "procs"
--- master is the proc engine's switch (John, 2026-11-27: "Add the Procs master
+-- master is the proc engine's switch (Dyre, 2026-11-27: "Add the Procs master
 -- switch"), which turns every Warlock proc cue off. Its name is the one the
 -- owner gives. The Procs page's second section (Demonic Brand) follows it.
 local function AddMovedMaster(page, layout, moved)
@@ -532,7 +532,7 @@ local function AddShardPage(parent)
     counterScaleInitializer:SetParentInitializer(counterInitializer, function() return WTF.db.shards.counter end)
 end
 
--- Greyed while Stones (the top page's switch) is off (1.13.0; John: "when the
+-- Greyed while Stones (the top page's switch) is off (1.13.0; Dyre: "when the
 -- top-level is off, the settings that are controlling a disabled feature
 -- should be disabled too"). Stones gates the bar and the reminders; the stone
 -- macros work without it, so their row stays.
@@ -647,7 +647,7 @@ local function CheckButton(parent, template, label)
     return button
 end
 
--- The Announce page's help (1.14.1; John, in client 2026-11-27: the Fear and
+-- The Announce page's help (1.14.1; Dyre, in client 2026-11-27: the Fear and
 -- Banish messages are on the page the player sees as Crowd Control, not
 -- "the Control page, in Dyre's Debuff Tracker"). The page name is the one
 -- WTF's own page shows; without Dyre's Debuff Tracker there are no Fear and

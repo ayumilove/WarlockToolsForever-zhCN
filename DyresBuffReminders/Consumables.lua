@@ -30,29 +30,29 @@ DBR.CONSUMABLES = {
     -- Author, 1.3.0: "mage Arcane Powder, add"; "Infernal Stones and Demonic
     -- Figurine add" (portal runes stay in Mage Tools Forever).
     MAGE = {reagents = {
-        {key = "arcanePowder", label = "Arcane Brilliance", warn = {min = 0, max = 40, step = 1, default = 5},
-            ranks = {{spell = 23028, item = 17020, name = "Arcane Powder"}}},
+        {key = "arcanePowder", label = DBR.T("Arcane Brilliance"), warn = {min = 0, max = 40, step = 1, default = 5},
+            ranks = {{spell = 23028, item = 17020, name = DBR.T("Arcane Powder")}}},
     }},
     WARLOCK = {reagents = {
-        {key = "infernalStone", label = "Inferno", warn = {min = 0, max = 10, step = 1, default = 1},
-            ranks = {{spell = 1122, item = 5565, name = "Infernal Stone"}}},
-        {key = "demonicFigurine", label = "Ritual of Doom", warn = {min = 0, max = 10, step = 1, default = 1},
-            ranks = {{spell = 18540, item = 16583, name = "Demonic Figurine"}}},
+        {key = "infernalStone", label = DBR.T("Inferno"), warn = {min = 0, max = 10, step = 1, default = 1},
+            ranks = {{spell = 1122, item = 5565, name = DBR.T("Infernal Stone")}}},
+        {key = "demonicFigurine", label = DBR.T("Ritual of Doom"), warn = {min = 0, max = 10, step = 1, default = 1},
+            ranks = {{spell = 18540, item = 16583, name = DBR.T("Demonic Figurine")}}},
     }},
     HUNTER = {ammo = true},
     WARRIOR = {ammo = true},
     ROGUE = {ammo = true},
     DRUID = {reagents = {
-        {key = "rebirth", label = "Rebirth", warn = {min = 0, max = 10, step = 1, default = 2},
-            ranks = {{spell = 20484, item = 17034, name = "Maple Seed"},
-                {spell = 20739, item = 17035, name = "Stranglethorn Seed"},
-                {spell = 20742, item = 17036, name = "Ashwood Seed"},
-                {spell = 20747, item = 17037, name = "Hornbeam Seed"},
-                {spell = 20748, item = 17038, name = "Ironwood Seed"}}},
+        {key = "rebirth", label = DBR.T("Rebirth"), warn = {min = 0, max = 10, step = 1, default = 2},
+            ranks = {{spell = 20484, item = 17034, name = DBR.T("Maple Seed")},
+                {spell = 20739, item = 17035, name = DBR.T("Stranglethorn Seed")},
+                {spell = 20742, item = 17036, name = DBR.T("Ashwood Seed")},
+                {spell = 20747, item = 17037, name = DBR.T("Hornbeam Seed")},
+                {spell = 20748, item = 17038, name = DBR.T("Ironwood Seed")}}},
         -- Not on Forever before launch (author): it shows once a rank is known.
-        {key = "giftOfTheWild", label = "Gift of the Wild", warn = {min = 0, max = 40, step = 1, default = 5},
-            ranks = {{spell = 21849, item = 17021, name = "Wild Berries"},
-                {spell = 21850, item = 17026, name = "Wild Thornroot"}}},
+        {key = "giftOfTheWild", label = DBR.T("Gift of the Wild"), warn = {min = 0, max = 40, step = 1, default = 5},
+            ranks = {{spell = 21849, item = 17021, name = DBR.T("Wild Berries")},
+                {spell = 21850, item = 17026, name = DBR.T("Wild Thornroot")}}},
     }},
 }
 
@@ -78,8 +78,8 @@ local WEAPON_CLASS, PROJECTILE_CLASS = 2, 6
 local AMMO_KINDS = {[2] = "arrow", [18] = "arrow", [3] = "bullet"}
 -- Classic's projectile subclasses (the generated docs list none): Arrow 2, Bullet 3.
 local PROJECTILE_KINDS = {[2] = "arrow", [3] = "bullet"}
-local HINT_IN_BAGS = "You have ammunition in your inventory. Remember to equip your ammo."
-local HINT_NOT_IN_BAGS = "You do not have ammunition in your inventory. Remember to equip your ammo."
+local HINT_IN_BAGS = DBR.T("You have ammunition in your inventory. Remember to equip your ammo.")
+local HINT_NOT_IN_BAGS = DBR.T("You do not have ammunition in your inventory. Remember to equip your ammo.")
 local DEFAULT_ICONS = {arrow = "Interface\\Icons\\INV_Ammo_Arrow_02",
     bullet = "Interface\\Icons\\INV_Ammo_Bullet_02"}
 -- Beside My buffs' default place.
@@ -267,12 +267,12 @@ local function RefreshAmmo()
     if not itemID or (count and count <= 0) then
         -- An empty ammo slot or none left: missing. Ammo of that kind in a
         -- bag is not fired until you put it in the ammo slot (found in client:
-        -- John used up his arrows, the slot was empty, and his quiver was
-        -- full of the next tier). John's words for the hint.
+        -- Dyre used up his arrows, the slot was empty, and his quiver was
+        -- full of the next tier). Dyre's words for the hint.
         state = "missing"
         ammo.hint = InBags(kind) and HINT_IN_BAGS or HINT_NOT_IN_BAGS
     elseif count and count <= saved.ammoWarn then
-        state, ammo.hint = "low", "Running low."
+        state, ammo.hint = "low", DBR.T("Running low.")
     else
         state, ammo.hint = "ok", nil
     end
@@ -374,26 +374,26 @@ local function ShowReagentTooltip(icon)
     GameTooltip:SetOwner(icon, "ANCHOR_TOP")
     GameTooltip:SetText(rank and ItemName(rank) or entry.reagent.label, GOLD[1], GOLD[2], GOLD[3])
     if not DBR.db.locked then
-        GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
+        GameTooltip:AddLine(DBR.T("Drag to move the Consumables bar."), 1, 1, 1, true)
     elseif rank then
         local warn = DBR.db.consumables.reagents[entry.reagent.key].warn
         if entry.count then
-            GameTooltip:AddLine(entry.count .. " left; warns at " .. warn .. ".", 1, 1, 1, true)
+            GameTooltip:AddLine(DBR.T("%s left; warns at %s."):format(entry.count, warn), 1, 1, 1, true)
         end
-        GameTooltip:AddLine("For " .. entry.reagent.label .. " (Rank " .. entry.rankIndex .. ").", 1, 1, 1, true)
+        GameTooltip:AddLine(DBR.T("For %s (Rank %s)."):format(entry.reagent.label, entry.rankIndex), 1, 1, 1, true)
     end
     GameTooltip:Show()
 end
 
 local function ShowTooltip(icon)
     GameTooltip:SetOwner(icon, "ANCHOR_TOP")
-    GameTooltip:SetText(ammo.kind == "bullet" and "Bullets" or "Arrows", GOLD[1], GOLD[2], GOLD[3])
+    GameTooltip:SetText(DBR.T(ammo.kind == "bullet" and "Bullets" or "Arrows"), GOLD[1], GOLD[2], GOLD[3])
     if not DBR.db.locked then
-        GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
+        GameTooltip:AddLine(DBR.T("Drag to move the Consumables bar."), 1, 1, 1, true)
     else
         if ammo.count then
-            GameTooltip:AddLine(ammo.count .. " left; warns at " .. DBR.db.consumables.ammoWarn .. ".", 1, 1, 1,
-                true)
+            GameTooltip:AddLine(DBR.T("%s left; warns at %s."):format(ammo.count, DBR.db.consumables.ammoWarn),
+                1, 1, 1, true)
         end
         if ammo.hint then
             GameTooltip:AddLine(ammo.hint, 1, 1, 1, true)
@@ -471,7 +471,7 @@ function DBR.InitializeConsumables(class)
         ammo.icons[#ammo.icons + 1] = icon
     end
     DBR.toolkit.CreateWidget({
-        addon = addonName, key = "consumables", title = "Consumables", frame = frame,
+        addon = addonName, key = "consumables", title = DBR.T("Consumables"), frame = frame,
         store = DBR.db.consumables, width = ICON_SIZE, height = ICON_SIZE, point = DEFAULT_POINT,
         sizes = DBR.WIDGET_SIZES,
     })
@@ -560,7 +560,7 @@ local function ReportReagent(entry)
         tostring(entry.state)))
 end
 
--- /dbr debug: what John needs to confirm ammo on Forever in one line.
+-- /dbr debug: what Dyre needs to confirm ammo on Forever in one line.
 function DBR.ReportConsumablesDebug()
     if not ammo.list then
         DBR.Report("debug consumables none for this class")

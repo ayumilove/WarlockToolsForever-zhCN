@@ -2,12 +2,12 @@ local _, DDT = ...
 
 -- Settings (stage E): a page under Dyre's Toolkit's "Dyre's AddOns", with one
 -- page per settings section (DoT Tracker, DoTs, Crowd Control, Debuff Cues;
--- John, 2026-10-29/30 and 2026-11-27). Proxy settings read and write DyresDebuffTrackerDB
+-- Dyre, 2026-10-29/30 and 2026-11-27). Proxy settings read and write DyresDebuffTrackerDB
 -- directly. Where a class Tools AddOn has a kind, its page says which one and
 -- its settings are greyed (they apply once that AddOn's feature is off).
 
 -- One name per section, the same on our own page, a host's page, and a host's
--- top-page switch (John, 2026-11-27: "let's have the same name used
+-- top-page switch (Dyre, 2026-11-27: "let's have the same name used
 -- consistently ... Make the others consistent too").
 local TITLES = {tracker = DDT.T("DoT Tracker"), dots = DDT.T("DoTs"), control = DDT.T("Crowd Control"),
     cues = DDT.T("Debuff Cues")}
@@ -19,7 +19,7 @@ local THEMES = {{"compact", DDT.T("Compact")}, {"bars", DDT.T("Bars")}}
 local GROW_CHOICES = {{"down", DDT.T("Down")}, {"up", DDT.T("Up")}}
 local HEALTH_TEXTS = {{"none", DDT.T("None")}, {"number", DDT.T("Number")}, {"percent", DDT.T("Percent")},
     {"both", DDT.T("Number and percent")}}
--- Warlock Tools Forever's tracker settings, moved here (John, via the lead,
+-- Warlock Tools Forever's tracker settings, moved here (Dyre, via the lead,
 -- 2026-11-20: "This includes DoT Colors, tracker panels, etc."), with WTF's
 -- labels, so a WTF player finds them by the same names.
 local PANEL_NAMES = {{"target", DDT.T("Target")}, {"focus", DDT.T("Focus")}, {"list", DDT.T("Others")}}
@@ -51,7 +51,7 @@ local function HasSettingsAPI()
     return true
 end
 
--- Settings sections (Dyre's Toolkit 2.17.0; John, 2026-11-26: a class AddOn
+-- Settings sections (Dyre's Toolkit 2.17.0; Dyre, 2026-11-26: a class AddOn
 -- "should surface every setting in the wrapped addon's settings, and just
 -- pass-through the setting to the wrapped addon"). One builder per section
 -- draws its rows on our own page and on a host's page (Warlock Tools Forever,
@@ -69,24 +69,48 @@ local function Register(category, variable, ...)
     return Settings.RegisterProxySetting(category, Var(variable), ...)
 end
 
+-- A section heading does not wrap: text past the page's edge is cut (Dyre's
+-- screenshot, 2026-12-02). So every heading line is at most HEADING_MAX
+-- characters (a test checks), and a longer text is a list of lines.
+DDT.HEADING_MAX = 70
+
 local function Heading(layout, text)
     if type(CreateSettingsListSectionHeaderInitializer) == "function" and type(layout) == "table"
             and type(layout.AddInitializer) == "function" then
-        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+        for _, line in ipairs(type(text) == "table" and text or {text}) do
+            layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(line))
+        end
     end
 end
 
--- Greyed while this AddOn does not have the kind.
+-- Greyed while this AddOn does not have the kind. The kind "tracker" is the
+-- DoT tracker's own rows: also greyed while nothing is tracked (every DoT a
+-- side effect and Side-effect DoTs off; listed and greyed, never hidden).
+-- Those rows watch the "Side-effect DoTs" row, so they come alive with it.
 local function OnlyWhenOurs(initializer, kind)
     if initializer and type(initializer.AddModifyPredicate) == "function" then
-        initializer:AddModifyPredicate(function() return DDT.Owns(kind) end)
+        if kind == "tracker" then
+            initializer:AddModifyPredicate(function() return DDT.Owns("dots") and not DDT.nothingTracked end)
+            local toolkit = DDT.toolkit
+            if DDT.classData and DDT.HasRiders(DDT.classData.dots) and toolkit
+                    and type(toolkit.WatchSettings) == "function" then
+                toolkit.WatchSettings(initializer, {Var("DDT_DOTS_RIDERS")})
+            end
+        else
+            initializer:AddModifyPredicate(function() return DDT.Owns(kind) end)
+        end
     end
     return initializer
 end
 
+-- The page lines for a class whose DoTs are all side effects (a Mage). True
+-- whether Side-effect DoTs is on or off, since the page is built once.
+local RIDERS_ONLY = {DDT.T("Your DoTs are all side effects of other spells."),
+    DDT.T("Turn on Side-effect DoTs to track them.")}
+
 -- Under parent (indented) when the parent is on this page, and greyed while
 -- predicate is false. Every predicate checks the whole chain of switches above
--- the row (John, 2026-11-27: "when the top-level is off, the settings that are
+-- the row (Dyre, 2026-11-27: "when the top-level is off, the settings that are
 -- controlling a disabled feature should be disabled too"): the client greys a
 -- child only by its own parent, so a grandchild stayed active, and a host's
 -- sub-page has no top switch at all.
@@ -149,7 +173,7 @@ local function Nest(child, parent, predicate, also)
     return child
 end
 
--- A button row that can be greyed: its label greys with its button (John,
+-- A button row that can be greyed: its label greys with its button (Dyre,
 -- 2026-11-27: "the inconsistent label enable/disable"; on WoW: Forever a
 -- button row greys only its button). Dyre's Toolkit GreyButtonLabel,
 -- feature-tested.
@@ -188,7 +212,7 @@ end
 -- greyed; one that never applies to this character is not added. A test fails
 -- on any AddShownPredicate call. Not the cause of the Options search error
 -- "ADDON FORBIDDEN: IsUserOAuthed()": that is a Blizzard bug any
--- vertical-layout AddOn settings page triggers (John's taint log, 2026-11-27;
+-- vertical-layout AddOn settings page triggers (Dyre's taint log, 2026-11-27;
 -- QuestieTrace gives it too, with every Dyre's AddOn off).
 local function ForLook(initializer, predicate)
     if initializer and type(initializer.AddModifyPredicate) == "function" then
@@ -254,7 +278,7 @@ local function Choice(category, variable, name, table, key, default, choices, to
     return Switch(Settings.CreateDropdown(category, setting, Options, tooltip), variable)
 end
 
--- The Toolkit's gold mark at the slider's default (John, 2026-11-21: "set
+-- The Toolkit's gold mark at the slider's default (Dyre, 2026-11-21: "set
 -- notches on the sliders default values"). range = {min, max, default}.
 local function DefaultTick(initializer, range)
     if initializer and DDT.toolkit and type(DDT.toolkit.AddDefaultTick) == "function" then
@@ -280,7 +304,7 @@ local function Slider(category, variable, name, table, key, default, low, high, 
     local options = Settings.CreateSliderOptions(low, high, 1)
     if type(MinimalSliderWithSteppersMixin) == "table" and type(options.SetLabelFormatter) == "function" then
         -- Always a number: with no formatter the slider shows no value, and a
-        -- thumb at 3 of 0-20 reads as 0 (John's Outline width, 2026-11-21).
+        -- thumb at 3 of 0-20 reads as 0 (Dyre's Outline width, 2026-11-21).
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, label or DDT.WholeLabel)
     end
     return DefaultTick(Settings.CreateSlider(category, setting, options, tooltip),
@@ -333,8 +357,10 @@ local function Status(layout, kind, none)
         return false
     end
     if status ~= "ours" then
-        Heading(layout, string.format(DDT.T("%s shows these for you now, so these settings are greyed. Turn "
-            .. "that feature off in %s to use these."), status, status))
+        Heading(layout, {string.format(DDT.T("%s shows these for you now."), status),
+            string.format(DDT.T("Turn that off in %s to use these."), status)})
+    elseif kind == "dots" and #DDT.TrackedSlots(DDT.classData.dots, false) == 0 then
+        Heading(layout, RIDERS_ONLY)
     end
     return true
 end
@@ -346,7 +372,7 @@ local function Chill() return DDT.db.wintersChill end
 local function Predict() return DDT.db.predict end
 local function Control() return DDT.db.control end
 
--- The Mage's frozen and chilled arcs (Frost.lua; John, 2026-11-18). This
+-- The Mage's frozen and chilled arcs (Frost.lua; Dyre, 2026-11-18). This
 -- AddOn's own: never greyed for a Tools AddOn, which has none.
 local function FrostSection(category, layout)
     if DDT.class ~= "MAGE" or not DDT.frostArcs then
@@ -364,7 +390,7 @@ local function FrostSection(category, layout)
         DDT.T("The size of the arcs."), DDT.RefreshFrost), master, On)
 end
 
--- Cues the player has not learned (John, 2026-11-27: "I expect to see every
+-- Cues the player has not learned (Dyre, 2026-11-27: "I expect to see every
 -- setting available for warlocks, but only enabled if I have it. Not a
 -- generic banner"): every row stays, greyed while known() is false, its
 -- tooltip ending as the Toolkit's proc rows do. The tooltip is a function, so
@@ -383,9 +409,9 @@ local function NeedsKnown(initializer, known)
     return initializer
 end
 
--- The Mage's Winter's Chill arc (Frost.lua; John, 2026-11-22: "add a
+-- The Mage's Winter's Chill arc (Frost.lua; Dyre, 2026-11-22: "add a
 -- similar halo above the nameplate ... with up to 5 cells (one per charge)").
--- Greyed without the Winter's Chill talent (John, 2026-11-23: "make sure this
+-- Greyed without the Winter's Chill talent (Dyre, 2026-11-23: "make sure this
 -- only shows if the player has the talent for it"). Every change applies at
 -- once.
 local function ChillSection(category, layout)
@@ -444,7 +470,7 @@ local function ChillSection(category, layout)
         Tip(DDT.T("Puts the Winter's Chill settings back to their defaults.")))), known)
 end
 
--- The Warlock's Demonic Brand pentagram (Frost.lua; John, via the lead,
+-- The Warlock's Demonic Brand pentagram (Frost.lua; Dyre, via the lead,
 -- 2026-11-21: "Make it a glowing red pentagram that renders above the
 -- nameplate, and make it so the size and height can be adjusted"). Only
 -- where the client knows the debuff (Forever); greyed without the talent
@@ -511,7 +537,7 @@ local function PanelTrackerSize(category, variable, panel, tooltip, onChange)
     return DefaultTick(Settings.CreateSlider(category, setting, options, tooltip), spec)
 end
 
--- The Panels section (the Toolkit's TRACKER_PANEL_OPTIONS; John, 2026-11-21:
+-- The Panels section (the Toolkit's TRACKER_PANEL_OPTIONS; Dyre, 2026-11-21:
 -- "The panel settings need to be organized by the panel they control, and
 -- each needs it's own config (size, border width, etc.) In the "Panels"
 -- section, with a sub-section heading for Target, Focus, and Other"; "The
@@ -533,17 +559,17 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
             Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_SHOW_" .. key:upper(),
                 string.format(DDT.T("Show %s panel"), name), Show, key, true,
                 key == "list" and DDT.T("Shows the panel for the other mobs you DoT.")
-                    or string.format(DDT.T("Shows the panel for your %s's DoTs."), DDT.T(key)), Changed), "dots"),
+                    or string.format(DDT.T("Shows the panel for your %s's DoTs."), DDT.T(key)), Changed), "tracker"),
                 master, On)
         end
         local health = Nest(OnlyWhenOurs(Flag(category, id .. "HEALTH", DDT.T("Show mob health"), Panel, "health",
-            false, DDT.T("Turns the line with the mob's name into its health bar."), Rebuilt), "dots"), master, On)
+            false, DDT.T("Turns the line with the mob's name into its health bar."), Rebuilt), "tracker"), master, On)
         Nest(OnlyWhenOurs(Choice(category, id .. "HEALTH_TEXT", DDT.T("Health text"), Panel, "healthText", "none",
             HEALTH_TEXTS, DDT.T("Shows the mob's health after its name, as a number, a percent, or both."),
-            Rebuilt), "dots"), health, function() return PanelOn() and Panel().health end)
+            Rebuilt), "tracker"), health, function() return PanelOn() and Panel().health end)
         if toolkit.TRACKER_FRAME == true then
             Nest(OnlyWhenOurs(Flag(category, id .. "FRAME", DDT.T("Show panel frame"), Panel, "frame", true,
-                DDT.T("Shows the background and border behind each mob's name and DoTs."), Changed), "dots"),
+                DDT.T("Shows the background and border behind each mob's name and DoTs."), Changed), "tracker"),
                 master, On)
         end
         if key ~= "list" and type(toolkit.TRACKER_OUTLINE) == "table" then
@@ -551,19 +577,19 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
             Nest(OnlyWhenOurs(Slider(category, id .. "OUTLINE", DDT.T("Outline width"), Panel, "outlineWidth",
                 outline.default, outline.min, outline.max,
                 string.format(DDT.T("The width of the colored outline around the %s panel; 0 hides it."), name),
-                Rebuilt), "dots"), master, On)
+                Rebuilt), "tracker"), master, On)
         end
         if type(toolkit.TRACKER_GROW) == "table" then
             local function Grow() return DDT.db.dots.grow end
             Nest(OnlyWhenOurs(Choice(category, "DDT_DOTS_GROW_" .. key:upper(), DDT.T("Grow"), Grow, key, "down",
                 GROW_CHOICES, key == "list"
                     and DDT.T("Whether new DoTs and new mobs are added above or below the first one.")
-                    or DDT.T("Whether new DoTs are added above or below the first one."), Rebuilt), "dots"),
+                    or DDT.T("Whether new DoTs are added above or below the first one."), Rebuilt), "tracker"),
                 master, On)
         end
         Nest(OnlyWhenOurs(PanelTrackerSize(category, id .. "TRACKER_SIZE", Panel,
             DDT.T("The length of this panel's DoT bars, or the size of its icons in the Compact look."), Rebuilt),
-            "dots"), master, On)
+            "tracker"), master, On)
         for _, theme in ipairs({"compact", "bars"}) do
             local function ThisLook() return DDT.db.dots.theme == theme end
             local function Sizes() return Panel().sizes[theme] end
@@ -594,7 +620,7 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
                     end
                     Nest(ForLook(OnlyWhenOurs(DefaultTick(Settings.CreateSlider(category, setting, options,
                         SIZE_TIPS[spec.key] or string.format(DDT.T("In the %s look, this panel's %s."), look,
-                            label:lower())), spec), "dots"), ThisLook), master, On, {"DDT_DOTS_THEME"})
+                            label:lower())), spec), "tracker"), ThisLook), master, On, {"DDT_DOTS_THEME"})
                 end
             end
             local positions = {}
@@ -603,7 +629,7 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
             end
             Nest(ForLook(OnlyWhenOurs(Choice(category, id .. theme:upper() .. "_NAMEPOSITION",
                 DDT.T("Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
-                DDT.T("Where the mob's name sits in this panel's rows."), Rebuilt), "dots"), ThisLook), master, On,
+                DDT.T("Where the mob's name sits in this panel's rows."), Rebuilt), "tracker"), ThisLook), master, On,
                 {"DDT_DOTS_THEME"})
         end
         local function PanelColors() return DDT.db.dots.panelColors end
@@ -612,10 +638,10 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
             PanelColors, key, DDT.PANEL_COLORS[key], key == "list"
                 and DDT.T("The color of the other mobs' row borders and health bars.")
                 or string.format(DDT.T("The color of the %s panel's outline and health bar."), name),
-            Changed), "dots"), master, On)
+            Changed), "tracker"), master, On)
         Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PANEL_OPACITY_" .. key:upper(), DDT.T("Panel opacity"),
             PanelOpacity, key, 100, 10, 100,
-            string.format(DDT.T("How solid the %s panel is."), name), DDT.RefreshPanelOpacity), "dots"),
+            string.format(DDT.T("How solid the %s panel is."), name), DDT.RefreshPanelOpacity), "tracker"),
             master, On)
         Greyed(Button(layout, string.format(DDT.T("%s panel"), name),
             string.format(DDT.T("Reset %s panel"), name), function()
@@ -628,7 +654,7 @@ end
 -- under it when "tracker" drew it on the same page (our own DoTs page).
 local masters = setmetatable({}, {__mode = "k"})
 
--- Which part of a section to draw (SETTINGS_SECTIONS_VERSION 3; John,
+-- Which part of a section to draw (SETTINGS_SECTIONS_VERSION 3; Dyre,
 -- 2026-11-27: "the top-level disable for each section should be on the
 -- top-level MTF panel"): "master" only the section's top switch (a host's top
 -- page), "rest" everything else (the host's sub-page), "all" both (our own
@@ -665,12 +691,16 @@ local function TrackerSection(category, layout, ctx)
     -- 2026-11-27).
     local function EnableRow()
         local about = DDT.T("Shows timer bars for your DoTs on your target, your focus, and other mobs.")
+        if #DDT.TrackedSlots(DDT.classData and DDT.classData.dots, false) == 0
+                and DDT.HasRiders(DDT.classData and DDT.classData.dots) then
+            about = about .. " " .. DDT.T("Your DoTs are all side effects, so it needs Side-effect DoTs on.")
+        end
         if part == "master" then
             return OnlyWhenOurs(Flag(category, "DDT_DOTS", TITLES.tracker, Dots, "enabled", true, about, Changed),
-                "dots")
+                "tracker")
         end
         return OnlyWhenOurs(Flag(category, "DDT_DOTS", DDT.T("Enable DoT tracker"), Dots, "enabled", true, about,
-            Changed), "dots")
+            Changed), "tracker")
     end
     -- A host's top page: the top switch alone.
     if part == "master" then
@@ -694,11 +724,95 @@ local function TrackerSection(category, layout, ctx)
     -- With an older Toolkit the tracker-wide rows stay as they were.
     local perPanel = DDT.PerPanel()
     Nest(OnlyWhenOurs(Choice(category, "DDT_DOTS_THEME", DDT.T("Theme"), Dots, "theme", "bars", THEMES,
-        DDT.T("Compact shows an icon per DoT; Bars shows a timer bar per DoT."), Rebuilt), "dots"),
+        DDT.T("Compact shows an icon per DoT; Bars shows a timer bar per DoT."), Rebuilt), "tracker"),
         master, On)
+    -- Side-effect DoTs (Toolkit ClassData `rider`; Dyre, 2026-12-02: one rule
+    -- for every class): for any class with a marked DoT (a Mage's Fireball, a
+    -- Priest's Holy Fire, a Druid's Entangling Roots and Pounce). Active also
+    -- while nothing is tracked: it is the way back. A change applies at once
+    -- (DDT.ApplyRiders) with a Toolkit that has TRACKER_SET_SLOTS; with an
+    -- older one it asks for a reload.
+    if DDT.HasRiders(DDT.classData.dots) then
+        local names = {}
+        for _, slot in ipairs(DDT.classData.dots) do
+            if slot.rider then
+                names[#names + 1] = DDT.T(slot.label)
+            end
+        end
+        local list = #names > 2 and table.concat(names, DDT.T(", "), 1, #names - 1) .. DDT.T(", and ")
+            .. names[#names] or table.concat(names, DDT.T(" and "))
+        local riders = OnlyWhenOurs(Flag(category, "DDT_DOTS_RIDERS", DDT.T("Side-effect DoTs"), Dots, "riders",
+            false, string.format(DDT.T("Also tracks %s, whose DoTs come with the spell's main effect."), list),
+            DDT.ApplyRiders), "dots")
+        DDT.ridersVariables[#DDT.ridersVariables + 1] = Var("DDT_DOTS_RIDERS")
+        -- While nothing is tracked, the greyed Enable row does not grey it: a
+        -- saved Enable off must not lock the way back.
+        Nest(riders, master, function() return DDT.nothingTracked == true or On() end)
+    end
+    -- Hide empty DoT slots (treadpool, a player, 2026-11-17: "Would be cleaner
+    -- if it only showed the DoTs that are actively ticking"; Dyre: "Yes, build
+    -- it"): only with a Toolkit that has it (TRACKER_HIDE_EMPTY).
+    if DDT.toolkit and DDT.toolkit.TRACKER_HIDE_EMPTY == true then
+        Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_HIDE_EMPTY", DDT.T("Hide empty DoT slots"), Dots, "hideEmpty",
+            false, DDT.T("Shows a DoT only while it is on the mob. A click on the target or focus row then recasts "
+                .. "nothing."), Rebuilt), "tracker"), master, On)
+    end
+    -- One order for every class (Dyre, 2026-12-02: with nothing to track, "the predictive dots are below a
+    -- pile of grey, disabled features"): Damage to come right after Side-effect DoTs and Hide empty DoT
+    -- slots, before the sizes and panels.
+    if DDT.predictor then
+        Heading(layout, DDT.T("Damage to come"))
+        local predict = OnlyWhenOurs(Flag(category, "DDT_PREDICT", DDT.T("Show Predictive DoT Damage"), Predict,
+            "enabled", true,
+            DDT.T("Shows a striped block on the mob's health bar for the damage your DoTs still have to deal."),
+            Changed), "dots")
+        local function PredictOn() return DDT.db.predict.enabled end
+        Nest(OnlyWhenOurs(Flag(category, "DDT_PREDICT_PLATES", DDT.T("Also on nameplates"), Predict, "plates",
+            true, DDT.T("Shows the block on enemy nameplates too."), Changed), "dots"), predict, PredictOn)
+        Nest(OnlyWhenOurs(Flag(category, "DDT_PREDICT_DIES", DDT.T("Show DIES"), Predict, "dies", true,
+            DDT.T("Shows a red skull and DIES when your DoTs will kill the mob."), Changed), "dots"),
+            predict, PredictOn)
+        local colors = {}
+        for _, preset in ipairs(DDT.PREDICT_COLORS) do
+            colors[#colors + 1] = {preset.key, preset.label}
+        end
+        Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_FILL", DDT.T("Block fill"), Predict, "fill", "stripes",
+            FILLS, DDT.T("How the block is drawn: stripes, one solid color, or the texture of the bar it sits "
+                .. "on."), Changed), "dots"), predict, PredictOn)
+        Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_COLOR", DDT.T("Block color"), Predict, "color", "purple",
+            colors, DDT.T("The block's color."), Changed), "dots"), predict, PredictOn)
+        Nest(OnlyWhenOurs(Slider(category, "DDT_PREDICT_OPACITY", DDT.T("Block opacity"), Predict, "opacity", 70,
+            20, 100, DDT.T("How solid the block is, in percent."), Changed), "dots"), predict, PredictOn)
+        Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_OUTLINE", DDT.T("Block outline"), Predict, "outline",
+            "solid", OUTLINES, DDT.T("Draws a thin line around the block."), Changed), "dots"),
+            predict, PredictOn)
+        -- Where DIES goes (Dyre, 2026-11-09): target and focus frames, then nameplates.
+        local function DiesOn() return DDT.db.predict.enabled and DDT.db.predict.dies end
+        local function PlateDiesOn() return DiesOn() and DDT.db.predict.plates end
+        local range = DDT.DIES_OFFSET
+        for _, part in ipairs({{"DIES", "dies", DDT.T("target and focus"), DDT.T("your target and focus frames"),
+                    DiesOn, {"DDT_PREDICT_DIES"}},
+                {"PLATE_DIES", "plateDies", DDT.T("nameplates"), DDT.T("nameplates"), PlateDiesOn,
+                    {"DDT_PREDICT_DIES", "DDT_PREDICT_PLATES"}}}) do
+            local id, key, short, long, on, also = part[1], part[2], part[3], part[4], part[5], part[6]
+            Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_" .. id .. "_PLACE",
+                string.format(DDT.T("DIES place: %s"), short), Predict, key .. "Place", "auto", DDT.DIES_PLACES,
+                string.format(DDT.T("Where DIES shows on %s."), long), Changed), "dots"), predict, on, also)
+            Nest(OnlyWhenOurs(Slider(category, "DDT_PREDICT_" .. id .. "_X",
+                string.format(DDT.T("DIES left/right: %s"), short), Predict, key .. "X", 0, -range, range,
+                string.format(DDT.T("Moves DIES left or right on %s."), long), Changed), "dots"),
+                predict, on, also)
+            Nest(OnlyWhenOurs(Slider(category, "DDT_PREDICT_" .. id .. "_Y",
+                string.format(DDT.T("DIES down/up: %s"), short), Predict, key .. "Y", 0, -range, range,
+                string.format(DDT.T("Moves DIES down or up on %s."), long), Changed), "dots"),
+                predict, on, also)
+        end
+    end
     if not perPanel then
+    -- After Damage to come, so these rows need a heading of their own.
+    Heading(layout, DDT.T("Tracker size"))
     Nest(OnlyWhenOurs(TrackerSize(category, DDT.T("The length of the DoT bars, or the size of the icons in the "
-        .. "Compact look."), Rebuilt), "dots"), master, On)
+        .. "Compact look."), Rebuilt), "tracker"), master, On)
     -- Each look's own sizes and name place (WTF's, moved here). A change here
     -- sets the sizes one by one: Tracker size then shows the nearest percent.
     for _, theme in ipairs({"compact", "bars"}) do
@@ -730,7 +844,7 @@ local function TrackerSection(category, layout, ctx)
                 end
                 Nest(ForLook(OnlyWhenOurs(DefaultTick(Settings.CreateSlider(category, setting, options,
                     SIZE_TIPS[spec.key] or string.format(DDT.T("In the %s look, the DoT tracker's %s."), look,
-                        label:lower())), spec), "dots"), ThisLook), master, On, {"DDT_DOTS_THEME"})
+                        label:lower())), spec), "tracker"), ThisLook), master, On, {"DDT_DOTS_THEME"})
             end
         end
         local positions = {}
@@ -739,7 +853,7 @@ local function TrackerSection(category, layout, ctx)
         end
         Nest(ForLook(OnlyWhenOurs(Choice(category, "DDT_DOTS_" .. theme:upper() .. "_NAMEPOSITION",
             DDT.T("Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
-            DDT.T("Where the mob's name sits in each row."), Rebuilt), "dots"), ThisLook), master, On,
+            DDT.T("Where the mob's name sits in each row."), Rebuilt), "tracker"), ThisLook), master, On,
             {"DDT_DOTS_THEME"})
     end
     Greyed(Button(layout, DDT.T("Tracker size"), DDT.T("Reset size"), function()
@@ -749,17 +863,9 @@ local function TrackerSection(category, layout, ctx)
         Rebuilt()
     end, DDT.T("Puts this look's sizes and name position back to their defaults.")), On, master)
     end
-    -- Hide empty DoT slots (treadpool, a player, 2026-11-17: "Would be cleaner
-    -- if it only showed the DoTs that are actively ticking"; John: "Yes, build
-    -- it"): only with a Toolkit that has it (TRACKER_HIDE_EMPTY).
-    if DDT.toolkit and DDT.toolkit.TRACKER_HIDE_EMPTY == true then
-        Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_HIDE_EMPTY", DDT.T("Hide empty DoT slots"), Dots, "hideEmpty",
-            false, DDT.T("Shows a DoT only while it is on the mob. A click on the target or focus row then "
-                .. "recasts nothing."), Rebuilt), "dots"), master, On)
-    end
     if not perPanel then
     -- Show or hide each panel (a player, 2026-11-19: "Is there a way to
-    -- disable the target dot window or hide it?"; John: "a 3 panels toggle
+    -- disable the target dot window or hide it?"; Dyre: "a 3 panels toggle
     -- show/off, default to show. A checkbox is fine for now."): only with a
     -- Toolkit that has it (TRACKER_PANELS). The tracker reads it live.
     if DDT.toolkit and type(DDT.toolkit.TRACKER_PANELS) == "table" then
@@ -769,16 +875,16 @@ local function TrackerSection(category, layout, ctx)
                 string.format(DDT.T("Show %s panel"), panel[2]), Show, panel[1], true, panel[1] == "list"
                     and DDT.T("Shows the panel for the other mobs you DoT.")
                     or string.format(DDT.T("Shows the panel for your %s's DoTs."), PANEL_KEYS[panel[1]]),
-                Changed), "dots"), master, On)
+                Changed), "tracker"), master, On)
         end
     end
     -- GitHub issue 1 (a player, 2026-11-20: "When a target is selected, a
     -- frame appears with a purple border. I'd like to hide all of that and only
-    -- show the debuff bars."; John: "Build parts 1 and 2"). The frame: only
+    -- show the debuff bars."; Dyre: "Build parts 1 and 2"). The frame: only
     -- with a Toolkit that has it (TRACKER_FRAME). The outline: TRACKER_OUTLINE.
     if DDT.toolkit and DDT.toolkit.TRACKER_FRAME == true then
         Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_FRAME", DDT.T("Show panel frame"), Dots, "frame", true,
-            DDT.T("Shows the background and border behind each mob's name and DoTs."), Changed), "dots"), master,
+            DDT.T("Shows the background and border behind each mob's name and DoTs."), Changed), "tracker"), master,
             On)
     end
     if DDT.toolkit and type(DDT.toolkit.TRACKER_OUTLINE) == "table" then
@@ -786,7 +892,7 @@ local function TrackerSection(category, layout, ctx)
         Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_OUTLINE", DDT.T("Outline width"), Dots, "outlineWidth",
             outline.default, outline.min, outline.max,
             string.format(DDT.T("The width of the colored outline around the %s and %s panels; 0 hides it."),
-                DDT.T("Target"), DDT.T("Focus")), Rebuilt), "dots"), master, On)
+                DDT.T("Target"), DDT.T("Focus")), Rebuilt), "tracker"), master, On)
     end
     -- Grow direction per panel: only with a Toolkit that has it (TRACKER_GROW).
     if DDT.toolkit and type(DDT.toolkit.TRACKER_GROW) == "table" then
@@ -796,16 +902,16 @@ local function TrackerSection(category, layout, ctx)
                 string.format(DDT.T("Grow: %s"), panel[2]), Grow, panel[1], "down", GROW_CHOICES,
                 panel[1] == "list"
                     and DDT.T("Whether new DoTs and new mobs are added above or below the first one.")
-                    or DDT.T("Whether new DoTs are added above or below the first one."), Rebuilt), "dots"),
+                    or DDT.T("Whether new DoTs are added above or below the first one."), Rebuilt), "tracker"),
                 master, On)
         end
     end
     local health = Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_HEALTH", DDT.T("Show mob health"), Dots, "health",
-        false, DDT.T("Turns the line with the mob's name into its health bar."), Rebuilt), "dots"),
+        false, DDT.T("Turns the line with the mob's name into its health bar."), Rebuilt), "tracker"),
         master, On)
     Nest(OnlyWhenOurs(Choice(category, "DDT_DOTS_HEALTH_TEXT", DDT.T("Health text"), Dots, "healthText", "none",
         HEALTH_TEXTS, DDT.T("Shows the mob's health after its name, as a number, a percent, or both."), Rebuilt),
-        "dots"), health,
+        "tracker"), health,
         function() return DDT.db.dots.enabled and DDT.db.dots.health end)
     end
     if perPanel then
@@ -821,10 +927,10 @@ local function TrackerSection(category, layout, ctx)
             string.format(DDT.T("%s panel color"), name), PanelColors, key, DDT.PANEL_COLORS[key],
             key == "list" and DDT.T("The color of the other mobs' row borders and health bars.")
                 or string.format(DDT.T("The color of the %s panel's outline and health bar."), name),
-            Changed), "dots"), master, On)
+            Changed), "tracker"), master, On)
         Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PANEL_OPACITY_" .. key:upper(),
             string.format(DDT.T("%s panel opacity"), name), PanelOpacity, key, 100, 10, 100,
-            string.format(DDT.T("How solid the %s panel is."), name), DDT.RefreshPanelOpacity), "dots"),
+            string.format(DDT.T("How solid the %s panel is."), name), DDT.RefreshPanelOpacity), "tracker"),
             master, On)
     end
     end
@@ -834,64 +940,16 @@ local function TrackerSection(category, layout, ctx)
         local mode = Nest(OnlyWhenOurs(Choice(category, "DDT_DOTS_CURSE_MODE", DDT.T("Curse slot click"), Dots,
             "curseMode", "last", CURSE_MODES,
             string.format(DDT.T("What a click on the Curse slot casts: the curse you cast last, or the best "
-                .. "curse for that mob. %s"), SMART_CURSE_HELP), DDT.ApplySmartCurse), "dots"), master, On)
+                .. "curse for that mob. %s"), SMART_CURSE_HELP), DDT.ApplySmartCurse), "tracker"), master, On)
         Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_CURSE_MARKER", DDT.T("Show the smart curse letter"), Dots,
             "curseMarker", true, DDT.T("Shows a letter on the Curse slot for that mob's best curse: T Tongues, E "
-                .. "Elements, W Weakness."), DDT.ApplySmartCurse), "dots"),
+                .. "Elements, W Weakness."), DDT.ApplySmartCurse), "tracker"),
             mode, function() return DDT.db.dots.enabled and DDT.db.dots.curseMode == "smart" end)
-        -- "! Curse": the DoT tracker's, not crowd control's (John, 2026-11-27:
+        -- "! Curse": the DoT tracker's, not crowd control's (Dyre, 2026-11-27:
         -- "Keep ! Curse separate").
         Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_CURSE_MACRO", DDT.T("Keep the \"! Curse\" macro"), Dots,
             "curseMacro", true, DDT.T("Keeps a \"! Curse\" macro that casts the smart curse. Off deletes it."),
-            DDT.ApplyCurseMacro), "dots"), master, On)
-    end
-    if DDT.predictor then
-        Heading(layout, DDT.T("Damage to come"))
-        local predict = OnlyWhenOurs(Flag(category, "DDT_PREDICT", DDT.T("Show Predictive DoT Damage"), Predict,
-            "enabled", true,
-            DDT.T("Shows a striped block on the mob's health bar for the damage your DoTs still have to deal."),
-            Changed), "dots")
-        local function PredictOn() return DDT.db.predict.enabled end
-        Nest(OnlyWhenOurs(Flag(category, "DDT_PREDICT_PLATES", DDT.T("Also on nameplates"), Predict, "plates",
-            true, DDT.T("Shows the block on enemy nameplates too."), Changed), "dots"), predict, PredictOn)
-        Nest(OnlyWhenOurs(Flag(category, "DDT_PREDICT_DIES", DDT.T("Show DIES"), Predict, "dies", true,
-            DDT.T("Shows a red skull and DIES when your DoTs will kill the mob."), Changed), "dots"),
-            predict, PredictOn)
-        local colors = {}
-        for _, preset in ipairs(DDT.PREDICT_COLORS) do
-            colors[#colors + 1] = {preset.key, preset.label}
-        end
-        Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_FILL", DDT.T("Block fill"), Predict, "fill", "stripes",
-            FILLS, DDT.T("How the block is drawn: stripes, one solid color, or the texture of the bar it sits "
-                .. "on."), Changed), "dots"), predict, PredictOn)
-        Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_COLOR", DDT.T("Block color"), Predict, "color", "purple",
-            colors, DDT.T("The block's color."), Changed), "dots"), predict, PredictOn)
-        Nest(OnlyWhenOurs(Slider(category, "DDT_PREDICT_OPACITY", DDT.T("Block opacity"), Predict, "opacity", 70,
-            20, 100, DDT.T("How solid the block is, in percent."), Changed), "dots"), predict, PredictOn)
-        Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_OUTLINE", DDT.T("Block outline"), Predict, "outline",
-            "solid", OUTLINES, DDT.T("Draws a thin line around the block."), Changed), "dots"),
-            predict, PredictOn)
-        -- Where DIES goes (John, 2026-11-09): target and focus frames, then nameplates.
-        local function DiesOn() return DDT.db.predict.enabled and DDT.db.predict.dies end
-        local function PlateDiesOn() return DiesOn() and DDT.db.predict.plates end
-        local range = DDT.DIES_OFFSET
-        for _, part in ipairs({{"DIES", "dies", DDT.T("target and focus"), DDT.T("your target and focus frames"),
-                    DiesOn, {"DDT_PREDICT_DIES"}},
-                {"PLATE_DIES", "plateDies", DDT.T("nameplates"), DDT.T("nameplates"), PlateDiesOn,
-                    {"DDT_PREDICT_DIES", "DDT_PREDICT_PLATES"}}}) do
-            local id, key, short, long, on, also = part[1], part[2], part[3], part[4], part[5], part[6]
-            Nest(OnlyWhenOurs(Choice(category, "DDT_PREDICT_" .. id .. "_PLACE",
-                string.format(DDT.T("DIES place: %s"), short), Predict, key .. "Place", "auto", DDT.DIES_PLACES,
-                string.format(DDT.T("Where DIES shows on %s."), long), Changed), "dots"), predict, on, also)
-            Nest(OnlyWhenOurs(Slider(category, "DDT_PREDICT_" .. id .. "_X",
-                string.format(DDT.T("DIES left/right: %s"), short), Predict, key .. "X", 0, -range, range,
-                string.format(DDT.T("Moves DIES left or right on %s."), long), Changed), "dots"),
-                predict, on, also)
-            Nest(OnlyWhenOurs(Slider(category, "DDT_PREDICT_" .. id .. "_Y",
-                string.format(DDT.T("DIES down/up: %s"), short), Predict, key .. "Y", 0, -range, range,
-                string.format(DDT.T("Moves DIES down or up on %s."), long), Changed), "dots"),
-                predict, on, also)
-        end
+            DDT.ApplyCurseMacro), "tracker"), master, On)
     end
     return true
 end
@@ -918,27 +976,27 @@ local function DotsSection(category, layout, ctx)
     if dots and (own or Status(layout, "dots", NO_DOTS)) then
     local plates = Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_PLATES", DDT.T("Show DoT dots on nameplates"),
         Dots, "plateDots", false, DDT.T("Shows a dot above each enemy nameplate for each of your DoTs, lit while "
-            .. "it is up."), Changed), "dots"), master, On)
+            .. "it is up."), Changed), "tracker"), master, On)
     local function PlatesOn() return DDT.db.dots.enabled and DDT.db.dots.plateDots end
     Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PLATES_OFFSET", DDT.T("Dot height above nameplates"), Dots,
-        "plateDotsOffset", 50, 0, 120, DDT.T("How far above the nameplate the dots sit."), Changed), "dots"),
+        "plateDotsOffset", 50, 0, 120, DDT.T("How far above the nameplate the dots sit."), Changed), "tracker"),
         plates, PlatesOn)
     Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PLATES_OPACITY", DDT.T("Nameplate dot opacity"), Dots,
         "plateDotsOpacity", 100, 10, 100, DDT.T("How solid the nameplate dots are."),
-        DDT.RefreshPlateDotsOpacity), "dots"), plates, PlatesOn)
+        DDT.RefreshPlateDotsOpacity), "tracker"), plates, PlatesOn)
     -- Fork 1.7.0-fork.1: the hover line (Toolkit 2.14.1-fork.1) and a warning
     -- shortly before a DoT ends (Warnings.lua).
     Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_HOVER_LINE", DDT.T("Gold line on hover"), Dots, "hoverLine",
         true, DDT.T("With the mouse on a row, or on a DoT icon of the target or focus row, gold sparks flow "
             .. "from the row to that mob's nameplate (else its target or focus frame). A locked tracker works "
-            .. "on the icons; an unlocked one, on the whole row."), nil), "dots"), master, On)
+            .. "on the icons; an unlocked one, on the whole row."), nil), "tracker"), master, On)
     local dotWarn = Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_DOT_WARN",
         DDT.T("Flash a panel before a DoT ends"), Dots, "dotWarn", true,
         DDT.T("The target or focus panel flashes shortly before one of your DoTs on that mob runs out. "
-            .. "It counts from your cast, so a dispel or a resist can make it early or late."), nil), "dots"),
+            .. "It counts from your cast, so a dispel or a resist can make it early or late."), nil), "tracker"),
         master, On)
     Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_WARN_SOUND", DDT.T("Chime with the DoT warning"), Dots,
-        "warnSound", true, DDT.T("Play a sound with the flash."), nil), "dots"), dotWarn,
+        "warnSound", true, DDT.T("Play a sound with the flash."), nil), "tracker"), dotWarn,
         function() return DDT.db.dots.enabled and DDT.db.dots.dotWarn end)
     -- Each DoT's place, color, and nameplate dot (WTF's DoTs page, moved here).
     local slots = DDT.classData.dots or {}
@@ -946,7 +1004,7 @@ local function DotsSection(category, layout, ctx)
         Heading(layout, DDT.T("Each DoT"))
         local choices = {}
         for _, slot in ipairs(slots) do
-            choices[#choices + 1] = {slot.key, slot.label}
+            choices[#choices + 1] = {slot.key, DDT.T(slot.label)}
         end
         for index = 1, #slots do
             -- A slot picked here swaps places with the one that was there.
@@ -972,7 +1030,7 @@ local function DotsSection(category, layout, ctx)
                     end
                     return container:GetData()
                 end, string.format(DDT.T("The DoT in place %d on each row; picking another swaps the two."),
-                    index)), "dots"), master, On)
+                    index)), "tracker"), master, On)
             end
         end
         local function Colors() return DDT.db.dots.colors end
@@ -982,11 +1040,11 @@ local function DotsSection(category, layout, ctx)
                 string.format(DDT.T("%s color"), DDT.T(slot.label)), Colors, slot.key,
                 DDT.SanitizeColor(slot.color, "ffffffff"),
                 string.format(DDT.T("The color of %s on the tracker's bars and nameplate dots."),
-                    DDT.T(slot.label)), DDT.RefreshDotColors), "dots"), master, On)
+                    DDT.T(slot.label)), DDT.RefreshDotColors), "tracker"), master, On)
             Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_ONPLATE_" .. slot.key:upper(),
                 string.format(DDT.T("%s dot on nameplates"), DDT.T(slot.label)), OnPlates, slot.key,
                 slot.dot ~= false, string.format(DDT.T("Shows a %s dot above nameplates."), DDT.T(slot.label)),
-                Changed), "dots"), plates, PlatesOn)
+                Changed), "tracker"), plates, PlatesOn)
         end
         Greyed(Button(layout, DDT.T("Each DoT"), DDT.T("Reset order and colors"), function()
             local dots = DDT.db.dots
@@ -1007,9 +1065,9 @@ end
 
 -- "cues": this AddOn's own marks on enemy nameplates for a debuff (the
 -- Mage's frozen, chilled, and Winter's Chill arcs; the Warlock's Demonic
--- Brand). Hosts draw it on their "Procs" page (John, 2026-11-27: "add all
+-- Brand). Hosts draw it on their "Procs" page (Dyre, 2026-11-27: "add all
 -- the Warlock procs/alerts"). Each cue has its own heading, also there (no
--- "Debuff Cues" heading above them: John, 2026-11-27). No single top switch:
+-- "Debuff Cues" heading above them: Dyre, 2026-11-27). No single top switch:
 -- each cue has its own Show.
 local function CuesSection(category, layout, ctx)
     if Part(ctx) == "master" or (ctx.class ~= nil and ctx.class ~= DDT.class) or not HasCues() then
@@ -1074,7 +1132,7 @@ local function ControlSection(category, layout, ctx)
     local spells = DDT.classData.control
     local master = part == "all" and EnableRow() or Virtual("DDT_CONTROL")
     local function On() return DDT.db.control.enabled end
-    -- Everything follows the switch (John, 2026-11-27: "if the polymorph
+    -- Everything follows the switch (Dyre, 2026-11-27: "if the polymorph
     -- bar/macro master switch is off, disable all the functionality, not just
     -- the bar"; Toolkit 2.17.0 Control.lua: off sends no messages and deletes
     -- the macros), so every row is under it; the markers are the macros'.
@@ -1218,11 +1276,11 @@ function DDT.InitializeOptions()
     if not DDT.classData then
         Heading(layout, NO_CLASS)
     elseif DDT.yieldsTo then
-        Heading(layout, string.format(DDT.T("%s shows your DoTs and crowd control now. Turn it off, or update "
-            .. "it, to use Dyre's Debuff Tracker for them."), DDT.yieldsTo.title))
+        Heading(layout, {string.format(DDT.T("%s shows your DoTs and crowd control now."), DDT.yieldsTo.title),
+            DDT.T("Turn it off, or update it, to use Dyre's Debuff Tracker for them.")})
     else
-        Heading(layout, DDT.T("DoTs, crowd control, and debuff cues for your class; each has its own page "
-            .. "below."))
+        Heading(layout, {DDT.T("DoTs, crowd control, and debuff cues for your class."),
+            DDT.T("Each has its own page below.")})
     end
     DDT.dotsCategory = Page(category, "tracker")
     if DDT.classData and #(DDT.classData.dots or {}) > 0 then

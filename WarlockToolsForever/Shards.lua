@@ -12,7 +12,7 @@ local addonName, WTF = ...
 -- shard WTF could not delete at once therefore still goes later, and two
 -- shards arriving together are both deleted, however the client reports them.
 --
--- Instances (John, 2026-11-15, after a player kept extra shards from a
+-- Instances (Dyre, 2026-11-15, after a player kept extra shards from a
 -- dungeon: "if the user leaves a dungeon, let's check their shard count and
 -- trim it"): the keep count as you enter an instance is saved per character
 -- (shards.instanceKeep, so a /reload or relog inside keeps it) and lowered by
@@ -20,7 +20,7 @@ local addonName, WTF = ...
 -- gained inside and kept for any reason go on the next key presses, down to
 -- the limit; shards you brought in (from the bank, for a raid) stay.
 --
--- Trim on request (1.12.0; John, 2026-11-21: "Yes, build it", from a player
+-- Trim on request (1.12.0; Dyre, 2026-11-21: "Yes, build it", from a player
 -- asking to free bag space in dungeons): a right-click on the shard counter
 -- lowers the keep count to the limit (and a saved instance keep too), so
 -- every shard above the limit goes, also ones you brought in, in or out of an
@@ -58,7 +58,7 @@ local COUNTER_ICON_SHADE = 0.45
 local COUNTER_FONT_GROWTH = 2
 -- Its default place, as fractions of the screen (UIParent) from the bottom
 -- left, so it holds at any resolution and UI scale: 55% across and a little
--- below the middle (John: "near the center of the screen, about 50-60%
+-- below the middle (Dyre: "near the center of the screen, about 50-60%
 -- across"), clear of the character and of the player and target frames of
 -- the default UI and unit frame AddOns (player report, Classic Era: at the old
 -- CENTER -260, -160 it sat under a unit frame AddOn's player frame, Shadowed

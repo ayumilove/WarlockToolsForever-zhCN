@@ -7,7 +7,7 @@ local _, DBR = ...
 -- Spells that can chime, per class: Classic IDs, matched by name so every rank
 -- counts. cooldown is Forever's length in seconds (Wowhead's Forever database,
 -- https://www.wowhead.com/forever/spell=<ID>, every spell checked 2026-11-26;
--- John: Counterspell's 24 was wrong), used until DBR reads the real one; on
+-- Dyre: Counterspell's 24 was wrong), used until DBR reads the real one; on
 -- is the default switch; sound (optional) is its default sound, a Dyre's
 -- Sounds key (else DBR.DEFAULT_CHIME_SOUND). A spell with resets cancels the
 -- chimes of its class's spells in that group (Cold Snap resets the Frost spells, Preparation the Rogue's). Mage and Warlock
@@ -32,6 +32,11 @@ DBR.CHIME_SPELLS = {
         {key = "frostward", spell = 6143, label = "Frost Ward", cooldown = 30, on = false, group = "frost"},
         {key = "coneofcold", spell = 120, label = "Cone of Cold", cooldown = 10, on = false, group = "frost"},
         {key = "fireblast", spell = 2136, label = "Fire Blast", cooldown = 8, on = false},
+        -- Forever's Ice Lance has an 8 s cooldown (Wowhead's Forever database,
+        -- spell=400640, read 2026-12-01; TBC's 30455 is not there). Off at first,
+        -- as the other short ones. FlagsForEveryoneBeFairNow on CurseForge (MTF
+        -- comments); Dyre: "Let's fix both". Not checked in client (TESTING.md).
+        {key = "icelance", spell = 400640, label = "Ice Lance", cooldown = 8, on = false, group = "frost"},
         {key = "presenceofmind", spell = 12043, label = "Presence of Mind", cooldown = 180, on = false},
         {key = "arcanepower", spell = 12042, label = "Arcane Power", cooldown = 180, on = false},
         {key = "combustion", spell = 11129, label = "Combustion", cooldown = 180, on = false},

@@ -1,6 +1,6 @@
 local addonName, DDT = ...
 
--- Frozen and chilled arcs above enemy nameplates, for Mages (John,
+-- Frozen and chilled arcs above enemy nameplates, for Mages (Dyre,
 -- 2026-11-18: "knowing which mobs are frozen or chilled (for shatter to
 -- work) ... a frozen/icy arc above the chilled and frozen mobs nameplates (2
 -- different looking visuals, I think a mob can be both frozen and chilled)").
@@ -45,7 +45,7 @@ DDT.FROST_SPELLS = {
         12484, 12485, 12486, -- Improved Blizzard's Chilled (LCD; TFB: Improved Blizzard 11185 "Adds a Chill effect")
     }},
     -- Frost Armor's and Ice Armor's Chilled (LCD), drawn with the chilled
-    -- arc. Its own slot with no PLAYER: in client on Forever (John,
+    -- arc. Its own slot with no PLAYER: in client on Forever (Dyre,
     -- 2026-11-19) a mob had Chilled 6136 and no arc showed in the PLAYER
     -- slot, while the frozen slot (no PLAYER) worked. The game seems not to
     -- count you as this chill's source. The cost: another Mage's armor chill
@@ -70,7 +70,7 @@ local MAX_NAMEPLATE_UNITS = 40
 -- Holders made ahead, out of combat.
 DDT.FROST_PREWARM = 10
 
--- Demonic Brand, for Warlocks (John, via the lead, 2026-11-21: "Demonic Brand
+-- Demonic Brand, for Warlocks (Dyre, via the lead, 2026-11-21: "Demonic Brand
 -- (for Demonology Warlocks): we need to add it. It's a debuff on your current
 -- target, but it should render like the frost/frozen debuff indicators";
 -- then, the same day: "Make it a glowing red pentagram that renders above
@@ -100,7 +100,7 @@ DDT.BRAND_SPELL = 1293696
 DDT.BRAND_OFFSET = {min = 0, max = 60, default = 10}
 DDT.BRAND_SIZE = {min = 50, max = 200, default = 100}
 
--- Winter's Chill, for Mages (John, 2026-11-22: "add a similar halo above the
+-- Winter's Chill, for Mages (Dyre, 2026-11-22: "add a similar halo above the
 -- nameplate (we do for chilled/frozen) with up to 5 cells (one per charge)
 -- (like a rogue/druid combo-point counter)"; then the same day: "I'm thinking
 -- blue frostballs that turn white as the stack builds"). A Frost talent: your Frost
@@ -123,7 +123,7 @@ DDT.CHILL_ORDER = {"chill"}
 DDT.CHILL_SPELL = 12579
 DDT.CHILL_MOST = 5
 -- Height: pixels from the plate's bar to the arc's 64 x 16 box; the default
--- stays 36 (John, 2026-11-23: "Keep the default at 36"), clear of the frozen
+-- stays 36 (Dyre, 2026-11-23: "Keep the default at 36"), clear of the frozen
 -- arc at the defaults (TESTING.md has the measured gap). Size: percent.
 DDT.CHILL_OFFSET = {min = 0, max = 60, default = 36}
 DDT.CHILL_SIZE = {min = 50, max = 200, default = 100}
@@ -154,7 +154,7 @@ local FROST_LOOK = {width = ARC_WIDTH, height = ARC_HEIGHT + FROZEN_RAISE,
         texture:SetAllPoints(button)
     end}
 
--- The Brand's pentagram (John, 2026-11-21: "a glowing red pentagram that
+-- The Brand's pentagram (Dyre, 2026-11-21: "a glowing red pentagram that
 -- renders above the nameplate"): a soft red halo behind a red five-point
 -- star in a circle (Textures/BrandGlow.tga and BrandPentagram.tga, 128 x
 -- 128, scripts/make_artwork.py --brand). The halo pulses with an
@@ -189,7 +189,7 @@ local BRAND_LOOK = {width = DDT.BRAND_GLOW, height = DDT.BRAND_GLOW,
         end
     end}
 
--- Winter's Chill stacks, one segment of an ice arc per stack (John,
+-- Winter's Chill stacks, one segment of an ice arc per stack (Dyre,
 -- 2026-11-23, via the lead: "a 5 part ice-arc above the mob's head, similar
 -- to the effects we do for chilled and frozen, a little higher up, and
 -- segmented into 5 parts instead of discreet balls"; before: "blue
@@ -309,7 +309,7 @@ local function CreateArcs(toolkit, store, spec)
 
     -- Only a hostile mob's own nameplate ("nameplate1" ...): never your own
     -- plate, the settings page's preview plate, or a friendly unit's. Our
-    -- frame on those plates tainted Blizzard's nameplate code (John, 2026-11-27:
+    -- frame on those plates tainted Blizzard's nameplate code (Dyre, 2026-11-27:
     -- secret-value errors from Options > Nameplates and the player's cast bar).
     local function Eligible(unit)
         if type(unit) ~= "string" or not unit:match("^nameplate%d+$") then
@@ -384,7 +384,7 @@ local function CreateArcs(toolkit, store, spec)
         end
     end
 
-    -- A preview, to tune Size and Height with no debuff (John's Warlock
+    -- A preview, to tune Size and Height with no debuff (Dyre's Warlock
     -- cannot apply Demonic Brand; the lead, 2026-11-21): our own copy of the
     -- look on the target's plate, never an engine button, so nothing is
     -- protected and it works for a Warlock without the talent. Not saved;
@@ -560,7 +560,7 @@ function DDT.ChillKnown()
     return DDT.SpellKnown(DDT.CHILL_SPELL)
 end
 
--- The Winter's Chill talent (John, 2026-11-23, via the lead: "make sure this
+-- The Winter's Chill talent (Dyre, 2026-11-23, via the lead: "make sure this
 -- only shows if the player has the talent for it"). Its ranks, by ID:
 --   11180 rank 1: TalentsForeverBook Data.lua (Forever beta build
 --         1.60.1.70755), "Winter's Chill", max 5, node 105763, spell 11180;
@@ -642,7 +642,7 @@ function DDT.ReadChillTalent()
     return false
 end
 
--- The Demonic Brand talent (John, 2026-11-27: "I expect to see every setting
+-- The Demonic Brand talent (Dyre, 2026-11-27: "I expect to see every setting
 -- available for warlocks, but only enabled if I have it"): 1293695, the
 -- hidden talent passive (Wowhead, warcraftmaps.com; not checked in the
 -- client), else the talent's name to an ID that is not the debuff 1293696.

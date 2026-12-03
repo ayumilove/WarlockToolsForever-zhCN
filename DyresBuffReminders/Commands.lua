@@ -1,8 +1,8 @@
 local _, DBR = ...
 
-local USAGE = "Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, "
-    .. "/dbr lock, /dbr reset, /dbr debug, or /dbr probe on|off."
-local UNAVAILABLE = "Dyre's Buff Reminders is unavailable. Check the DBR login message."
+local USAGE = DBR.T("Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), "
+    .. "/dbr unlock, /dbr lock, /dbr reset, /dbr debug, or /dbr probe on|off.")
+local UNAVAILABLE = DBR.T("Dyre's Buff Reminders is unavailable. Check the DBR login message.")
 
 -- Each command is one word, or "probe on" and "probe off"; "" opens the settings. Handlers live in Core and
 -- Options. Diagnostics also run when DBR is unavailable, to help explain why.

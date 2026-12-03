@@ -445,6 +445,24 @@ local zhText = {
         "Shift 施放虚弱诅咒，Ctrl 施放语言诅咒，Alt 施放鲁莽诅咒。",
     ["%s shows these for you now, so these settings are greyed. Turn that feature off in %s to use these."] =
         "现在由%s为你显示这些，因此这些设置已变灰。关闭%s中的该功能后即可在这里设置。",
+    ["%s shows these for you now."] = "%s 现在为你显示这些。",
+    ["Turn that off in %s to use these."] = "在 %s 中关闭该功能后才能使用这些设置。",
+    ["%s shows your DoTs and crowd control now."] = "%s 现在会显示你的持续伤害和控制技能。",
+    ["Turn it off, or update it, to use Dyre's Debuff Tracker for them."] =
+        "关闭或更新它，才能改用 Dyre's Debuff Tracker 管理这些。",
+    ["DoTs, crowd control, and debuff cues for your class."] = "你职业的持续伤害、控制技能和减益提示。",
+    ["Each has its own page below."] = "每项在下方各有自己的页面。",
+    ["Your DoTs are all side effects of other spells."] = "你的持续伤害都是其他法术的附带效果。",
+    ["Turn on Side-effect DoTs to track them."] = "开启“附带效果持续伤害”即可追踪它们。",
+    ["Your DoTs are all side effects, so it needs Side-effect DoTs on."] =
+        "你的持续伤害都是附带效果，因此需要开启“附带效果持续伤害”。",
+    ["Side-effect DoTs"] = "附带效果持续伤害",
+    ["Side-effect DoTs: type /reload to apply."] = "附带效果持续伤害：输入 /reload 生效。",
+    ["Also tracks %s, whose DoTs come with the spell's main effect."] =
+        "同时追踪 %s；它们的持续伤害会随法术的主效果一并施加。",
+    [" and "] = "和",
+    [", "] = "、",
+    [", and "] = "和",
     ["Shows an ice arc above each enemy nameplate while the mob is Frozen, and a thin frost arc while your "
         .. "Chill is on it."] =
         "怪物处于冰冻状态时，在每个敌对姓名板上方显示一圈冰弧；你的寒冷效果在它身上时，显示一圈淡淡的霜弧。",

@@ -33,7 +33,7 @@ local announce = {casts = {}, blocked = {}, sending = nil, names = {}, lastSummo
 -- Whether a name ("First", "First-Last", or "First Last") is you. Your last
 -- name is UnitName's second value on Forever; UnitFullName's second value is
 -- read too (it can be the realm), and a name with a last name is you when it
--- matches either, or when neither gives one. 1.13.0 (John, 2026-11-27): a
+-- matches either, or when neither gives one. 1.13.0 (Dyre, 2026-11-27): a
 -- Soulstone on yourself, "Locus Stormshadow", was whispered to you.
 local function Squash(text)
     return (text:gsub("[%s%-]", ""))

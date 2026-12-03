@@ -1,6 +1,6 @@
 local addonName, DBR = ...
 
--- The aspect bar, for Hunters (John, 1.8.0: "I'm about to level my hunter,
+-- The aspect bar, for Hunters (Dyre, 1.8.0: "I'm about to level my hunter,
 -- so, can we add a Hunter aspect bar to DBR that one-click swaps aspects";
 -- a player asked first for DBR "as a stance bar for aspects"). One secure
 -- button per aspect you know, in DBR.ASPECT_BAR's order; a click casts
@@ -49,7 +49,7 @@ local bar = {buttons = {}, names = {}}
 
 function DBR.SanitizeAspectBar(saved, sanitizePosition)
     saved = type(saved) == "table" and saved or {}
-    -- On at first for Hunters (John, 2026-11-13: "make it on by default for
+    -- On at first for Hunters (Dyre, 2026-11-13: "make it on by default for
     -- hunters"); only a saved false turns it off. The toolkit clamps the sizes.
     -- The layout is the toolkit's `orientation` ("vertical", else nil:
     -- horizontal; Toolkit 2.18.0's button bars). DBR 1.8.0 to 1.14.0 saved
@@ -59,7 +59,8 @@ function DBR.SanitizeAspectBar(saved, sanitizePosition)
         orientation = "vertical"
     end
     return {enabled = saved.enabled ~= false, orientation = orientation == "vertical" and "vertical" or nil,
-        position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity}
+        position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity,
+        opacityIn = DBR.SanitizeBarOpacity(saved.opacityIn)}
 end
 
 -- Toolkit 2.18.0's button bars (a feature test): the toolkit lays the
@@ -237,15 +238,15 @@ end
 local function ShowTooltip(button)
     GameTooltip:SetOwner(button, "ANCHOR_TOP")
     local name = button.spell or C_Spell.GetSpellName(button.aspect.spells[1])
-    GameTooltip:SetText(Plain(name) or "Aspect", GOLD[1], GOLD[2], GOLD[3])
+    GameTooltip:SetText(Plain(name) or DBR.T("Aspect"), GOLD[1], GOLD[2], GOLD[3])
     if not DBR.db.locked then
-        GameTooltip:AddLine("Drag to move the aspect bar.", 1, 1, 1, true)
+        GameTooltip:AddLine(DBR.T("Drag to move the aspect bar."), 1, 1, 1, true)
     elseif button.spell then
         if bar.active == button.aspect.key then
-            GameTooltip:AddLine("It is up now.", 1, 1, 1, true)
+            GameTooltip:AddLine(DBR.T("It is up now."), 1, 1, 1, true)
         end
-        GameTooltip:AddLine("Click: cast " .. button.spell .. ". A click never turns an aspect off.", 0.7, 0.7, 0.7,
-            true)
+        GameTooltip:AddLine(DBR.T("Click: cast %s. A click never turns an aspect off."):format(button.spell),
+            0.7, 0.7, 0.7, true)
     end
     GameTooltip:Show()
 end
@@ -329,7 +330,8 @@ function SetUp()
     -- After the secure buttons exist, so the toolkit treats the bar as
     -- protected: it moves and resizes only out of combat.
     DBR.toolkit.CreateWidget({
-        addon = addonName, key = "aspectBar", title = "Aspect bar", frame = bar.frame, store = DBR.db.aspectBar,
+        addon = addonName, key = "aspectBar", title = DBR.T("Aspect bar"), frame = bar.frame,
+        store = DBR.db.aspectBar,
         width = BUTTON_SIZE, height = BUTTON_SIZE, point = DEFAULT_POINT, sizes = DBR.WIDGET_SIZES,
     })
     -- The buttons cover the bar: a drag that starts on one moves it (Ctrl

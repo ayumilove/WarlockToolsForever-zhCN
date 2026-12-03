@@ -29,7 +29,7 @@ end
 
 -- The Dyre's AddOn that now plays a proc buff's sound itself, with its proc
 -- arcs, through Dyre's Toolkit's proc engine (Toolkit 2.11.0, Procs.lua;
--- John, 2026-11-18), else nil. Its RegisterProcs claims "proc:<key>" (the
+-- Dyre, 2026-11-18), else nil. Its RegisterProcs claims "proc:<key>" (the
 -- keys are these) at the class AddOn's priority, so DBR steps aside and a
 -- proc never sounds twice. A feature test, not a version test: a toolkit
 -- without PROC_KIND_PREFIX or KindOwner changes nothing. A reactive ability
@@ -253,8 +253,9 @@ local function CheckReactive()
                         and now - (procs.playedAt[proc.key] or -REACTIVE_GAP) >= REACTIVE_GAP then
                     procs.playedAt[proc.key] = now
                     local library = DBR.SoundLibrary()
-                    if library and not library.Play(settings.sounds[proc.key], proc.label) then
-                        library.Play(DBR.DEFAULT_PROC_SOUND, proc.label)
+                    local speech = DBR.EntryName(proc)
+                    if library and not library.Play(settings.sounds[proc.key], speech) then
+                        library.Play(DBR.DEFAULT_PROC_SOUND, speech)
                     end
                 end
             end
@@ -342,12 +343,12 @@ function DBR.ImportProcs(classFile)
     if type(alerts.nightfallSound) == "string" then
         DBR.db.procs.sounds.nightfall = DBR.SanitizeProcSound(alerts.nightfallSound, "impspell")
     end
-    DBR.Report("Copied your Nightfall sound setting from Warlock Tools Forever.")
+    DBR.Report(DBR.T("Copied your Nightfall sound setting from Warlock Tools Forever."))
     return true
 end
 
 -- Proc cues (1.13.0) --------------------------------------------------------
--- John, 2026-11-20: DBR is the home of every proc cue, arcs and sounds
+-- Dyre, 2026-11-20: DBR is the home of every proc cue, arcs and sounds
 -- (docs/CUE_MODEL.md); Dyre's Shields Up keeps only the shield display. With
 -- Dyre's Toolkit's proc engine 2 (PROC_ENGINE_VERSION, Toolkit 2.12.0) DBR
 -- passes ProcSpells.lua's PROC_CUES to RegisterProcs at
@@ -359,15 +360,15 @@ end
 -- and db.procIDs (buff IDs read in client, a profile character key).
 
 DBR.PROC_ENGINE_MIN = 2
--- The AddOn whose overlays DBR's arcs step aside for (from DSU 1.4: John, "We'll
+-- The AddOn whose overlays DBR's arcs step aside for (from DSU 1.4: Dyre, "We'll
 -- plan to coexist"): with it loaded, the arcs stay off unless
 -- db.procsWithSAO; the sounds still play, as DBR's Proc Chimes did beside it.
 DBR.SAO_ADDON = "SpellActivationOverlay"
 -- DSU 1.4's per-character saved variables, read once (never written).
 DBR.DSU_DB = "DyresShieldsUpDB"
-DBR.PROC_CUES_IMPORTED = "Copied your proc arcs and sounds from Dyre's Shields Up."
-local SAO_ASIDE = "SpellActivationOverlay is loaded, so Dyre's proc arcs stay off; their sounds still play. "
-    .. "To show both, turn on \"Show proc arcs with SpellActivationOverlay\" in /dbr (after a /reload)."
+DBR.PROC_CUES_IMPORTED = DBR.T("Copied your proc arcs and sounds from Dyre's Shields Up.")
+local SAO_ASIDE = DBR.T("SpellActivationOverlay is loaded, so Dyre's proc arcs stay off; their sounds still play. "
+    .. "To show both, turn on \"Show proc arcs with SpellActivationOverlay\" in /dbr (after a /reload).")
 
 local cues = {handle = nil, steppedAside = false}
 
@@ -584,8 +585,8 @@ end
 -- Says once at login when an older AddOn also plays a proc sound.
 function DBR.ReportOtherProcs(classFile)
     for _, title in ipairs(DBR.OtherProcs(classFile)) do
-        DBR.Report(title .. " also plays the Nightfall sound, so you may hear it twice. Turn off its Nightfall "
-            .. "sound, or update it: get it from CurseForge.")
+        DBR.Report(title .. DBR.T(" also plays the Nightfall sound, so you may hear it twice. Turn off its Nightfall "
+            .. "sound, or update it: get it from CurseForge."))
     end
 end
 
@@ -903,7 +904,7 @@ end
 
 function DBR.PreviewCombo(which)
     local saved = DBR.db.combo
-    PlayCombo(which == "spend" and saved.spendSound or saved.fullSound, which == "spend" and "Spent" or "Full")
+    PlayCombo(which == "spend" and saved.spendSound or saved.fullSound, which == "spend" and DBR.T("Spent") or DBR.T("Full"))
 end
 
 -- A Druid counts only in Cat Form: GetShapeshiftFormID 1 (Classic's
@@ -971,7 +972,7 @@ end
 local function NoteFor(count, most)
     local saved = DBR.db.combo
     if count >= most then
-        return saved.full and saved.fullSound or nil, "Full"
+        return saved.full and saved.fullSound or nil, DBR.T("Full")
     end
     if saved.onlyFull then
         return nil
@@ -994,7 +995,7 @@ local function Dropped()
     local now = GetTime()
     combo.pending = nil
     if combo.finisherAt and now - combo.finisherAt <= window then
-        Enqueue(saved.spendSound, "Spent")
+        Enqueue(saved.spendSound, DBR.T("Spent"))
         return
     end
     if combo.targetAt and now - combo.targetAt <= window then
@@ -1010,7 +1011,7 @@ local function Dropped()
         local at = combo.pending
         combo.pending = nil
         if not (combo.targetAt and combo.targetAt >= at) then
-            Enqueue(DBR.db.combo.spendSound, "Spent")
+            Enqueue(DBR.db.combo.spendSound, DBR.T("Spent"))
         else
             Log("drop before a target change: silent")
         end
@@ -1033,7 +1034,7 @@ local function Changed(otherPower)
         combo.secret, combo.last = true, nil
         if not saved.onlyFull then
             local notes = DBR.COMBO_SETS[saved.noteSet].notes
-            Enqueue(notes and notes[DBR.COMBO_SECRET_INDEX] or saved.fullSound, "Point")
+            Enqueue(notes and notes[DBR.COMBO_SECRET_INDEX] or saved.fullSound, DBR.T("Point"))
         end
         return
     end
@@ -1100,7 +1101,7 @@ comboEvents:SetScript("OnEvent", function(_, event, unit, powerType, spellID)
         if saved.enabled and saved.spend and Counts() and (combo.secret or combo.pending) then
             -- A secret count's spend, or a drop waiting on a target change.
             combo.pending = nil
-            Enqueue(saved.spendSound, "Spent")
+            Enqueue(saved.spendSound, DBR.T("Spent"))
         end
     else
         if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then

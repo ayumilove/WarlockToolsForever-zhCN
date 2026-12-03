@@ -10,7 +10,7 @@ local addonName, DBR = ...
 -- All layout (placing, dragging, snapping, sizing, saving places) is the
 -- toolkit's: DBR's frames are its widgets (author's rule, 2026-10-20).
 local DEFAULT_TITLE = "Dyre's Buff Reminders"
-local READY_MESSAGE = "  Ready. Type /dbr to open the settings."
+local READY_MESSAGE = DBR.T("  Ready. Type /dbr to open the settings.")
 local SLASH_KEY = "DYRESBUFFREMINDERS"
 local PRIMARY_SLASH = "/dbr"
 local BACKUP_SLASH = "/buffreminders"
@@ -27,8 +27,8 @@ local TOOLKIT_CONTRACT = 2
 local TOOLKIT_FUNCTIONS = {"RegisterAddOn", "IsLocked", "SetLocked", "RegisterSettingsCategory", "OpenSettings",
     "CreateWidget", "AddWidgetSettings", "ResetWidgets"}
 -- Where to get it: CurseForge only, for now (author).
-local TOOLKIT_MISSING = "Dyre's Buff Reminders needs Dyre's Toolkit 2.0 or later: install or update it from "
-    .. "CurseForge. DBR stays off until then."
+local TOOLKIT_MISSING = DBR.T("Dyre's Buff Reminders needs Dyre's Toolkit 2.0 or later: install or update it "
+    .. "from CurseForge. DBR stays off until then.")
 
 function DBR.Toolkit()
     local toolkit = rawget(_G, "DyresToolkit")
@@ -72,7 +72,7 @@ local function Metadata(field)
     end
 end
 
--- Dyre's Toolkit 2.14.0's "Welcome messages at login" (John, 2026-11-23: "toggle off our
+-- Dyre's Toolkit 2.14.0's "Welcome messages at login" (Dyre, 2026-11-23: "toggle off our
 -- welcome messages unless there is an error/problem"; "A: one Toolkit switch"). Without
 -- ShowWelcome (an older toolkit, or none) the banner shows as before.
 local function WelcomeOff()
@@ -134,24 +134,80 @@ local REQUIRED_APIS = {
 local function CheckInstalledFiles()
     if type(DBR.BUFFS) ~= "table" or type(DBR.SEALS) ~= "table" or type(DBR.CHIME_SPELLS) ~= "table"
         or type(DBR.PROC_SOUNDS) ~= "table" then
-        return false, "AddOn files are from different versions (missing Buffs.lua, Seals.lua, "
+        return false, DBR.T("AddOn files are from different versions (missing Buffs.lua, Seals.lua, "
             .. "ChimeSpells.lua, or ProcSpells.lua). Reinstall every Dyre's Buff Reminders file, then restart "
-            .. "the client."
+            .. "the client.")
     end
     for _, name in ipairs(REQUIRED_NAMESPACE) do
         if type(DBR[name]) ~= "function" then
-            return false, "AddOn files are from different versions (missing " .. name
-                .. "). Reinstall every Dyre's Buff Reminders file, then restart the client."
+            return false, DBR.T("AddOn files are from different versions (missing %s). Reinstall every Dyre's "
+                .. "Buff Reminders file, then restart the client."):format(name)
         end
     end
     for _, api in ipairs(REQUIRED_APIS) do
         local owner = api[1] and _G[api[1]] or _G
         if type(owner) ~= "table" or type(owner[api[2]]) ~= "function" then
             local name = api[1] and (api[1] .. "." .. api[2]) or api[2]
-            return false, "This client lacks " .. name .. ", which the buff reminders need. DBR stays off."
+            return false, DBR.T("This client lacks %s, which the buff reminders need. DBR stays off."):format(name)
         end
     end
     return true
+end
+
+-- A button bar's in-combat opacity (Dyre's Toolkit 2.19.0's "Opacity in
+-- combat", store.opacityIn), as the toolkit's OpacityNumber reads it: 0 to
+-- 100 in steps of 5, else nil (the toolkit then starts it at the bar's
+-- Opacity). Before this, the repair dropped it at every login (an MTF player
+-- on CurseForge, 2026-12-01; Dyre: "Yes, fix all four").
+function DBR.SanitizeBarOpacity(value)
+    if type(value) ~= "number" or value ~= value then
+        return nil
+    end
+    value = math.floor(value / 5 + 0.5) * 5
+    return math.max(0, math.min(100, value))
+end
+
+-- Whether a learned spellbook spell has this name (any rank: the spellbook may
+-- list only the highest rank, whose ID is not the entry's Classic ID). Spells
+-- not learned yet are skipped (their item type is not Spell). The current
+-- spellbook API, else the older tab API (Classic Era); nil without either. Chimes and the reminders' clicks use it.
+local OLD_BOOK = "spell"
+function DBR.SpellbookHas(name)
+    local book = C_SpellBook
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+    local learned = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
+    if bank and learned and type(book.GetNumSpellBookSkillLines) == "function"
+            and type(book.GetSpellBookSkillLineInfo) == "function" and type(book.GetSpellBookItemInfo) == "function" then
+        for line = 1, book.GetNumSpellBookSkillLines() do
+            local info = book.GetSpellBookSkillLineInfo(line)
+            if type(info) == "table" and type(info.itemIndexOffset) == "number"
+                    and type(info.numSpellBookItems) == "number" then
+                for index = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                    local item = book.GetSpellBookItemInfo(index, bank)
+                    if type(item) == "table" and item.itemType == learned and item.name == name then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    if type(GetNumSpellTabs) == "function" and type(GetSpellTabInfo) == "function"
+            and type(GetSpellBookItemName) == "function" then
+        for tab = 1, GetNumSpellTabs() do
+            local _, _, offset, numSlots = GetSpellTabInfo(tab)
+            if type(offset) == "number" and type(numSlots) == "number" then
+                for slot = offset + 1, offset + numSlots do
+                    local kind = type(GetSpellBookItemInfo) == "function" and GetSpellBookItemInfo(slot, OLD_BOOK)
+                    if kind ~= "FUTURESPELL" and GetSpellBookItemName(slot, OLD_BOOK) == name then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    return nil
 end
 
 local function SanitizePosition(position)
@@ -206,7 +262,7 @@ function DBR.SanitizeDB(db)
     return db
 end
 
--- The Dyre's Toolkit profile (Toolkit 2.10.0, docs/PROFILES.md there; John,
+-- The Dyre's Toolkit profile (Toolkit 2.10.0, docs/PROFILES.md there; Dyre,
 -- 2026-11-17: "one place to go to persist your profile"). DBR's live settings
 -- stay in DyresBuffRemindersDB; the toolkit keeps the copies, the UI, and the
 -- export line. These top-level keys stay with this character and are never
@@ -391,9 +447,9 @@ end
 function DBR.ResetPositions()
     DBR.toolkit.ResetWidgets(addonName)
     if InCombatLockdown() then
-        DBR.Report("DBR's frames move back to their default places after combat.")
+        DBR.Report(DBR.T("DBR's frames move back to their default places after combat."))
     else
-        DBR.Report("DBR's frames moved back to their default places.")
+        DBR.Report(DBR.T("DBR's frames moved back to their default places."))
     end
 end
 
@@ -462,8 +518,8 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     ReportLoaded(available)
     local conflict = FindSlashConflict()
     if conflict then
-        DBR.Report("Another AddOn (" .. conflict .. ") also uses " .. PRIMARY_SLASH
-            .. ". Use " .. BACKUP_SLASH .. " instead.")
+        DBR.Report(DBR.T("Another AddOn (%s) also uses %s. Use %s instead.")
+            :format(conflict, PRIMARY_SLASH, BACKUP_SLASH))
     end
     if not available then
         DBR.Report(message)
@@ -488,7 +544,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.InitializeConsumables(class)
     DBR.InitializeAspectBar(class)
     if #DBR.ClassReminders() == 0 then
-        DBR.Report("There are no buff reminders for your class yet.")
+        DBR.Report(DBR.T("There are no buff reminders for your class yet."))
     end
     if DBR.chimesFirstRun then
         DBR.ImportChimes(class)

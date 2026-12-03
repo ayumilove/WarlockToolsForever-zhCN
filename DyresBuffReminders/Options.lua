@@ -7,14 +7,14 @@ local addonName, DBR = ...
 -- Dyre's Cooldown Chimes merged into DBR, with its own switch) and the proc
 -- sounds. Only your class's buffs and spells show.
 local TITLE = "Dyre's Buff Reminders"
-local UNAVAILABLE = "The AddOn settings page is unavailable on this client. Use /dbr unlock, /dbr lock, "
-    .. "and /dbr reset."
+local UNAVAILABLE = DBR.T("The AddOn settings page is unavailable on this client. Use /dbr unlock, /dbr lock, "
+    .. "and /dbr reset.")
 
 local REQUIRED_SETTINGS = {
     "RegisterProxySetting", "CreateCheckbox", "CreateSlider", "CreateSliderOptions", "OpenToCategory",
 }
 
-local NO_CHIME_SPELLS = "Your class has no chime spells yet."
+local NO_CHIME_SPELLS = DBR.T("Your class has no chime spells yet.")
 
 local category, layout
 -- The page being built: its context (Dyre's Toolkit 2.17.0's settings
@@ -29,7 +29,7 @@ end
 -- Blizzard re-checks a row's greying only when its direct parent's setting
 -- changes (Blizzard_SettingControls.lua, SettingsListElementMixin:Init and
 -- OnParentSettingValueChanged), so a grandchild stayed bright with Enable off
--- (John, 2026-11-27: "This one only disables some"). Each row's predicate
+-- (Dyre, 2026-11-27: "This one only disables some"). Each row's predicate
 -- checks its whole chain; and when a switch changes, every row under it that
 -- has rows of its own is notified too, so theirs re-check, down the tree.
 local parentRows, childRows = {}, {}
@@ -79,12 +79,12 @@ end
 -- A section's Enable: "Enable" under its heading; on a host's top page (part
 -- "master") the three sit together, so each names its feature (Toolkit lead,
 -- 2026-11-27). Its tooltip is the same one sentence: the host's sub-page sits
--- right under it (John, 2026-11-27: "MTF - fix this one").
+-- right under it (Dyre, 2026-11-27: "MTF - fix this one").
 local function MasterLabel(name, tooltip)
     if Part() == "master" then
         return name, tooltip
     end
-    return "Enable", tooltip
+    return DBR.T("Enable"), tooltip
 end
 
 -- A section's filter (the host's, as given): nil shows every row of the
@@ -231,7 +231,7 @@ end
 -- spell; Blizzard's control greys the sound while the switch is off). With an
 -- older Dyre's Sounds or client, the sound sits on its own row under the
 -- switch. The settings and their saved keys are the same either way.
--- A spell you have not learned is listed with its rows greyed (John,
+-- A spell you have not learned is listed with its rows greyed (Dyre,
 -- 2026-11-27); its saved choices stay.
 local function GreyUntilKnown(row, chime)
     if type(row) == "table" and type(row.AddModifyPredicate) == "function" then
@@ -242,8 +242,9 @@ end
 
 local function AddChime(chime, library, chimesSwitch)
     local variable = "DBR_CHIME_" .. chime.key:upper()
-    local tooltip = "Play a sound just before " .. chime.label .. " is ready again."
-    local setting = Register(variable, Settings.VarType.Boolean, chime.label,
+    local name = DBR.EntryName(chime)
+    local tooltip = DBR.T("Play a sound just before %s is ready again."):format(name)
+    local setting = Register(variable, Settings.VarType.Boolean, name,
         chime.on,
         function() return DBR.db.chimes.spells[chime.key] end,
         function(value) DBR.db.chimes.spells[chime.key] = value == true end)
@@ -253,7 +254,7 @@ local function AddChime(chime, library, chimesSwitch)
             {"DBR_CHIMES_ENABLED"})
         return
     end
-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
+    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
         chime.sound or DBR.DEFAULT_CHIME_SOUND,
         function() return DBR.db.chimes.sounds[chime.key] end,
         function(value)
@@ -261,12 +262,14 @@ local function AddChime(chime, library, chimesSwitch)
             if key then
                 DBR.db.chimes.sounds[chime.key] = key
                 DBR.PreviewChime(chime.key)
+                DBR.RefreshSpokenText()
             end
         end)
-    local soundTooltip = "The sound for " .. chime.label .. "; Text to Speech says \"" .. chime.label .. " ready\"."
+    local soundTooltip = DBR.T("The sound for %s; Text to Speech says what you set under Spoken text.")
+        :format(name)
     if HasCheckboxDropdown(library) then
-        local row = CreateSettingsCheckboxDropdownInitializer(setting, chime.label, tooltip, sound,
-            library.Choices(), "Sound", soundTooltip)
+        local row = CreateSettingsCheckboxDropdownInitializer(setting, name, tooltip, sound,
+            library.Choices(), DBR.T("Sound"), soundTooltip)
         layout:AddInitializer(row)
         library.SetupCheckboxMenu(row)
         GreyUntilKnown(row, chime)
@@ -285,11 +288,12 @@ end
 -- an older Dyre's Sounds or client. The settings and saved keys are the same.
 local function AddProc(proc, library, procsSwitch)
     local variable = "DBR_PROC_" .. proc.key:upper()
-    local tooltip = "Play a sound the moment " .. (proc.buff or "") .. " appears on you."
+    local name = DBR.EntryName(proc)
+    local tooltip = DBR.T("Play a sound the moment %s appears on you."):format(name)
     -- A reactive ability: DBR plays it, so any sound.
     local filter = "aura"
     if proc.reactive then
-            tooltip = "Play a sound the moment " .. proc.label .. " becomes usable."
+            tooltip = DBR.T("Play a sound the moment %s becomes usable."):format(name)
         filter = nil
     end
     -- Another Dyre's AddOn can play it with its proc arcs (Toolkit 2.11.0's
@@ -302,7 +306,8 @@ local function AddProc(proc, library, procsSwitch)
         tooltip = function()
             local owner = DBR.ProcOwner(proc)
             if owner then
-                return plain .. "\n\nGreyed out: " .. DBR.ProcOwnerTitle(owner) .. " plays this sound now."
+                return plain .. "\n\n" .. DBR.T("Greyed out: %s plays this sound now.")
+                    :format(DBR.ProcOwnerTitle(owner))
             end
             return plain
         end
@@ -313,7 +318,7 @@ local function AddProc(proc, library, procsSwitch)
         end
         return row
     end
-    local setting = Register(variable, Settings.VarType.Boolean, proc.label, proc.on,
+    local setting = Register(variable, Settings.VarType.Boolean, name, proc.on,
         function() return DBR.db.procs.spells[proc.key] end,
         function(value)
             DBR.db.procs.spells[proc.key] = value == true
@@ -324,7 +329,7 @@ local function AddProc(proc, library, procsSwitch)
         Nest(Live(Settings.CreateCheckbox(category, setting, tooltip)), procsSwitch, ProcsOn, {"DBR_PROCS_ENABLED"})
         return
     end
-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
+    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
         proc.sound or DBR.DEFAULT_PROC_SOUND,
         function() return DBR.db.procs.sounds[proc.key] end,
         function(value)
@@ -335,10 +340,10 @@ local function AddProc(proc, library, procsSwitch)
                 DBR.PreviewProc(proc.key)
             end
         end)
-    local soundTooltip = "The sound for " .. proc.label .. "."
+    local soundTooltip = DBR.T("The sound for %s."):format(name)
     if HasCheckboxDropdown(library) then
-        local row = CreateSettingsCheckboxDropdownInitializer(setting, proc.label, tooltip, sound,
-            library.Choices(filter), "Sound", soundTooltip)
+        local row = CreateSettingsCheckboxDropdownInitializer(setting, name, tooltip, sound,
+            library.Choices(filter), DBR.T("Sound"), soundTooltip)
         layout:AddInitializer(row)
         library.SetupCheckboxMenu(row, filter)
         Nest(Live(row), procsSwitch, ProcsOn, {"DBR_PROCS_ENABLED"})
@@ -356,19 +361,20 @@ end
 -- then the arcs' size; then, with SpellActivationOverlay loaded, the switch
 -- to show the arcs beside it (from DSU 1.4; applies after a /reload). While
 -- the arcs step aside for it, each arc switch is greyed.
-local SAO_ROW = "Show proc arcs with SpellActivationOverlay"
-local SAO_TOOLTIP = "You also use SpellActivationOverlay, so only the sounds play; tick this to show the arcs too "
-    .. "(after a /reload)."
+local SAO_ROW = DBR.T("Show proc arcs with SpellActivationOverlay")
+local SAO_TOOLTIP = DBR.T("You also use SpellActivationOverlay, so only the sounds play; tick this to show the "
+    .. "arcs too (after a /reload).")
 
 -- On a host's page the toolkit's rows need Toolkit settings sections 2
 -- (AddProcSettings with opts.variable and opts.keys); before it, nothing, so
 -- the host keeps its link to this page.
 local HOST_PROC_ROWS = 2
 
--- The engine's master switch (Toolkit 2.17.0's AddProcMasterSetting; John,
+-- The engine's master switch (Toolkit 2.17.0's AddProcMasterSetting; Dyre,
 -- 2026-11-27: "Add the Procs master switch"): every arc and sound gives way
 -- while it is off, each proc's own switches keep their values.
-local PROC_MASTER_TOOLTIP = "Shows an arc and plays a chime when a proc makes an important spell or ability ready."
+local PROC_MASTER_TOOLTIP = DBR.T("Shows an arc and plays a chime when a proc makes an important spell or "
+    .. "ability ready.")
 
 local function ProcKeys(filter)
     return type(filter) == "string" and {filter} or type(filter) == "table" and filter or nil
@@ -400,15 +406,15 @@ local function AddProcCuesSection(filter)
         if not hasMaster or not AnyProcListed(handle, keys) then
             return false
         end
-        local label, text = MasterLabel("Procs", PROC_MASTER_TOOLTIP)
+        local label, text = MasterLabel(DBR.T("Procs"), PROC_MASTER_TOOLTIP)
         return toolkit.AddProcMasterSetting(category, layout, handle, {label = label, tooltip = text,
             variable = Var}) ~= nil
     end
     -- The heading on DBR's page; a host names its own section. With the
     -- master, the toolkit draws it under the heading, shown as the heading is.
-    local opts = {header = Own() and "Procs" or false, variable = not Own() and Var or nil, keys = keys}
+    local opts = {header = Own() and DBR.T("Procs") or false, variable = not Own() and Var or nil, keys = keys}
     if Part() == "all" and hasMaster then
-        opts.master = {label = "Enable", tooltip = PROC_MASTER_TOOLTIP}
+        opts.master = {label = DBR.T("Enable"), tooltip = PROC_MASTER_TOOLTIP}
     end
     local rows = DBR.toolkit.AddProcSettings(category, layout, handle, opts)
     if type(rows) ~= "table" then
@@ -431,7 +437,7 @@ local function AddProcCuesSection(filter)
             local wanted = value == true
             if wanted ~= DBR.db.procsWithSAO then
                 DBR.db.procsWithSAO = wanted
-                DBR.Report("Your proc arc choice applies after a /reload.")
+                DBR.Report(DBR.T("Your proc arc choice applies after a /reload."))
             end
         end)
     Settings.CreateCheckbox(category, setting, SAO_TOOLTIP)
@@ -449,15 +455,15 @@ local function AddProcsSection(filter)
     end
     local library = DBR.SoundLibrary()
     if Own() and Part() == "all" then
-        Heading("Procs")
+        Heading(DBR.T("Procs"))
     end
-    local tooltip = "Play a sound the moment a proc appears on you, such as Clearcasting."
+    local tooltip = DBR.T("Play a sound the moment a proc appears on you, such as Clearcasting.")
     if not library then
-            tooltip = tooltip .. " Install Dyre's Sounds to hear them."
+            tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
     end
     local procsSwitch
     if Part() ~= "rest" then
-        local label, text = MasterLabel("Procs", tooltip)
+        local label, text = MasterLabel(DBR.T("Procs"), tooltip)
         procsSwitch = Flag("DBR_PROCS_ENABLED", label, "procs", "enabled", true, text, DBR.ApplyProcSounds)
         if Part() == "master" then
             return true
@@ -473,11 +479,12 @@ end
 -- row, or two with an older Dyre's Sounds or client (as a chime).
 local function AddCast(cast, library, castsSwitch)
     local variable = "DBR_CAST_" .. cast.key:upper()
-    local tooltip = "Play a sound just after you cast " .. cast.label .. "."
+    local name = DBR.EntryName(cast)
+    local tooltip = DBR.T("Play a sound just after you cast %s."):format(name)
     if cast.form then
-            tooltip = "Play a sound just after you shift into " .. cast.label .. "."
+            tooltip = DBR.T("Play a sound just after you shift into %s."):format(name)
     end
-    local setting = Register(variable, Settings.VarType.Boolean, cast.label, cast.on,
+    local setting = Register(variable, Settings.VarType.Boolean, name, cast.on,
         function() return DBR.db.casts.spells[cast.key] end,
         function(value) DBR.db.casts.spells[cast.key] = value == true end)
     local function CastsOn() return DBR.db.casts.enabled end
@@ -485,7 +492,7 @@ local function AddCast(cast, library, castsSwitch)
         Nest(Settings.CreateCheckbox(category, setting, tooltip), castsSwitch, CastsOn)
         return
     end
-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
+    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
         cast.sound or DBR.DEFAULT_CAST_SOUND,
         function() return DBR.db.casts.sounds[cast.key] end,
         function(value)
@@ -495,11 +502,11 @@ local function AddCast(cast, library, castsSwitch)
                 DBR.PreviewCast(cast.key)
             end
         end)
-    local soundTooltip = "The sound for " .. cast.label .. "; Text to Speech says \"" .. (cast.speech or DBR.CAST_SPEECH)
-        .. "\"."
+    local soundTooltip = DBR.T("The sound for %s; Text to Speech says \"%s\".")
+        :format(name, DBR.T(cast.speech or DBR.CAST_SPEECH))
     if HasCheckboxDropdown(library) then
-        local row = CreateSettingsCheckboxDropdownInitializer(setting, cast.label, tooltip, sound,
-            library.Choices(), "Sound", soundTooltip)
+        local row = CreateSettingsCheckboxDropdownInitializer(setting, name, tooltip, sound,
+            library.Choices(), DBR.T("Sound"), soundTooltip)
         layout:AddInitializer(row)
         library.SetupCheckboxMenu(row)
         Nest(row, castsSwitch, CastsOn)
@@ -527,7 +534,7 @@ local function AddComboSound(which, label, tooltip, default, comboSwitch)
         Nest(Settings.CreateCheckbox(category, setting, tooltip), comboSwitch, ComboOn)
         return
     end
-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
+    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
         default, function() return saved[soundKey] end,
         function(value)
             local key = library.Resolve(value)
@@ -536,10 +543,10 @@ local function AddComboSound(which, label, tooltip, default, comboSwitch)
                 DBR.PreviewCombo(which)
             end
         end)
-    local soundTooltip = "The sound for " .. label .. "."
+    local soundTooltip = DBR.T("The sound for %s."):format(label)
     if HasCheckboxDropdown(library) then
         local row = CreateSettingsCheckboxDropdownInitializer(setting, label, tooltip, sound, library.Choices(),
-            "Sound", soundTooltip)
+            DBR.T("Sound"), soundTooltip)
         layout:AddInitializer(row)
         library.SetupCheckboxMenu(row)
         Nest(row, comboSwitch, ComboOn)
@@ -557,24 +564,26 @@ local function AddComboSection()
     if not DBR.HasComboChimes() then
         return
     end
-    Heading("Combo Point Chimes")
-    local tooltip = "Play a note for each combo point you earn, and a sound when you spend them."
+    Heading(DBR.T("Combo Point Chimes"))
+    local tooltip = DBR.T("Play a note for each combo point you earn, and a sound when you spend them.")
     if not DBR.SoundLibrary() then
-        tooltip = tooltip .. " Install Dyre's Sounds to hear them."
+        tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
     end
-    local comboSwitch = Flag("DBR_COMBO_ENABLED", "Enable", "combo", "enabled", true, tooltip, function() end)
+    local comboSwitch = Flag("DBR_COMBO_ENABLED", DBR.T("Enable"), "combo", "enabled", true, tooltip,
+        function() end)
     local function ComboOn() return DBR.db.combo.enabled end
-    AddComboSound("full", "Full", "Play a sound when you reach the most combo points.", DBR.COMBO_FULL_SOUND,
-        comboSwitch)
-    AddComboSound("spend", "Spend", "Play a sound when you spend your combo points.", DBR.COMBO_SPEND_SOUND,
-        comboSwitch)
-    Nest(Flag("DBR_COMBO_ONLYFULL", "Only when full", "combo", "onlyFull", false, "Play only Full's sound (and "
-        .. "Spend's), not a note for each point.", function() end), comboSwitch, ComboOn)
+    AddComboSound("full", DBR.T("Full"), DBR.T("Play a sound when you reach the most combo points."),
+        DBR.COMBO_FULL_SOUND, comboSwitch)
+    AddComboSound("spend", DBR.T("Spend"), DBR.T("Play a sound when you spend your combo points."),
+        DBR.COMBO_SPEND_SOUND, comboSwitch)
+    Nest(Flag("DBR_COMBO_ONLYFULL", DBR.T("Only when full"), "combo", "onlyFull", false,
+        DBR.T("Play only Full's sound (and Spend's), not a note for each point."), function() end), comboSwitch,
+        ComboOn)
     if type(Settings.CreateDropdown) ~= "function" or type(Settings.CreateControlTextContainer) ~= "function" then
         return
     end
     -- The note set (author, 1.7.0): Full and Spend follow it, unless chosen.
-    local setting = Register("DBR_COMBO_NOTESET", Settings.VarType.String, "Note set",
+    local setting = Register("DBR_COMBO_NOTESET", Settings.VarType.String, DBR.T("Note set"),
         DBR.COMBO_DEFAULT_SET, function() return DBR.db.combo.noteSet end,
         function(value)
             DBR.SetComboNoteSet(value)
@@ -584,12 +593,12 @@ local function AddComboSection()
     local function Choices()
         local container = Settings.CreateControlTextContainer()
         for _, key in ipairs(DBR.COMBO_SET_ORDER) do
-            container:Add(key, DBR.COMBO_SETS[key].label)
+            container:Add(key, DBR.T(DBR.COMBO_SETS[key].label))
         end
         return container:GetData()
     end
-    Nest(Settings.CreateDropdown(category, setting, Choices, "The notes played for each combo point."), comboSwitch,
-        ComboOn)
+    Nest(Settings.CreateDropdown(category, setting, Choices, DBR.T("The notes played for each combo point.")),
+        comboSwitch, ComboOn)
 end
 
 -- The cast chimes section (author, 1.4.0), for a class with any.
@@ -599,13 +608,14 @@ local function AddCastsSection()
         return
     end
     local library = DBR.SoundLibrary()
-    Heading("Cast Chimes")
-    local tooltip = "Play a sound just after you cast a travel spell, Charge, and others, or shift into a Druid "
-        .. "form."
+    Heading(DBR.T("Cast Chimes"))
+    local tooltip = DBR.T("Play a sound just after you cast a travel spell, Charge, and others, or shift into a "
+        .. "Druid form.")
     if not library then
-            tooltip = tooltip .. " Install Dyre's Sounds to hear them."
+            tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
     end
-    local castsSwitch = Flag("DBR_CASTS_ENABLED", "Enable", "casts", "enabled", true, tooltip, function() end)
+    local castsSwitch = Flag("DBR_CASTS_ENABLED", DBR.T("Enable"), "casts", "enabled", true, tooltip,
+        function() end)
     for _, cast in ipairs(spells) do
         local known = not cast.whenKnown
         for _, id in ipairs(cast.whenKnown and cast.spells or {}) do
@@ -617,6 +627,135 @@ local function AddCastsSection()
     end
 end
 
+-- "Spoken text" (FlagsForEveryoneBeFairNow on CurseForge, 2026-12-01; Dyre:
+-- "Let's fix both"): what each chime says when its sound is Text to Speech.
+-- Blizzard's vertical layout has no text field, so a button on the Chimes
+-- section opens this small window: one edit box per chime spell of your class,
+-- greyed (never hidden) while that chime's sound is not Text to Speech. Enter
+-- or leaving the box keeps an edit, Escape undoes it (as MTF's Announce page).
+-- Never opened in combat, and closed when combat starts.
+local SPEECH_WIDTH, SPEECH_LABEL, SPEECH_ROW, SPEECH_PAD = 420, 150, 26, 16
+local SPEECH_TOOLTIP = DBR.T("What the voice says when this chime plays.")
+local PLAY_TOOLTIP = DBR.T("Plays what the voice will say.")
+local PLAY_WIDTH = 48
+local speechPanel
+
+local function RefreshSpeechPanel()
+    for _, row in ipairs(speechPanel.rows) do
+        local speaks = DBR.ChimeSpeaks(row.chime)
+        row.edit:SetText(DBR.ChimeSpeech(row.chime))
+        row.edit:SetCursorPosition(0)
+        row.edit:SetEnabled(speaks)
+        row.play:SetEnabled(speaks and DBR.CanSpeak())
+        local color = speaks and HIGHLIGHT_FONT_COLOR or GRAY_FONT_COLOR
+        if color then
+            row.label:SetTextColor(color.r, color.g, color.b)
+        end
+    end
+end
+
+local function SpeechPanel()
+    if speechPanel then
+        return speechPanel
+    end
+    local frame = CreateFrame("Frame", "DyresBuffRemindersSpokenText", UIParent, "BackdropTemplate")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame:SetBackdrop({bgFile = "Interface\Tooltips\UI-Tooltip-Background",
+        edgeFile = "Interface\Tooltips\UI-Tooltip-Border", edgeSize = 16,
+        insets = {left = 4, right = 4, top = 4, bottom = 4}})
+    frame:SetBackdropColor(0, 0, 0, 0.9)
+    frame:EnableMouse(true)
+    frame:Hide()
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", SPEECH_PAD, -SPEECH_PAD)
+    title:SetText(DBR.T("Spoken text"))
+    local help = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+    help:SetWidth(SPEECH_WIDTH - 2 * SPEECH_PAD)
+    help:SetJustifyH("LEFT")
+    help:SetText(DBR.T("What each chime says when its sound is Text to Speech. Press Enter to keep an edit, "
+        .. "Escape to undo it. Leave it empty to hear the spell's name and \"ready\"."))
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -2, -2)
+    frame.rows = {}
+    local top = SPEECH_PAD + 58
+    for index, chime in ipairs(DBR.ClassChimes(DBR.classFile)) do
+        local y = -(top + (index - 1) * SPEECH_ROW)
+        local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        label:SetPoint("TOPLEFT", SPEECH_PAD, y - 4)
+        label:SetWidth(SPEECH_LABEL)
+        label:SetJustifyH("LEFT")
+        label:SetText(DBR.EntryName(chime))
+        local edit = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        edit:SetSize(SPEECH_WIDTH - SPEECH_LABEL - 2 * SPEECH_PAD - PLAY_WIDTH - 16, 20)
+        edit:SetPoint("TOPLEFT", SPEECH_PAD + SPEECH_LABEL + 8, y)
+        edit:SetAutoFocus(false)
+        edit:SetMaxBytes(DBR.CHIME_SPEECH_MAX + 1)
+        local function Commit(self)
+            DBR.SetChimeSpeech(chime, self:GetText())
+            self:SetText(DBR.ChimeSpeech(chime))
+        end
+        edit:SetScript("OnEnterPressed", function(self)
+            Commit(self)
+            self:ClearFocus()
+        end)
+        edit:SetScript("OnEditFocusLost", Commit)
+        edit:SetScript("OnEscapePressed", function(self)
+            self:SetText(DBR.ChimeSpeech(chime))
+            self:ClearFocus()
+        end)
+        edit:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(DBR.EntryName(chime), 1, 0.82, 0)
+            GameTooltip:AddLine(SPEECH_TOOLTIP, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        edit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- Speaks the box's text as it is now, else "<Spell> ready".
+        local play = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        play:SetSize(PLAY_WIDTH, 20)
+        play:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+        play:SetText(DBR.T("Play"))
+        play:SetScript("OnClick", function() DBR.PreviewSpeech(chime, edit:GetText()) end)
+        play:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(PLAY_TOOLTIP, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        play:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        frame.rows[#frame.rows + 1] = {chime = chime, label = label, edit = edit, play = play}
+    end
+    frame:SetSize(SPEECH_WIDTH, top + #frame.rows * SPEECH_ROW + SPEECH_PAD)
+    -- Escape closes it, as Blizzard's own windows.
+    if type(UISpecialFrames) == "table" then
+        table.insert(UISpecialFrames, frame:GetName())
+    end
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:SetScript("OnEvent", function(self) self:Hide() end)
+    frame:SetScript("OnShow", RefreshSpeechPanel)
+    speechPanel = frame
+    return frame
+end
+
+-- A sound chosen while it is open greys or ungreys its row.
+function DBR.RefreshSpokenText()
+    if speechPanel and speechPanel:IsShown() then
+        RefreshSpeechPanel()
+    end
+end
+
+-- Opens the Spoken text window; out of combat only (no popups in combat).
+function DBR.OpenSpokenText()
+    if InCombatLockdown() then
+        DBR.Report(DBR.T("You can change the spoken text after combat."))
+        return
+    end
+    local frame = SpeechPanel()
+    frame:Show()
+    RefreshSpeechPanel()
+end
+
 -- The cooldown chimes section: its own switch, the lead, then your class's spells.
 local function AddChimesSection(filter)
     local spells = Picked(DBR.ClassChimes(DBR.classFile), filter)
@@ -625,32 +764,42 @@ local function AddChimesSection(filter)
     end
     local library = DBR.SoundLibrary()
     if Own() and Part() == "all" then
-        Heading("Chimes")
+        Heading(DBR.T("Chimes"))
     end
-    local tooltip = "Play a sound just before your chosen spells are ready again."
+    local tooltip = DBR.T("Play a sound just before your chosen spells are ready again.")
     if not library then
-            tooltip = tooltip .. " Install Dyre's Sounds to hear them."
+            tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
     end
     local chimesSwitch
     if Part() ~= "rest" then
-        local label, text = MasterLabel("Chimes", tooltip)
+        local label, text = MasterLabel(DBR.T("Chimes"), tooltip)
         chimesSwitch = Flag("DBR_CHIMES_ENABLED", label, "chimes", "enabled", true, text, function() end)
         if Part() == "master" then
             return true
         end
     end
     local lead = Register("DBR_CHIME_LEAD", Settings.VarType.Number,
-        "Chime early (seconds)", DBR.DEFAULT_CHIME_LEAD,
+        DBR.T("Chime early (seconds)"), DBR.DEFAULT_CHIME_LEAD,
         function() return DBR.db.chimes.lead end,
         function(value) DBR.db.chimes.lead = DBR.SanitizeChimeLead(value) end)
     local leadSlider = Settings.CreateSlider(category, lead,
         SliderOptions(DBR.CHIME_LEAD_MIN, DBR.CHIME_LEAD_MAX, DBR.CHIME_LEAD_STEP),
-        "How long before a cooldown ends the chime plays.")
+        DBR.T("How long before a cooldown ends the chime plays."))
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(leadSlider, {min = DBR.CHIME_LEAD_MIN, max = DBR.CHIME_LEAD_MAX,
             default = DBR.DEFAULT_CHIME_LEAD})
     end
     Nest(leadSlider, chimesSwitch, function() return DBR.db.chimes.enabled end, {"DBR_CHIMES_ENABLED"})
+    if library and #DBR.ClassChimes(DBR.classFile) > 0 and type(CreateSettingsButtonInitializer) == "function"
+            and type(layout) == "table" and type(layout.AddInitializer) == "function" then
+        local spoken = CreateSettingsButtonInitializer(DBR.T("Spoken text"), DBR.T("Edit"), DBR.OpenSpokenText,
+            DBR.T("Choose what Text to Speech says for each chime."), true)
+        Nest(spoken, nil, function() return DBR.db.chimes.enabled end, {"DBR_CHIMES_ENABLED"})
+        if type(DBR.toolkit.GreyButtonLabel) == "function" then
+            DBR.toolkit.GreyButtonLabel(spoken)
+        end
+        layout:AddInitializer(spoken)
+    end
     if #spells == 0 and Own() then
         Heading(NO_CHIME_SPELLS)
     end
@@ -688,16 +837,16 @@ local function AddBuffSizes(widgets)
         end
         Nest(slider, nil, function() return DBR.db.enabled end, {"DBR_ENABLED"})
     end
-    Slider("scale", "Reminder icons: size", "The size of every reminder icon.")
-    Slider("opacity", "Reminder icons: opacity", "How solid every reminder icon is.")
+    Slider("scale", DBR.T("Reminder icons: size"), DBR.T("The size of every reminder icon."))
+    Slider("opacity", DBR.T("Reminder icons: opacity"), DBR.T("How solid every reminder icon is."))
     if type(CreateSettingsButtonInitializer) == "function" and type(layout) == "table"
             and type(layout.AddInitializer) == "function" then
-        local reset = CreateSettingsButtonInitializer("Reminder icons", "Reset size", function()
+        local reset = CreateSettingsButtonInitializer(DBR.T("Reminder icons"), DBR.T("Reset size"), function()
             for _, widget in ipairs(widgets) do
                 widget:ResetSize()
             end
             Settings.NotifyUpdate(Var("DBR_BUFF_ICONS_SCALE"))
-        end, "Put every reminder icon back to its default size.", true)
+        end, DBR.T("Put every reminder icon back to its default size."), true)
         Nest(reset, nil, function() return DBR.db.enabled end, {"DBR_ENABLED"})
         -- A greyed button keeps its gold label on Forever; the toolkit greys it.
         if type(DBR.toolkit.GreyButtonLabel) == "function" then
@@ -715,31 +864,31 @@ local function AddReminderSizes()
     if #buffs > 0 then
         AddBuffSizes(buffs)
     end
-    -- The Aspect reminder has its own size (John: "resizable (scale from 50% -
+    -- The Aspect reminder has its own size (Dyre: "resizable (scale from 50% -
     -- 200%, default 100%)").
     local aspectWidget = DBR.AspectReminderWidget()
     if aspectWidget then
-        WidgetSettings(aspectWidget, {scale = "Aspect reminder: size", opacity = "Aspect reminder: opacity"},
+        WidgetSettings(aspectWidget, {scale = DBR.T("Aspect reminder: size"), opacity = DBR.T("Aspect reminder: opacity")},
             function() return DBR.db.enabled and DBR.db.aspectMode ~= "off" end,
             {"DBR_ENABLED", "DBR_ASPECT_MODE", "DBR_BUFF_ASPECT"})
     end
     local sealWidget = DBR.SealWidget()
     if sealWidget then
-        WidgetSettings(sealWidget, {scale = "Seal timer: size", opacity = "Seal timer: opacity"},
+        WidgetSettings(sealWidget, {scale = DBR.T("Seal timer: size"), opacity = DBR.T("Seal timer: opacity")},
             function() return DBR.db.enabled and DBR.db.seal.enabled end, {"DBR_ENABLED", "DBR_SEAL"})
     end
     local warningWidget = _G.DyresBuffRemindersWarning
     if warningWidget and #DBR.ClassWarnings() > 0 then
-        WidgetSettings(warningWidget, {scale = "Warning messages: size"}, function() return DBR.db.enabled end,
+        WidgetSettings(warningWidget, {scale = DBR.T("Warning messages: size")}, function() return DBR.db.enabled end,
             {"DBR_ENABLED"})
     end
 end
 
--- The Aspect reminder's mode (John, 1.8.0), in place of its switch:
+-- The Aspect reminder's mode (Dyre, 1.8.0), in place of its switch:
 -- Normal, Speed-Running, or Disabled. Without the dropdown API, a switch
 -- (on: Normal).
-local ASPECT_MODE_TOOLTIP = "When the Aspect reminder shows: Normal (no aspect up, or Cheetah or Pack in combat), "
-    .. "Speed-Running (Cheetah is fine in combat), or Disabled."
+local ASPECT_MODE_TOOLTIP = DBR.T("When the Aspect reminder shows: Normal (no aspect up, or Cheetah or Pack "
+    .. "in combat), Speed-Running (Cheetah is fine in combat), or Disabled.")
 
 local function AddAspectMode(reminder)
     local key = reminder.key
@@ -762,7 +911,7 @@ local function AddAspectMode(reminder)
     local function Choices()
         local container = Settings.CreateControlTextContainer()
         for _, mode in ipairs(DBR.ASPECT_MODE_ORDER) do
-            container:Add(mode, DBR.ASPECT_MODE_LABELS[mode])
+            container:Add(mode, DBR.T(DBR.ASPECT_MODE_LABELS[mode]))
         end
         return container:GetData()
     end
@@ -777,8 +926,8 @@ local function AddCombatAspect(combat)
         return DBR.db.enabled and DBR.db.aspectMode ~= "off"
     end
     local saved = DBR.db.combatAspect
-    local label, tooltip = "Sound at combat start", "Play a sound when combat starts with no aspect up, or with "
-        .. "Cheetah or Pack up."
+    local label = DBR.T("Sound at combat start")
+    local tooltip = DBR.T("Play a sound when combat starts with no aspect up, or with Cheetah or Pack up.")
     local setting = Register("DBR_COMBAT_ASPECT_SOUND_ON", Settings.VarType.Boolean,
         label, true, function() return saved.soundOn end,
         function(value) saved.soundOn = value == true end)
@@ -787,7 +936,7 @@ local function AddCombatAspect(combat)
         Nest(Settings.CreateCheckbox(category, setting, tooltip), combat, CombatOn)
         return
     end
-    local sound = Register("DBR_COMBAT_ASPECT_SOUND", Settings.VarType.String, "Sound",
+    local sound = Register("DBR_COMBAT_ASPECT_SOUND", Settings.VarType.String, DBR.T("Sound"),
         DBR.DEFAULT_CHIME_SOUND, function() return saved.sound end,
         function(value)
             local resolved = library.Resolve(value)
@@ -796,10 +945,10 @@ local function AddCombatAspect(combat)
                 DBR.PreviewCombatAspect()
             end
         end)
-    local soundTooltip = "The sound at combat start; Text to Speech says which aspect is up."
+    local soundTooltip = DBR.T("The sound at combat start; Text to Speech says which aspect is up.")
     if HasCheckboxDropdown(library) then
         local row = CreateSettingsCheckboxDropdownInitializer(setting, label, tooltip, sound, library.Choices(),
-            "Sound", soundTooltip)
+            DBR.T("Sound"), soundTooltip)
         layout:AddInitializer(row)
         library.SetupCheckboxMenu(row)
         Nest(row, combat, CombatOn)
@@ -823,33 +972,71 @@ local function AddAspectBarSection()
     if not widget then
         return
     end
-    Heading("Aspect bar")
+    Heading(DBR.T("Aspect bar"))
     local saved = DBR.db.aspectBar
-    local master = Flag("DBR_ASPECT_BAR", "Enable", "aspectBar", "enabled", true,
-            "Show a bar with a button for each aspect you know; click one to swap to it.", DBR.RefreshAspectBar)
+    local master = Flag("DBR_ASPECT_BAR", DBR.T("Enable"), "aspectBar", "enabled", true,
+            DBR.T("Show a bar with a button for each aspect you know; click one to swap to it."),
+            DBR.RefreshAspectBar)
     local function Enabled() return saved.enabled end
     local skip
     if DBR.AspectBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
         local row = DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
-            {variable = Var, tooltip = "Lay the aspect buttons out in a row or a column.", modify = Enabled,
+            {variable = Var, tooltip = DBR.T("Lay the aspect buttons out in a row or a column."), modify = Enabled,
                 watch = {Var("DBR_ASPECT_BAR")}})
         Nest(row, master, Enabled)
         if type(DBR.toolkit.BAR_OPACITY_VERSION) == "number" then
             skip = {"opacity"}
         end
     else
-        local vertical = Register("DBR_ASPECT_BAR_VERTICAL", Settings.VarType.Boolean, "Vertical", false,
+        local vertical = Register("DBR_ASPECT_BAR_VERTICAL", Settings.VarType.Boolean, DBR.T("Vertical"), false,
             function() return saved.orientation == "vertical" end,
             function(value)
                 saved.orientation = value and "vertical" or nil
                 DBR.RefreshAspectBar()
             end)
         local row = Settings.CreateCheckbox(category, vertical,
-            "Stack the buttons top to bottom instead of left to right.")
+            DBR.T("Stack the buttons top to bottom instead of left to right."))
         Nest(row, master, Enabled)
     end
-    WidgetSettings(widget, {scale = "Aspect bar: size", opacity = "Aspect bar: opacity"},
+    WidgetSettings(widget, {scale = DBR.T("Aspect bar: size"), opacity = DBR.T("Aspect bar: opacity")},
         function() return saved.enabled end, {"DBR_ASPECT_BAR"}, skip)
+end
+
+-- The demon bar (Dyre, 2026-11-29), for a Warlock: the Pet reminder's
+-- buttons. Layout (Toolkit 2.18.0's row; before it, DBR's own Vertical),
+-- then its own Size and Opacity, greyed while Reminders or the Pet switch is
+-- off (the switch stays under Reminders). With Toolkit 2.19.0 the Layout row
+-- brings both opacities, so the plain slider is left out, as for the aspect bar.
+local function AddDemonBarSection()
+    local widget = DBR.DemonBarWidget()
+    if not widget then
+        return
+    end
+    Heading(DBR.T("Demon bar"))
+    local function On() return DBR.db.enabled and DBR.db.spells.warlockPet == true end
+    local watch = {"DBR_ENABLED", "DBR_BUFF_WARLOCKPET"}
+    local skip
+    if DBR.DemonBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
+        DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
+            {variable = Var, tooltip = DBR.T("Lay the demon buttons out in a row or a column."), modify = On,
+                watch = {Var("DBR_ENABLED"), Var("DBR_BUFF_WARLOCKPET")}})
+        if type(DBR.toolkit.BAR_OPACITY_VERSION) == "number" then
+            skip = {"opacity"}
+        end
+    else
+        local saved = DBR.db.buffs.warlockPet
+        local vertical = Register("DBR_DEMON_BAR_VERTICAL", Settings.VarType.Boolean, DBR.T("Vertical"), false,
+            function() return saved.orientation == "vertical" end,
+            function(value)
+                saved.orientation = value and "vertical" or nil
+                DBR.RefreshReminders()
+            end)
+        local row = Settings.CreateCheckbox(category, vertical,
+            DBR.T("Stack the demon buttons top to bottom instead of left to right."))
+        Nest(row, nil, On, watch)
+    end
+    WidgetSettings(widget, {scale = DBR.T("Demon bar: size"), opacity = DBR.T("Demon bar: opacity")}, On, watch,
+        skip)
 end
 
 -- Consumables (Part B), for a class with any (DBR.CONSUMABLES): Enable, then
@@ -862,23 +1049,24 @@ local function AddReagent(reagent, master)
     for _, rank in ipairs(reagent.ranks) do
         items[#items + 1] = rank.name
     end
+    local label = DBR.T(reagent.label)
     local on = Register("DBR_REAGENT_" .. key:upper(), Settings.VarType.Boolean,
-        reagent.label .. " reagent", true, function() return saved.reagents[key].on end,
+        label .. DBR.T(" reagent"), true, function() return saved.reagents[key].on end,
         function(value)
             saved.reagents[key].on = value == true
             DBR.RefreshConsumables()
         end)
     local switch = Settings.CreateCheckbox(category, on,
-            "Show how many of " .. reagent.label .. "'s reagent you carry (" .. table.concat(items, ", ") .. ").")
+            DBR.T("Show how many of %s's reagent you carry (%s)."):format(label, table.concat(items, ", ")))
     local range = reagent.warn
     local warn = Register("DBR_REAGENT_WARN_" .. key:upper(), Settings.VarType.Number,
-        "Warn at", range.default, function() return saved.reagents[key].warn end,
+        DBR.T("Warn at"), range.default, function() return saved.reagents[key].warn end,
         function(value)
             saved.reagents[key].warn = DBR.SanitizeReagentWarn(reagent, value)
             DBR.RefreshConsumables()
         end)
     local slider = Settings.CreateSlider(category, warn, SliderOptions(range.min, range.max, range.step),
-        "The " .. reagent.label .. " reagent count that turns red and pulses.")
+        DBR.T("The %s reagent count that turns red and pulses."):format(label))
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(slider, range)
     end
@@ -898,15 +1086,15 @@ local function AddConsumablesSection()
     if not list or (not list.ammo and #known == 0) then
         return
     end
-    Heading("Consumables")
+    Heading(DBR.T("Consumables"))
     local saved = DBR.db.consumables
-    local master = Flag("DBR_CONSUMABLES_ENABLED", "Enable", "consumables", "enabled", true,
-            "Show how much ammo or reagents you have left.", DBR.RefreshConsumables)
+    local master = Flag("DBR_CONSUMABLES_ENABLED", DBR.T("Enable"), "consumables", "enabled", true,
+            DBR.T("Show how much ammo or reagents you have left."), DBR.RefreshConsumables)
     if list.ammo then
-        local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", "Ammo", "consumables", "ammo", true,
-                    "Show your equipped arrows or bullets and how many are left.", DBR.RefreshConsumables)
+        local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", DBR.T("Ammo"), "consumables", "ammo", true,
+                    DBR.T("Show your equipped arrows or bullets and how many are left."), DBR.RefreshConsumables)
         Nest(ammoSwitch, master, function() return saved.enabled end)
-        local warn = Register("DBR_AMMO_WARN", Settings.VarType.Number, "Warn at",
+        local warn = Register("DBR_AMMO_WARN", Settings.VarType.Number, DBR.T("Warn at"),
             DBR.DEFAULT_AMMO_WARN, function() return saved.ammoWarn end,
             function(value)
                 saved.ammoWarn = DBR.SanitizeAmmoWarn(value)
@@ -914,7 +1102,7 @@ local function AddConsumablesSection()
             end)
         local slider = Settings.CreateSlider(category, warn,
             SliderOptions(DBR.AMMO_WARN_MIN, DBR.AMMO_WARN_MAX, DBR.AMMO_WARN_STEP),
-            "The ammo count that turns red and pulses.")
+            DBR.T("The ammo count that turns red and pulses."))
         if type(DBR.toolkit.AddDefaultTick) == "function" then
             DBR.toolkit.AddDefaultTick(slider, {min = DBR.AMMO_WARN_MIN, max = DBR.AMMO_WARN_MAX,
                 default = DBR.DEFAULT_AMMO_WARN})
@@ -925,7 +1113,7 @@ local function AddConsumablesSection()
         AddReagent(reagent, master)
     end
     -- Its own Size and Opacity here, where you look for them (author).
-    WidgetSettings(DBR.ConsumablesWidget(), {scale = "Consumables: size", opacity = "Consumables: opacity"},
+    WidgetSettings(DBR.ConsumablesWidget(), {scale = DBR.T("Consumables: size"), opacity = DBR.T("Consumables: opacity")},
         function() return saved.enabled end, {"DBR_CONSUMABLES_ENABLED"})
 end
 
@@ -934,14 +1122,14 @@ end
 local function AddBuffLead(reminder, buffSwitch)
     local key, range = reminder.key, reminder.lead
     local setting = Register("DBR_LEAD_" .. key:upper(), Settings.VarType.Number,
-        "Remind before it runs out (sec)", range.default,
+        DBR.T("Remind before it runs out (sec)"), range.default,
         function() return DBR.db.leads[key] end,
         function(value)
             DBR.db.leads[key] = DBR.SanitizeBuffLead(reminder, value)
             DBR.RefreshReminders()
         end)
     local slider = Settings.CreateSlider(category, setting, SliderOptions(range.min, range.max, range.step),
-            "Show " .. reminder.label .. "'s icon this many seconds before it runs out.")
+            DBR.T("Show %s's icon this many seconds before it runs out."):format(DBR.T(reminder.label)))
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(slider, range)
     end
@@ -952,43 +1140,43 @@ end
 -- length (author), for every buff without its own lead.
 local function AddSharedLead(master, Enabled)
     local lead = Register("DBR_LEAD", Settings.VarType.Number,
-        "Remind before a buff runs out", DBR.DEFAULT_LEAD,
+        DBR.T("Remind before a buff runs out"), DBR.DEFAULT_LEAD,
         function() return DBR.db.leadPercent end,
         function(value)
             DBR.db.leadPercent = DBR.SanitizeLead(value)
             DBR.RefreshReminders()
         end)
     local leadSlider = Settings.CreateSlider(category, lead, SliderOptions(DBR.LEAD_MIN, DBR.LEAD_MAX, 1, true),
-            "Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes).")
+            DBR.T("Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes)."))
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(leadSlider, {min = DBR.LEAD_MIN, max = DBR.LEAD_MAX, default = DBR.DEFAULT_LEAD})
     end
     Nest(leadSlider, master, Enabled, {"DBR_ENABLED"})
 end
 
--- "Visibility when not needed" (John, 2026-11-18): one slider for every buff
+-- "Visibility when not needed" (Dyre, 2026-11-18): one slider for every buff
 -- whose "Show only when needed" is on; 0 hides it.
 local function AddNotNeededAlpha(master, Enabled)
     local setting = Register("DBR_FAINT", Settings.VarType.Number,
-        "Visibility when not needed", DBR.DEFAULT_FAINT, function() return DBR.db.faintPercent end,
+        DBR.T("Visibility when not needed"), DBR.DEFAULT_FAINT, function() return DBR.db.faintPercent end,
         function(value)
             DBR.db.faintPercent = DBR.SanitizeFaint(value)
             DBR.RefreshReminders()
         end)
     local slider = Settings.CreateSlider(category, setting,
         SliderOptions(DBR.FAINT_MIN, DBR.FAINT_MAX, DBR.FAINT_STEP, true),
-            "How visible a buff with \"Show only when needed\" is while it is up; 0% hides it.")
+            DBR.T("How visible a buff with \"Show only when needed\" is while it is up; 0% hides it."))
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(slider, {min = DBR.FAINT_MIN, max = DBR.FAINT_MAX, default = DBR.DEFAULT_FAINT})
     end
     Nest(slider, master, Enabled, {"DBR_ENABLED"})
 end
 
--- "Missing buff" (John, 2026-11-20): the glow or the red border while a buff
+-- "Missing buff" (Dyre, 2026-11-20): the glow or the red border while a buff
 -- is gone; running out stays yellow.
 local function AddMissingStyle(master, Enabled)
     local setting = Register("DBR_MISSING_STYLE", Settings.VarType.String,
-        "Missing buff", DBR.DEFAULT_MISSING_STYLE, function() return DBR.db.missingStyle end,
+        DBR.T("Missing buff"), DBR.DEFAULT_MISSING_STYLE, function() return DBR.db.missingStyle end,
         function(value)
             if not DBR.MISSING_STYLE_LABELS[value] then
                 return
@@ -999,28 +1187,33 @@ local function AddMissingStyle(master, Enabled)
     local function Choices()
         local container = Settings.CreateControlTextContainer()
         for _, style in ipairs(DBR.MISSING_STYLE_ORDER) do
-            container:Add(style, DBR.MISSING_STYLE_LABELS[style])
+            container:Add(style, DBR.T(DBR.MISSING_STYLE_LABELS[style]))
         end
         return container:GetData()
     end
     local dropdown = Settings.CreateDropdown(category, setting, Choices,
-            "How a reminder shows that its buff is gone: Glow or Red border.")
+            DBR.T("How a reminder shows that its buff is gone: Glow or Red border."))
     Nest(dropdown, master, Enabled, {"DBR_ENABLED"})
 end
 
 -- A buff switch's tooltip: what it shows, and for a tank buff whom it watches.
 local function BuffTooltip(reminder)
-    -- One plain sentence (John, 2026-11-27); README has the rest.
-    if reminder.tank then
-        return "Show an icon while " .. reminder.label .. " is missing on you, or on your group's tank; click it to "
-            .. "cast it."
+    -- One plain sentence (Dyre, 2026-11-27); README has the rest. A
+    -- reminder's own (Demonic Sacrifice: Dyre's words) wins.
+    if reminder.tooltip then
+        return DBR.T(reminder.tooltip)
     end
-    return "Show an icon while " .. reminder.label .. " is missing or about to run out; click it to cast it."
+    local name = DBR.T(reminder.label)
+    if reminder.tank then
+        return DBR.T("Show an icon while %s is missing on you, or on your group's tank; click it to cast it.")
+            :format(name)
+    end
+    return DBR.T("Show an icon while %s is missing or about to run out; click it to cast it."):format(name)
 end
 
 local function GroupTooltip(reminder)
-    local who = reminder.group.mana and "party or raid member who uses mana" or "party or raid member"
-    return "Also remind you when a " .. who .. " lacks " .. reminder.label .. "."
+    local who = DBR.T(reminder.group.mana and "party or raid member who uses mana" or "party or raid member")
+    return DBR.T("Also remind you when a %s lacks %s."):format(who, DBR.T(reminder.label))
 end
 
 -- The buff reminders (section "reminders"): Enable, then each of your
@@ -1035,12 +1228,12 @@ local function AddRemindersSection(filter)
         return false
     end
     if Own() and Part() == "all" then
-        Heading("Reminders")
+        Heading(DBR.T("Reminders"))
     end
     local master
     if Part() ~= "rest" then
-        local label, text = MasterLabel("Reminders", "Show an icon for each of your buffs while it is missing "
-            .. "or about to run out.")
+        local label, text = MasterLabel(DBR.T("Reminders"), DBR.T("Show an icon for each of your buffs while it "
+            .. "is missing or about to run out."))
         master = Flag("DBR_ENABLED", label, nil, "enabled", true, text,
             function()
                 DBR.RefreshReminders()
@@ -1057,12 +1250,18 @@ local function AddRemindersSection(filter)
         if reminder.combatAspect then
             buff = AddAspectMode(reminder)
         else
-            buff = Flag("DBR_BUFF_" .. key:upper(), reminder.label, "spells", key, reminder.on,
+            buff = Flag("DBR_BUFF_" .. key:upper(), DBR.T(reminder.label), "spells", key, reminder.on,
                 BuffTooltip(reminder), DBR.RefreshReminders)
+            -- A talent's reminder (Demonic Sacrifice, Soul Link) is listed
+            -- greyed until you learn it; its saved choice stays.
+            if (reminder.sacrificeCast or reminder.linkCast) and type(buff) == "table" and type(buff.AddModifyPredicate) == "function" then
+                buff:AddModifyPredicate(function() return DBR.ReminderKnown(reminder) end)
+            end
         end
         Nest(buff, master, Enabled, {"DBR_ENABLED"})
         if reminder.group then
-            local group = Flag("DBR_GROUP_" .. key:upper(), reminder.label .. ": also your group", "groups", key,
+            local group = Flag("DBR_GROUP_" .. key:upper(),
+                DBR.T("%s: also your group"):format(DBR.T(reminder.label)), "groups", key,
                 true, GroupTooltip(reminder), DBR.RefreshReminders)
             Nest(group, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
         end
@@ -1070,22 +1269,25 @@ local function AddRemindersSection(filter)
             AddBuffLead(reminder, buff)
         end
         if DBR.CanShowOnlyWhenNeeded(reminder) then
-            local needed = Flag("DBR_NEEDED_" .. key:upper(), "Show only when needed", "needed", key,
+            local needed = Flag("DBR_NEEDED_" .. key:upper(), DBR.T("Show only when needed"), "needed", key,
                 DBR.NeededDefault(reminder),
-                "Show " .. reminder.label .. "'s icon in full only while it is missing or about to run out.",
+                DBR.T("Show %s's icon in full only while it is missing or about to run out.")
+                    :format(DBR.T(reminder.label)),
                 DBR.RefreshReminders)
             Nest(needed, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
         end
         if DBR.CanShowOnlyInCombat(reminder) then
-            local combatOnly = Flag("DBR_COMBATONLY_" .. key:upper(), "Show only in combat", "combatOnly", key,
-                false,
-                "Show " .. reminder.label .. " only in combat.",
+            local combatOnly = Flag("DBR_COMBATONLY_" .. key:upper(), DBR.T("Show only in combat"), "combatOnly",
+                key, false,
+                DBR.T("Show %s only in combat."):format(DBR.T(reminder.label)),
                 DBR.RefreshReminders)
             Nest(combatOnly, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
         end
         if reminder.tankOnly then
-            local always = Flag("DBR_ALWAYS_" .. key:upper(), "Always show " .. reminder.label, "alwaysShow", key,
-                false, "Show " .. reminder.label .. " even when you are not tanking.", DBR.RefreshReminders)
+            local always = Flag("DBR_ALWAYS_" .. key:upper(),
+                DBR.T("Always show %s"):format(DBR.T(reminder.label)), "alwaysShow", key,
+                false, DBR.T("Show %s even when you are not tanking."):format(DBR.T(reminder.label)),
+                DBR.RefreshReminders)
             Nest(always, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
         end
         if reminder.combatAspect then
@@ -1093,28 +1295,29 @@ local function AddRemindersSection(filter)
         end
     end
     if seal then
-        local sealSwitch = Flag("DBR_SEAL", "Seal timer", "seal", "enabled", true,
-            "Show your seal and its time left; in combat with none up, click it to cast your last seal.",
+        local sealSwitch = Flag("DBR_SEAL", DBR.T("Seal timer"), "seal", "enabled", true,
+            DBR.T("Show your seal and its time left; in combat with none up, click it to cast your last seal."),
             DBR.RefreshSeal)
         Nest(sealSwitch, master, Enabled, {"DBR_ENABLED"})
     end
     -- The warnings (on-screen messages), each its own switch.
     for _, warning in ipairs(warnings) do
         local text = warning.kind == "fury"
-            and "Warn on screen while Righteous Fury is on in a group where you are not the tank."
-            or "Warn on screen while your pet's taunt is on autocast in a group where you are not the tank."
+            and DBR.T("Warn on screen while Righteous Fury is on in a group where you are not the tank.")
+            or DBR.T("Warn on screen while your pet's taunt is on autocast in a group where you are not the tank.")
         if warning.kind == "petTaunt" then
             local plain = text
             text = function()
                 local owner = DBR.PetTauntOwner()
                 if owner then
-                    return plain .. "\n\nGreyed out: " .. DBR.PetTauntOwnerTitle(owner) .. " gives this warning now."
+                    return plain .. "\n\n" .. DBR.T("Greyed out: %s gives this warning now.")
+                        :format(DBR.PetTauntOwnerTitle(owner))
                 end
                 return plain
             end
         end
-        local switch = Flag("DBR_WARN_" .. warning.key:upper(), warning.label, "warnings", warning.key, true, text,
-            DBR.RefreshReminders)
+        local switch = Flag("DBR_WARN_" .. warning.key:upper(), DBR.T(warning.label), "warnings", warning.key, true,
+            text, DBR.RefreshReminders)
         Nest(switch, master, Enabled, {"DBR_ENABLED"})
         -- Checked each time the page draws: the toolkit can claim it later.
         if warning.kind == "petTaunt" and type(switch.AddModifyPredicate) == "function" then
@@ -1139,18 +1342,18 @@ local function AddRemindersSection(filter)
 end
 
 -- The sections other Dyre's AddOns can show on their own page (Dyre's Toolkit
--- 2.17.0; John, 2026-11-26: a class AddOn "should surface every setting in
+-- 2.17.0; Dyre, 2026-11-26: a class AddOn "should surface every setting in
 -- the wrapped addon's settings, and just pass-through the setting"). Each
 -- row reads and writes DBR's own settings, so a change on one page is the
 -- change on the other. Sizes, the aspect bar, consumables, and the cast and
 -- combo chimes stay on DBR's page only.
 local SECTIONS = {
-    -- One name per section (John, 2026-11-27: "let's use the same name
+    -- One name per section (Dyre, 2026-11-27: "let's use the same name
     -- consistently everywhere"): DBR's headings, the host's sub-page title
     -- (SettingsSectionTitle), and its top-page switch.
-    {key = "reminders", title = "Reminders", build = AddRemindersSection},
-    {key = "chimes", title = "Chimes", build = AddChimesSection},
-    {key = "procs", title = "Procs", build = AddProcsSection},
+    {key = "reminders", title = DBR.T("Reminders"), build = AddRemindersSection},
+    {key = "chimes", title = DBR.T("Chimes"), build = AddChimesSection},
+    {key = "procs", title = DBR.T("Procs"), build = AddProcsSection},
 }
 
 -- Builds one section on a page. Every DBR state a row reads exists only
@@ -1216,6 +1419,7 @@ function DBR.InitializeOptions()
     Section(1)
     AddReminderSizes()
     AddAspectBarSection()
+    AddDemonBarSection()
     AddConsumablesSection()
     Section(2)
     Section(3)
@@ -1230,7 +1434,7 @@ function DBR.OpenSettings()
     end
     -- No panels in combat.
     if InCombatLockdown() then
-        DBR.Report("The settings open out of combat. Type /dbr again when the fight is over.")
+        DBR.Report(DBR.T("The settings open out of combat. Type /dbr again when the fight is over."))
         return
     end
     DBR.toolkit.OpenSettings(category)

@@ -1196,18 +1196,33 @@ function WTF.StartStoneStatus()
     WTF.ScheduleSoulstoneEnd()
 end
 
--- A created or used stone reaches the bags a moment after the cast event;
--- look again then, without stacking timers.
-local function ScheduleVisualRefresh()
+-- A created stone reaches the bags a moment after the cast event, and on this
+-- client the item count settles about a second after the bags change, so one
+-- look right after the event can still see 0. Look again a few times, without
+-- stacking timers; a newer event restarts the checks with a fresh token.
+local VISUAL_CHECKS = 3
+local function ScheduleVisualRefresh(checks)
+    local after = type(C_Timer) == "table" and C_Timer.After
+    if type(after) ~= "function" then
+        return
+    end
     stones.visualToken = (stones.visualToken or 0) + 1
     local token = stones.visualToken
-    if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-        C_Timer.After(1, function()
-            if stones.visualToken == token then
-                UpdateVisuals()
-            end
-        end)
+    checks = checks or VISUAL_CHECKS
+    local function Check(step)
+        if stones.visualToken ~= token then
+            return
+        end
+        UpdateVisuals()
+        if step < checks then
+            after(1, function()
+                Check(step + 1)
+            end)
+        end
     end
+    after(1, function()
+        Check(1)
+    end)
 end
 
 -- /wtf stones: who has your Soulstone, and the stones you carry.
@@ -1288,6 +1303,10 @@ events:SetScript("OnEvent", function(_, event, ...)
         UpdateVisuals()
     elseif event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
         UpdateVisuals()
+    elseif event == "BAG_UPDATE_DELAYED" then
+        Refresh()
+        -- The bags report before the item count catches up; look again.
+        ScheduleVisualRefresh()
     else
         Refresh()
     end

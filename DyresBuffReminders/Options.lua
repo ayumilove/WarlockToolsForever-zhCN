@@ -967,6 +967,36 @@ end
 -- Toolkit 2.19.0 (BAR_OPACITY_VERSION) the Layout row brings "Opacity out of
 -- combat", the same value as the plain Opacity slider, and "Opacity in
 -- combat"; the plain slider is then left out, so it shows once.
+-- The aspect bar's Show (Dyre, 2026-12-04, from Neoila on CurseForge):
+-- "Always" (nil, the default) or "When missing" (hidden while an aspect is
+-- up, out of combat). A checkbox where the client has no dropdown.
+local ASPECT_BAR_SHOW_TOOLTIP = DBR.T("Show the bar all the time, or only while no aspect is up. In combat it always shows.")
+
+local function AddAspectBarShow(saved, master, Enabled)
+    local function Set(value)
+        saved.show = value == "missing" and "missing" or nil
+        DBR.RefreshAspectBar()
+    end
+    local row
+    if type(Settings.CreateDropdown) ~= "function" or type(Settings.CreateControlTextContainer) ~= "function" then
+        local setting = Register("DBR_ASPECT_BAR_SHOW", Settings.VarType.Boolean, DBR.T("Only when no aspect is up"),
+            false, function() return saved.show == "missing" end,
+            function(value) Set(value and "missing" or "always") end)
+        row = Settings.CreateCheckbox(category, setting, ASPECT_BAR_SHOW_TOOLTIP)
+    else
+        local setting = Register("DBR_ASPECT_BAR_SHOW", Settings.VarType.String, DBR.T("Show"), "always",
+            function() return saved.show or "always" end, Set)
+        local function Choices()
+            local container = Settings.CreateControlTextContainer()
+            container:Add("always", DBR.T("Always"))
+            container:Add("missing", DBR.T("When missing"))
+            return container:GetData()
+        end
+        row = Settings.CreateDropdown(category, setting, Choices, ASPECT_BAR_SHOW_TOOLTIP)
+    end
+    Nest(row, master, Enabled)
+end
+
 local function AddAspectBarSection()
     local widget = DBR.AspectBarWidget()
     if not widget then
@@ -998,6 +1028,7 @@ local function AddAspectBarSection()
             DBR.T("Stack the buttons top to bottom instead of left to right."))
         Nest(row, master, Enabled)
     end
+    AddAspectBarShow(saved, master, Enabled)
     WidgetSettings(widget, {scale = DBR.T("Aspect bar: size"), opacity = DBR.T("Aspect bar: opacity")},
         function() return saved.enabled end, {"DBR_ASPECT_BAR"}, skip)
 end
@@ -1090,6 +1121,9 @@ local function AddConsumablesSection()
     local saved = DBR.db.consumables
     local master = Flag("DBR_CONSUMABLES_ENABLED", DBR.T("Enable"), "consumables", "enabled", true,
             DBR.T("Show how much ammo or reagents you have left."), DBR.RefreshConsumables)
+    local onlyLow = Flag("DBR_CONSUMABLES_ONLY_LOW", DBR.T("Only when low"), "consumables", "onlyLow", false,
+            DBR.T("Show an icon only when you are down to its Warn at or fewer."), DBR.RefreshConsumables)
+    Nest(onlyLow, master, function() return saved.enabled end)
     if list.ammo then
         local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", DBR.T("Ammo"), "consumables", "ammo", true,
                     DBR.T("Show your equipped arrows or bullets and how many are left."), DBR.RefreshConsumables)

@@ -392,6 +392,18 @@ local zhText = {
         "当%s在你身上或小队坦克身上缺失时显示图标；点击即可施放。",
     ["Stack the demon buttons top to bottom instead of left to right."] =
         "恶魔按钮自上而下排列，而不是从左到右。",
+
+    -- Added with 1.19.0: aspect bar Show row, Consumables Only when low, Imp Fire Shield.
+    ["Show the bar all the time, or only while no aspect is up. In combat it always shows."] =
+        "始终显示守护栏，或仅在没有守护时显示。战斗中始终显示。",
+    ["Only when no aspect is up"] = "仅在没有守护时",
+    ["Show"] = "显示",
+    ["Always"] = "始终",
+    ["When missing"] = "缺失时",
+    ["Only when low"] = "仅数量低时",
+    ["Show an icon only when you are down to its Warn at or fewer."] =
+        "仅在数量降至警告值或更低时显示图标。",
+    ["Fire Shield"] = "火焰之盾",
 }
 
 function DBR.T(text, context)

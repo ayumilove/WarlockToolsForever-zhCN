@@ -3,8 +3,8 @@
 ## Notes: Reminds you of your class buffs, chimes before your cooldowns are ready, and shows and sounds your procs, in WoW Forever
 ## Notes-zhCN: 提醒你的职业增益，在冷却就绪前响铃，并显示和播放触发效果的提示（汉化增强版）
 ## Author: Dyre
-## Version: 1.20.0
-## X-DBR-Fork: 1.20.0-fork.1
+## Version: 1.21.0
+## X-DBR-Fork: 1.21.0-fork.1
 ## IconTexture: Interface\Icons\Spell_Holy_WordFortitude
 ## Category: Buffs & Debuffs
 ## Dependencies: DyresToolkit

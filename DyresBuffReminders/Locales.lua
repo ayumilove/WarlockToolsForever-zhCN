@@ -339,22 +339,34 @@ local zhText = {
     ["Copied your chime settings from %s."] = "已从 %s 复制你的铃声设置。",
 
     -- Proc and cast labels, tooltips, and speech.
-    ["Clearcasting (Arcane Concentration)"] = "清晰预兆（奥术专注）",
-    ["Clearcasting (Elemental Focus)"] = "清晰预兆（元素专注）",
-    ["Clearcasting (Omen of Clarity)"] = "清晰预兆（德鲁伊天赋）",
+    ["Clearcasting|mage"] = "节能施法",
+    ["Clearcasting|shaman"] = "节能施法",
+    ["Clearcasting|druid"] = "清晰预兆",
     ["Nature's Grace"] = "自然之赐",
     ["Flurry"] = "乱舞",
     ["Overpower"] = "压制",
     ["Revenge"] = "复仇",
     ["Mongoose Bite"] = "猫鼬撕咬",
-    ["Quick Shots (Deadly Aspects)"] = "快速射击（致命守护）",
-    ["Quick Strikes (Deadly Aspects)"] = "快速打击（致命守护）",
+    ["Counterattack"] = "反击",
+    ["Riposte"] = "还击",
+    ["Quick Shots"] = "快速射击",
+    ["Quick Strikes"] = "快速打击",
     ["Your ranged attacks are 30% faster."] = "你的远程攻击速度提高 30%。",
     ["Your melee attacks are 30% faster."] = "你的近战攻击速度提高 30%。",
+    ["Deadly Aspects: your ranged attacks are 30% faster."] = "致命守护：你的远程攻击速度提高 30%。",
+    ["Deadly Aspects: your melee attacks are 30% faster."] = "致命守护：你的近战攻击速度提高 30%。",
     ["Missile Barrage"] = "飞弹速射",
     ["Fingers of Frost"] = "寒冰指",
-    ["Nightfall (Shadow Trance)"] = "夜幕（暗影冥思）",
+    ["Nightfall"] = "夜幕",
     ["Decimation"] = "毁灭",
+    ["Arcane Concentration: your next damage spell costs no mana."] =
+        "奥术专注：你的下一个伤害法术不消耗法力。",
+    ["Elemental Focus: your next damage spell costs no mana."] =
+        "元素专注：你的下一个伤害法术不消耗法力。",
+    ["Omen of Clarity: your next damage or healing spell or offensive ability costs nothing."] =
+        "清晰预兆：你的下一个伤害或治疗法术、或进攻技能不消耗资源。",
+    ["Nightfall gives you Shadow Trance: your next Shadow Bolt is instant."] =
+        "夜幕使你获得暗影冥思：你的下一个暗影箭瞬发。",
     ["Your next damage spell costs no mana."] = "你的下一个伤害法术不消耗法力。",
     ["Your next damage or healing spell or offensive ability costs nothing."] =
         "你的下一个伤害或治疗法术或进攻技能不消耗资源。",
@@ -365,8 +377,19 @@ local zhText = {
         "灵魂之火施法更快，并在 10 秒内不消耗灵魂碎片。",
     ["After your target dodges; dimmed while you lack the rage."] = "目标闪避后可用；怒气不足时变暗。",
     ["After your target dodges; dimmed while you lack the mana."] = "目标闪避后可用；法力不足时变暗。",
+    ["After you parry; dimmed while you lack the mana."] = "招架后可用；法力不足时变暗。",
+    ["After you parry; dimmed while you lack the energy."] = "招架后可用；能量不足时变暗。",
     ["After you block, dodge, or parry; dimmed while you lack the rage."] =
         "格挡、闪避或招架后可用；怒气不足时变暗。",
+    ["The %s look is on screen. Type /dbr show to hide it; a fight hides it too."] =
+        "%s外观已显示在屏幕上。输入 /dbr show 隐藏；进入战斗也会隐藏。",
+    [" Looks: %s."] = " 外观：%s。",
+    ["Arcane"] = "奥术",
+    ["Fire"] = "火焰",
+    ["Frost"] = "冰霜",
+    ["Shadow"] = "暗影",
+    ["Steel"] = "钢铁",
+    ["Nature"] = "自然",
     ["\n\nA macro that catches it, also during a cast:\n"] = "\n\n可在施法途中抓住它的宏：\n",
     ["\n\nWith two charges up, both arcs show; when you use one, the right arc goes."] =
         "\n\n两层充能都在时两侧弧光都会显示；用掉一层后右侧弧光消失。",
@@ -431,6 +454,12 @@ local zhText = {
 function DBR.T(text, context)
     if type(text) ~= "string" or text == "" then
         return text
+    end
+    if type(context) == "string" then
+        local keyed = zhText[text .. "|" .. context]
+        if keyed then
+            return keyed
+        end
     end
     return zhText[text] or text
 end

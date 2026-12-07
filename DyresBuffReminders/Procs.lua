@@ -533,6 +533,7 @@ function DBR.InitializeProcCues()
         addon = addonName,
         procs = DBR.PROC_CUES,
         art = DBR.PROC_ART,
+        looks = DBR.PROC_LOOKS,
         priority = toolkit.PROC_OWNER_PRIORITY_HOME,
         usableSounds = true,
         store = cues.steppedAside and function() return ASIDE_STORE end or function() return DBR.db.procCues end,
@@ -618,7 +619,27 @@ function DBR.ShowProc(name)
         end
     end
     if not found then
-        DBR.Report(DBR.T("No proc called \"%s\". Yours: %s."):format(name, table.concat(labels, ", ")))
+        -- 1.21.0 (Dyre, 2026-12-06: "make dbr show work even if I don't have
+        -- a fire-proc spell"): a look's name shows that look.
+        local looks = type(handle.ShowLook) == "function" and type(handle.Looks) == "function" and handle.Looks() or {}
+        local lookLabels = {}
+        for _, look in ipairs(looks) do
+            lookLabels[#lookLabels + 1] = DBR.T(look.label)
+            if look.key == name or look.label:lower():find(name, 1, true) == 1 then
+                if handle.ShowLook(look.key) then
+                    DBR.Report(DBR.T("The %s look is on screen. Type /dbr show to hide it; a fight hides "
+                        .. "it too."):format(DBR.T(look.label)))
+                else
+                    DBR.Report(DBR.T("Not in combat."))
+                end
+                return
+            end
+        end
+        local text = DBR.T("No proc called \"%s\". Yours: %s."):format(name, table.concat(labels, ", "))
+        if #lookLabels > 0 then
+            text = text .. DBR.T(" Looks: %s."):format(table.concat(lookLabels, ", "))
+        end
+        DBR.Report(text)
         return
     end
     local ok = handle.ShowSample(found.key)

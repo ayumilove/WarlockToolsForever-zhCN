@@ -32,14 +32,23 @@ local NAME_POSITION_LABELS = {left = DDT.T("Left"), right = DDT.T("Right"), abov
 local FILLS = {{"stripes", DDT.T("Stripes")}, {"solid", DDT.T("Solid")}, {"bar", DDT.T("Bar texture")}}
 local OUTLINES = {{"none", DDT.T("None")}, {"solid", DDT.T("Solid")}}
 local CURSE_MODES = {{"last", DDT.T("Last used")}, {"smart", DDT.T("Smart curse")}}
--- The Curse slot row's tooltip. Dyre's Toolkit's fixed map (SMART_CURSE_FIXED;
--- Dyre, 2026-12-04: "nomod: elements, ctrl: weakness, shift: tounges",
--- "Fixed everywhere"); an older Toolkit picks by mob, with Alt Recklessness.
+-- The Curse slot row's tooltip. Dyre's Toolkit's fixed map (SMART_CURSE_FIXED):
+-- 2 (Toolkit 2.25.0; Dyre, 2026-12-06: "make shift: recklessness - this is to
+-- stop runners from pulling more packs, ctrl: tongues , ctrl+shift: weakness;
+-- nomod elements"); 1 (2.23.0; Dyre, 2026-12-04: "nomod: elements, ctrl:
+-- weakness, shift: tounges", "Fixed everywhere"); an older Toolkit picks by
+-- mob, with Alt Recklessness.
 local function CurseModeTooltip()
-    if DDT.toolkit and type(DDT.toolkit.SMART_CURSE_FIXED) == "number" then
-        return DDT.T("What a click on the Curse slot casts: the curse you cast last, or Elements, with Ctrl for Weakness and Shift for Tongues.")
+    local fixed = DDT.toolkit and DDT.toolkit.SMART_CURSE_FIXED
+    if type(fixed) == "number" and fixed >= 2 then
+        return DDT.T("What a click on the Curse slot casts: the curse you cast last, or Elements, with Ctrl for "
+            .. "Tongues, Shift for Recklessness, and Ctrl+Shift for Weakness.")
+    elseif type(fixed) == "number" then
+        return DDT.T("What a click on the Curse slot casts: the curse you cast last, or Elements, with Ctrl for "
+            .. "Weakness and Shift for Tongues.")
     end
-    return DDT.T("What a click on the Curse slot casts: the curse you cast last, or the best curse for that mob. Shift casts Weakness, Ctrl Tongues, Alt Recklessness.")
+    return DDT.T("What a click on the Curse slot casts: the curse you cast last, or the best curse for that mob. "
+        .. "Shift casts Weakness, Ctrl Tongues, Alt Recklessness.")
 end
 
 -- A slider's value as whole-number text.

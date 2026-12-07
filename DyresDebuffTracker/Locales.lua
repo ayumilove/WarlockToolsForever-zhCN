@@ -573,6 +573,8 @@ local zhText = {
         "为你的职业提供持续伤害、控制与减益提示；每项各有单独页面。",
     ["What a click on the Curse slot casts: the curse you cast last, or Elements, with Ctrl for Weakness and Shift for Tongues."] =
         "点击诅咒栏位时施放：上次施放的诅咒，或元素诅咒；Ctrl 为虚弱诅咒，Shift 为语言诅咒。",
+    ["What a click on the Curse slot casts: the curse you cast last, or Elements, with Ctrl for Tongues, Shift for Recklessness, and Ctrl+Shift for Weakness."] =
+        "点击诅咒栏位时施放：上次施放的诅咒，或元素诅咒；Ctrl 为语言诅咒，Shift 为鲁莽诅咒，Ctrl+Shift 为虚弱诅咒。",
     ["What a click on the Curse slot casts: the curse you cast last, or the best curse for that mob. Shift casts Weakness, Ctrl Tongues, Alt Recklessness."] =
         "点击诅咒栏位时施放：上次施放的诅咒，或对该怪物最合适的诅咒。Shift 施放虚弱诅咒，Ctrl 语言诅咒，Alt 鲁莽诅咒。",
 }

@@ -555,8 +555,9 @@ local function UpdateVisuals()
         local line, button = WEAPON_STONES[kind], buttons[kind]
         if button then
             local rank = BestKnownRank(line.ranks)
+            local rankIcon = rank and C_Item.GetItemIconByID(rank.items[1]) or line.icon
             Apply(button, BestCarriedItem(line.ranks), rank, CountCarried(line.ranks),
-                rank and rank.items[1] or line.icon, line.ranks, true)
+                rankIcon or line.icon, line.ranks, true)
         end
     end
 end
@@ -620,8 +621,9 @@ local function ApplyActions()
         button:SetAttribute("type2", rank and "spell" or nil)
         button:SetAttribute("spell2", rank and rank.spell or nil)
         button.itemID, button.rank = item, rank
-        local icon = item or (rank and rank.items[1])
-        button.icon:SetTexture(icon and C_Item.GetItemIconByID(icon) or line.icon)
+        local icon = item and C_Item.GetItemIconByID(item)
+        local rankIcon = rank and C_Item.GetItemIconByID(rank.items[1])
+        button.icon:SetTexture(icon or rankIcon or line.icon)
         -- Listed and greyed, never hidden: a stone you have not learned yet.
         button.icon:SetDesaturated(not item and not rank)
         button.count:SetText(CountCarried(line.ranks))

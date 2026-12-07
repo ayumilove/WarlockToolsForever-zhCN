@@ -4,8 +4,8 @@
 ## Title-zhCN: Dyre's Toolkit
 ## Notes-zhCN: Dyre 插件的统一布局模式、网格、小地图菜单、设置主页与配置档（汉化增强版）
 ## Author: Dyre
-## Version: 2.24.1
-## X-DTK-Fork: 2.24.1-fork.1
+## Version: 2.25.0
+## X-DTK-Fork: 2.25.0-fork.1
 ## IconTexture: Interface\Icons\INV_Misc_Wrench_01
 ## Category: Dyre's AddOns
 ## SavedVariables: DyresToolkitDB

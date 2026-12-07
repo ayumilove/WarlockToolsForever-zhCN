@@ -160,7 +160,7 @@ MIT 许可，各插件目录内附原始 LICENSE。
 - **法师：深冬之寒冰弧与层数音阶**（DDT，需冰霜天赋与 Dyre's Sounds）：冰弧仍在，
   每层点亮一段，可预览、调大小与高度；音阶每层响一声，第 5 层为收束音。
   Forever 客户端禁止战斗日志，音阶走游戏自带施法光环音效（固定音符）。
-- `DyresShieldsUp` 1.8.2 为上游原样；`DyresBuffReminders` 1.19.0 已汉化（fork.1），
+- `DyresShieldsUp` 1.9.0 为上游原样；`DyresBuffReminders` 1.21.0 已汉化（fork.1），
   不要再用 CurseForge 更新它。
 - 以上新功能均已汉化。
 

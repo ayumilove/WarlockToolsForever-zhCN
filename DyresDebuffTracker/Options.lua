@@ -32,7 +32,15 @@ local NAME_POSITION_LABELS = {left = DDT.T("Left"), right = DDT.T("Right"), abov
 local FILLS = {{"stripes", DDT.T("Stripes")}, {"solid", DDT.T("Solid")}, {"bar", DDT.T("Bar texture")}}
 local OUTLINES = {{"none", DDT.T("None")}, {"solid", DDT.T("Solid")}}
 local CURSE_MODES = {{"last", DDT.T("Last used")}, {"smart", DDT.T("Smart curse")}}
-local SMART_CURSE_HELP = DDT.T("Shift casts Weakness, Ctrl Tongues, Alt Recklessness.")
+-- The Curse slot row's tooltip. Dyre's Toolkit's fixed map (SMART_CURSE_FIXED;
+-- Dyre, 2026-12-04: "nomod: elements, ctrl: weakness, shift: tounges",
+-- "Fixed everywhere"); an older Toolkit picks by mob, with Alt Recklessness.
+local function CurseModeTooltip()
+    if DDT.toolkit and type(DDT.toolkit.SMART_CURSE_FIXED) == "number" then
+        return DDT.T("What a click on the Curse slot casts: the curse you cast last, or Elements, with Ctrl for Weakness and Shift for Tongues.")
+    end
+    return DDT.T("What a click on the Curse slot casts: the curse you cast last, or the best curse for that mob. Shift casts Weakness, Ctrl Tongues, Alt Recklessness.")
+end
 
 -- A slider's value as whole-number text.
 function DDT.WholeLabel(value)
@@ -938,9 +946,7 @@ local function TrackerSection(category, layout, ctx)
     if DDT.class == "WARLOCK" and DDT.dotTracker and type(DDT.dotTracker.ApplySmartCurse) == "function" then
         Heading(layout, DDT.T("Curse slot"))
         local mode = Nest(OnlyWhenOurs(Choice(category, "DDT_DOTS_CURSE_MODE", DDT.T("Curse slot click"), Dots,
-            "curseMode", "last", CURSE_MODES,
-            string.format(DDT.T("What a click on the Curse slot casts: the curse you cast last, or the best "
-                .. "curse for that mob. %s"), SMART_CURSE_HELP), DDT.ApplySmartCurse), "tracker"), master, On)
+            "curseMode", "last", CURSE_MODES, CurseModeTooltip(), DDT.ApplySmartCurse), "tracker"), master, On)
         Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_CURSE_MARKER", DDT.T("Show the smart curse letter"), Dots,
             "curseMarker", true, DDT.T("Shows a letter on the Curse slot for that mob's best curse: T Tongues, E "
                 .. "Elements, W Weakness."), DDT.ApplySmartCurse), "tracker"),

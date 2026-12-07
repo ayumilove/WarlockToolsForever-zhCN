@@ -142,6 +142,17 @@ local zhText = {
     ["Aspect bar: opacity"] = "守护栏：不透明度",
     ["Demon bar: size"] = "恶魔栏：大小",
     ["Demon bar: opacity"] = "恶魔栏：不透明度",
+    ["Drain Life flash"] = "吸取生命闪烁",
+    ["Flash the Drain Life icon while you channel it with your health high."] =
+        "引导吸取生命且生命值较高时，让吸取生命图标闪烁。",
+    ["Health at or above"] = "生命值不低于",
+    ["The flash shows only while your health is at or above this."] = "仅当生命值不低于此值时显示闪烁。",
+    ["Only when mana is low"] = "仅在法力低时",
+    ["Flash only while your mana is also low."] = "仅在法力也较低时闪烁。",
+    ["Mana at or below"] = "法力不高于",
+    ["The flash shows only while your mana is at or below this."] = "仅当法力不高于此值时显示闪烁。",
+    ["Drain Life flash: size"] = "吸取生命闪烁：大小",
+    ["Drain Life flash: opacity"] = "吸取生命闪烁：不透明度",
     ["Show how many of %s's reagent you carry (%s)."] = "显示你携带的%s材料数量（%s）。",
     ["Warn at"] = "警告阈值",
     ["The %s reagent count that turns red and pulses."] = "%s材料数量低于此值时变红并闪烁。",
@@ -200,10 +211,17 @@ local zhText = {
     ["DBR's frames move back to their default places after combat."] = "战斗结束后，DBR 框体会移回默认位置。",
     ["DBR's frames moved back to their default places."] = "DBR 框体已移回默认位置。",
     ["Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, "
-        .. "/dbr lock, /dbr reset, /dbr debug, or /dbr probe on|off."] =
-        "使用 /dbr（设置：提醒、消耗品、冷却铃声、触发效果、施法铃声、连击点铃声）、/dbr unlock、/dbr lock、/dbr reset、/dbr debug，或 /dbr probe on|off。",
+        .. "/dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, or /dbr probe on|off."] =
+        "使用 /dbr（设置：提醒、消耗品、冷却铃声、触发效果、施法铃声、连击点铃声）、/dbr unlock、/dbr lock、/dbr reset、/dbr show <触发>、/dbr debug，或 /dbr probe on|off。",
     ["Dyre's Buff Reminders is unavailable. Check the DBR login message."] =
         "Dyre's Buff Reminders 不可用。请查看 DBR 的登录消息。",
+    ["Your class has no proc arcs to show."] = "你的职业没有可展示的触发弧线。",
+    ["Showing a proc needs Dyre's Toolkit 2.24.0 or later."] = "展示触发效果需要 Dyre's Toolkit 2.24.0 或更高版本。",
+    ["Proc preview off."] = "已关闭触发预览。",
+    ["No proc called \"%s\". Yours: %s."] = "没有名为“%s”的触发。你的触发：%s。",
+    ["%s is on screen. Type /dbr show to hide it; a fight hides it too."] =
+        "%s 已显示在屏幕上。输入 /dbr show 可隐藏；进入战斗也会隐藏。",
+    ["Not in combat."] = "战斗中无法显示。",
     ["probe on"] = "probe on",
     ["probe off"] = "probe off",
 
@@ -329,6 +347,10 @@ local zhText = {
     ["Overpower"] = "压制",
     ["Revenge"] = "复仇",
     ["Mongoose Bite"] = "猫鼬撕咬",
+    ["Quick Shots (Deadly Aspects)"] = "快速射击（致命守护）",
+    ["Quick Strikes (Deadly Aspects)"] = "快速打击（致命守护）",
+    ["Your ranged attacks are 30% faster."] = "你的远程攻击速度提高 30%。",
+    ["Your melee attacks are 30% faster."] = "你的近战攻击速度提高 30%。",
     ["Missile Barrage"] = "飞弹速射",
     ["Fingers of Frost"] = "寒冰指",
     ["Nightfall (Shadow Trance)"] = "夜幕（暗影冥思）",

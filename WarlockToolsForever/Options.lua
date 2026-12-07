@@ -22,6 +22,7 @@ local SHIELD_TITLE = WTF.T("Shield display")
 local CHIMES_TITLE = WTF.T("Chimes")
 local REMINDERS_TITLE = WTF.T("Reminders")
 local CONTROL_TITLE = WTF.T("Control")
+local DRAIN_LIFE_TITLE = WTF.T("Drain Life flash")
 local UNAVAILABLE = WTF.T("The AddOn settings page is unavailable on this client. Use /wtf shards for status.")
 
 local REQUIRED_SETTINGS = {
@@ -190,6 +191,14 @@ local MOVED_PAGES = {
         primer = WTF.T("Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing (a click "
             .. "casts it), a warning when you have no demon out, and one when your Voidwalker's Torment is on "
             .. "autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge.")},
+    -- Dyre, 2026-12-06 (ShadowTech87's request): "It belongs in both, so we'll
+    -- let DBR build it, and then WTF will expose it."
+    {title = DRAIN_LIFE_TITLE, variable = "WTF_MOVED_DRAIN_LIFE", addon = "DyresBuffReminders",
+        owner = "Dyre's Buff Reminders", name = WTF.T("Drain Life flash"),
+        button = WTF.T("Open Drain Life settings"), what = WTF.T("the Drain Life flash"), section = "drainLife",
+        primer = WTF.T("Dyre's Buff Reminders adds the Drain Life flash here: an icon flashes while you channel "
+            .. "Drain Life with your health at or above a set percent, so you can stop and save mana. Install "
+            .. "Dyre's Buff Reminders from CurseForge.")},
 }
 
 -- The Dyre's AddOn that plays a proc with its arcs (1.10.1): the owner of the

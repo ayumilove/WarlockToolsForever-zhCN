@@ -376,10 +376,9 @@ local zhCN = {
     ["target"] = "目标",
     ["focus"] = "焦点",
     ["Smart curse on your %s."] = "对你的%s使用智能诅咒。",
-    ["Click: %s (picked out of combat)"] = "点击：%s（战斗外自动选择）",
+    ["Click: %s"] = "点击：%s",
     ["Ctrl-click: %s"] = "Ctrl+点击：%s",
     ["Shift-click: %s"] = "Shift+点击：%s",
-    ["Alt-click: %s"] = "Alt+点击：%s",
     ["The letter shows the best curse for this mob: T Tongues for a caster, else E Elements or W Weakness."] =
         "字母表示对这个怪物的最佳诅咒：法系用 T（语言），否则用 E（元素）或 W（虚弱）。",
     ["Click: cast %s on your %s."] = "点击：对你的%s施放%s。",

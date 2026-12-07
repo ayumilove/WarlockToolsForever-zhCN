@@ -232,6 +232,9 @@ local zhText = {
     ["Demon Armor reminder"] = "恶魔护甲提醒",
     ["Open Reminder settings"] = "打开提醒设置",
     ["The Demon Armor reminder"] = "恶魔护甲提醒",
+    ["Drain Life flash"] = "吸取生命闪烁",
+    ["Open Drain Life settings"] = "打开吸取生命设置",
+    ["the Drain Life flash"] = "吸取生命闪烁",
     ["Install %s from CurseForge for %s."] = "请从 CurseForge 安装 %s，以恢复%s。",
     ["%s moved to %s in WTF %s. This opens its settings."] = "%s已在 WTF %s 中移到 %s。点击打开它的设置。",
     ["%s (moved to %s)"] = "%s（已移到 %s）",
@@ -721,6 +724,11 @@ local zhText = {
         .. "autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge."] =
         "Dyre's Buff Reminders 会在这里加入你的提醒：缺少恶魔护甲时显示图标（点击施放），没有恶魔在场时警告，"
             .. "以及你不抗怪的小队中虚空行者的折磨开启了自动施放时警告。请从 CurseForge 安装 Dyre's Buff Reminders。",
+    ["Dyre's Buff Reminders adds the Drain Life flash here: an icon flashes while you channel "
+        .. "Drain Life with your health at or above a set percent, so you can stop and save mana. Install "
+        .. "Dyre's Buff Reminders from CurseForge."] =
+        "Dyre's Buff Reminders 会在这里加入吸取生命闪烁：引导吸取生命且生命值不低于设定百分比时图标闪烁，"
+            .. "方便你中断引导节省法力。请从 CurseForge 安装 Dyre's Buff Reminders。",
     ["Chimes"] = "提示音",
     ["Procs"] = "触发",
     ["Reminders"] = "提醒",

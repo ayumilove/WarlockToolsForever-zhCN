@@ -1,8 +1,8 @@
 # WoW Forever 术士助手（zhCN 汉化增强版）
 
 魔兽世界：无限（WoW Forever）可用的术士工具插件汉化增强包。基于 Dyre 的
-[WarlockToolsForever](https://github.com/jbedworth/WarlockToolsForever) v1.15.1、
-DyresDebuffTracker v1.9.0 与 DyresToolkit v2.22.1，以及 DyresBuffReminders v1.19.0，界面与通报已汉化，
+[WarlockToolsForever](https://github.com/jbedworth/WarlockToolsForever) v1.16.0、
+DyresDebuffTracker v1.9.1 与 DyresToolkit v2.24.1，以及 DyresBuffReminders v1.20.0，界面与通报已汉化，
 并增强了灵魂石/治疗石体验与 Debuff 追踪。
 
 非官方汉化版，与原作者无隶属关系；原版功能与代码版权归 Dyre（John Bedworth），
@@ -20,11 +20,11 @@ MIT 许可，各插件目录内附原始 LICENSE。
 
 | 文件夹 | 版本 | 说明 |
 | --- | --- | --- |
-| `WarlockToolsForever/` | 1.15.1-fork.1 | 汉化增强版：碎片管理（含右键裁剪）、石头按钮（法术石/火焰石就绪发光）、团队通报 |
-| `DyresToolkit/` | 2.22.1-fork.1 | **必需依赖**：汉化；追踪条悬停金色连线 |
-| `DyresDebuffTracker/` | 1.9.0-fork.1 | **必需依赖**：汉化；DoT/放逐快结束提醒、法师深冬之寒冰弧 |
-| `DyresShieldsUp/` | 1.8.2 | 可选：护盾剩余量新月条；未改动 |
-| `DyresBuffReminders/` | 1.19.0-fork.1 | 可选：职业增益提醒、冷却与触发提示；已汉化（设置页、提示、聊天） |
+| `WarlockToolsForever/` | 1.16.0-fork.1 | 汉化增强版：碎片管理（含右键裁剪）、石头按钮（法术石/火焰石就绪发光）、团队通报 |
+| `DyresToolkit/` | 2.24.1-fork.1 | **必需依赖**：汉化；追踪条悬停金色连线 |
+| `DyresDebuffTracker/` | 1.9.1-fork.1 | **必需依赖**：汉化；DoT/放逐快结束提醒、法师深冬之寒冰弧 |
+| `DyresShieldsUp/` | 1.9.0 | 可选：护盾剩余量新月条；未改动 |
+| `DyresBuffReminders/` | 1.20.0-fork.1 | 可选：职业增益提醒、冷却与触发提示、吸取生命闪烁；已汉化 |
 
 法师的深冬之寒层数“音阶”提示需要 **Dyre's Sounds**（`DyresSounds`）。
 它没有打包在本仓库里（音效文件较大），请从 CurseForge 安装；
@@ -49,7 +49,7 @@ MIT 许可，各插件目录内附原始 LICENSE。
 - 宏名（`! Healthstone` 等）、斜杠命令与调试输出保持英文，便于脚本引用。
 - 中文文案为魔女口吻，不含插件署名。
 
-增强（`X-WTF-Fork: 1.15.1-fork.1`）：
+增强（`X-WTF-Fork: 1.16.0-fork.1`）：
 
 - **给自己绑灵魂石不再通报**，也不再提示“你的灵魂石已结束”；`/wtf stones`
   仍可查看自己灵魂石的剩余时间。不会再覆盖已给其他玩家的灵魂石记录。
@@ -76,7 +76,7 @@ MIT 许可，各插件目录内附原始 LICENSE。
 
 - 与 WTF 同一套 `Locales.lua` → `DDT.T()` / `ns.T()` 查表方案，
   `GetLocale() == "zhCN"` 时生效；缺词条回落英文。
-- WTF 375 条、DDT 322 条、Toolkit 401 条、DBR 303 条中文词条，0 缺失；设置页、
+- WTF 379 条、DDT 324 条、Toolkit 400 条、DBR 323 条中文词条，0 缺失；设置页、
   追踪条、控制条、姓名板文案、命名配置与 `/ddt` 命令提示均已覆盖。
 - DBR 用英文原文作键的 `DBR.T()` 查表，法术/物品名优先取客户端名称；
   斜杠命令、调试输出与品牌名保留英文。
@@ -101,11 +101,16 @@ MIT 许可，各插件目录内附原始 LICENSE。
 追踪条“目标/焦点”标签、点名字选怪、悬停金线、追踪条本地化）已随功能一起
 移到 DyresDebuffTracker，并在本仓库的 DDT 中汉化、补回提醒与金线。
 
-## 上游新功能（WTF 1.15.1 / DDT 1.9.0 / Toolkit 2.22.1 / DBR 1.19.0）
+## 上游新功能（WTF 1.16.0 / DDT 1.9.1 / Toolkit 2.24.1 / DBR 1.20.0）
 
-- **本版新增**：DBR 守护栏“缺失时显示”、消耗品“仅数量低时显示”、术士小鬼
-  火焰之盾提醒（宠物栏会该技能时）；Toolkit 追踪/恐惧槽只吃左键，其它鼠标键
-  穿透给游戏，提示框不再抢鼠标；Shields Up 1.8.2。
+- **本版新增**：DBR 吸取生命闪烁（生命值阈值，可选“仅法力低时”与法力阈值）、
+  `/dbr show <proc>` 触发预览、猎人 Deadly Aspects 的 Quick Shots / Quick
+  Strikes；Toolkit 提供触发预览 `ShowSample`；WTF 设置页新增“吸取生命闪烁”
+  入口；Shields Up 1.9.0。
+- **上一轮（1.17–1.20）**：DBR 守护栏“缺失时显示”、消耗品“仅数量低时显示”、
+  术士小鬼火焰之盾；Toolkit 智能诅咒改为固定映射（无修饰键元素、Ctrl 虚弱、
+  Shift 语言）且追踪/恐惧槽只吃左键；DDT 1.9.1 的诅咒提示随 Toolkit 版本切换；
+  Shields Up 1.8.2。
 - **1.17–1.19 轮**：DBR 恶魔牺牲 / 灵魂链接 / 恶魔契约检查与点击施放、法师冰枪
   可选提醒、护甲类改为重施优先、宠物栏；WTF 石头栏战斗内外不透明度；DDT 附带
   效果持续伤害可开关、隐藏空 DoT 槽位、出战斗即时重排；Toolkit TTS 语音下拉。

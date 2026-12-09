@@ -2,7 +2,7 @@
 
 魔兽世界：无限（WoW Forever）可用的术士工具插件汉化增强包。基于 Dyre 的
 [WarlockToolsForever](https://github.com/jbedworth/WarlockToolsForever) v1.17.0、
-DyresDebuffTracker v1.9.2 与 DyresToolkit v2.25.0，以及 DyresBuffReminders v1.21.0，界面与通报已汉化，
+DyresDebuffTracker v1.10.0 与 DyresToolkit v2.25.2，以及 DyresBuffReminders v1.21.1，界面与通报已汉化，
 并增强了灵魂石/治疗石体验与 Debuff 追踪。
 
 非官方汉化版，与原作者无隶属关系；原版功能与代码版权归 Dyre（John Bedworth），
@@ -21,10 +21,10 @@ MIT 许可，各插件目录内附原始 LICENSE。
 | 文件夹 | 版本 | 说明 |
 | --- | --- | --- |
 | `WarlockToolsForever/` | 1.17.0-fork.1 | 汉化增强版：碎片管理（含右键裁剪）、石头按钮（法术石/火焰石就绪发光）、团队通报 |
-| `DyresToolkit/` | 2.25.0-fork.1 | **必需依赖**：汉化；追踪条悬停金色连线；触发弧线外观/颜色 |
-| `DyresDebuffTracker/` | 1.9.2-fork.1 | **必需依赖**：汉化；DoT/放逐快结束提醒、法师深冬之寒冰弧 |
+| `DyresToolkit/` | 2.25.2-fork.1 | **必需依赖**：汉化；追踪条悬停金色连线；触发弧线外观/颜色 |
+| `DyresDebuffTracker/` | 1.10.0-fork.1 | **必需依赖**：汉化；DoT/放逐快结束提醒、法师深冬之寒冰弧 |
 | `DyresShieldsUp/` | 1.9.0 | 可选：护盾剩余量新月条；未改动 |
-| `DyresBuffReminders/` | 1.21.0-fork.1 | 可选：职业增益提醒、冷却与触发提示、吸取生命闪烁、触发弧线外观；已汉化 |
+| `DyresBuffReminders/` | 1.21.1-fork.1 | 可选：职业增益提醒、冷却与触发提示、吸取生命闪烁、触发弧线外观；已汉化 |
 
 法师的深冬之寒层数“音阶”提示需要 **Dyre's Sounds**（`DyresSounds`）。
 它没有打包在本仓库里（音效文件较大），请从 CurseForge 安装；
@@ -104,13 +104,19 @@ MIT 许可，各插件目录内附原始 LICENSE。
 追踪条“目标/焦点”标签、点名字选怪、悬停金线、追踪条本地化）已随功能一起
 移到 DyresDebuffTracker，并在本仓库的 DDT 中汉化、补回提醒与金线。
 
-## 上游新功能（WTF 1.17.0 / DDT 1.9.2 / Toolkit 2.25.0 / DBR 1.21.0）
+## 上游新功能（WTF 1.17.0 / DDT 1.10.0 / Toolkit 2.25.2 / DBR 1.21.1）
 
-- **本版新增**：DBR 触发弧线外观（Arcane / Fire / Frost / Shadow / Steel /
-  Nature，逐 proc 可选外观与颜色）、猎人反击（Counterattack）与盗贼还击
-  （Riposte）触发、`/dbr show <外观名>` 预览；Toolkit 2.25.0 的触发弧线
-  外观/颜色设置与“声音开关+声音菜单”单行布局；智能诅咒修饰键改为
-  Ctrl 语言、Shift 鲁莽、Ctrl+Shift 虚弱（无修饰键仍是元素）。
+- **本版新增**：Toolkit 2.25.2 解锁框体时，追踪框体即使不透明度/边框为 0 也会
+  以全不透明度显示，并带金色拖动框与标签，方便找到并拖动；紧凑外观的“DIES”
+  移到行外，贴边时自动换侧；浅色/深色条形上的颜色自动加深或提亮。Toolkit
+  2.25.1 起伤害预测窗口按网络延迟放宽，抵抗（RESIST）按“伤口”处理。DDT 1.10.0
+  新角色默认显示血条、不显示边框与描边，旧配置保持原样。DBR 1.21.1 把法师
+  节能施法（Clearcasting）与德鲁伊自然之赐（Nature's Grace）的触发弧线默认打开。
+- **上一版（DBR 1.21.0 / Toolkit 2.25.0）**：DBR 触发弧线外观（Arcane / Fire /
+  Frost / Shadow / Steel / Nature，逐 proc 可选外观与颜色）、猎人反击
+  （Counterattack）与盗贼还击（Riposte）触发、`/dbr show <外观名>` 预览；
+  Toolkit 2.25.0 的触发弧线外观/颜色设置与“声音开关+声音菜单”单行布局；
+  智能诅咒修饰键改为 Ctrl 语言、Shift 鲁莽、Ctrl+Shift 虚弱（无修饰键仍是元素）。
 - **上一轮（1.16–1.20）**：DBR 吸取生命闪烁、`/dbr show <proc>`、猎人
   Deadly Aspects 的 Quick Shots / Quick Strikes；Toolkit 触发预览
   `ShowSample`；WTF 设置页“吸取生命闪烁”入口；Shields Up 1.9.0。
@@ -160,14 +166,14 @@ MIT 许可，各插件目录内附原始 LICENSE。
 - **法师：深冬之寒冰弧与层数音阶**（DDT，需冰霜天赋与 Dyre's Sounds）：冰弧仍在，
   每层点亮一段，可预览、调大小与高度；音阶每层响一声，第 5 层为收束音。
   Forever 客户端禁止战斗日志，音阶走游戏自带施法光环音效（固定音符）。
-- `DyresShieldsUp` 1.9.0 为上游原样；`DyresBuffReminders` 1.21.0 已汉化（fork.1），
+- `DyresShieldsUp` 1.9.0 为上游原样；`DyresBuffReminders` 1.21.1 已汉化（fork.1），
   不要再用 CurseForge 更新它。
 - 以上新功能均已汉化。
 
 ## 更新与兼容
 
 - 客户端：Forever（Interface 16001），简体中文客户端。
-- `## Version` 保持与上游一致（1.17.0 / 1.9.2 / 2.25.0 / 1.21.0），只用
+- `## Version` 保持与上游一致（1.17.0 / 1.10.0 / 2.25.2 / 1.21.1），只用
   `X-WTF-Fork` / `X-DDT-Fork` / `X-DTK-Fork` / `X-DBR-Fork` 标记本版本，
   避免被当成新版本反复覆盖。
 - WTF 的设置直通、石头栏布局与石头按钮发光需要 DyresToolkit 2.21+；
@@ -175,7 +181,7 @@ MIT 许可，各插件目录内附原始 LICENSE。
 - **不要用 CurseForge 更新这四个插件**，会覆盖回英文原版。
   上游发新版时，以新上游为准重新合并汉化。
 - `DyresShieldsUp` 未改动，可以照常通过 CurseForge 更新；`DyresBuffReminders`
-  本包为汉化版 1.21.0-fork.1，请勿用 CurseForge 更新。
+  本包为汉化版 1.21.1-fork.1，请勿用 CurseForge 更新。
 - `DyresDebuffTracker`（以及 `DyresShieldsUp`）的 TOC 里把 `DyresSounds`
   列为可选依赖，没有它也能正常加载。
 - SavedVariables 不受覆盖影响，配置不会丢失；1.11.0 起旧的追踪/控制设置

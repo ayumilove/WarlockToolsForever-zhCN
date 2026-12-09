@@ -121,7 +121,17 @@ DDT.PANELS = {"target", "focus", "list"}
 DDT.GROW = {"down", "up"}
 -- The target and focus panels' solid outline, in whole pixels (the Toolkit's
 -- TRACKER_OUTLINE; a DDT player, 2026-11-20, GitHub issue 1); 0 draws none.
-DDT.OUTLINE_WIDTH = {min = 0, max = 20, default = 3}
+DDT.OUTLINE_WIDTH = {min = 0, max = 20, default = 0}
+-- The tracker's look for a new save (Dyre, 2026-12-08: "make no border,
+-- background opacity 100%, name and health bar shown the default for new
+-- players"; his Forever Warlock screenshot,
+-- artwork/screenshots/forever-warlock-tracker-bars.png): no outline, no
+-- row background or edge, the health bar shown. Panel opacity stays 100.
+-- A save that already has `dots` keeps the old defaults for a key it lacks
+-- (`DDT.OLD_TRACKER_DEFAULTS`); SanitizeDB writes every value back, so
+-- an existing player's look does not change.
+DDT.TRACKER_DEFAULTS = {health = true, frame = false, outlineWidth = DDT.OUTLINE_WIDTH.default}
+DDT.OLD_TRACKER_DEFAULTS = {health = false, frame = true, outlineWidth = 3}
 DDT.CONTROL_SCALE = {min = 50, max = 150, step = 5, default = 100}
 -- The crowd-control bar's look (MTF's Polymorph bar settings, moved here for
 -- every class; Dyre: "Yes, move it"). The defaults draw the Toolkit's own
@@ -396,10 +406,12 @@ function DDT.SanitizeDB(db, classData)
     local onPlates = type(dots.onPlates) == "table" and dots.onPlates or {}
     local panelOpacity = type(dots.panelOpacity) == "table" and dots.panelOpacity or {}
     local sections = type(dots.sections) == "table" and dots.sections or {}
+    -- New save: the new look; existing save: the old defaults for a missing key.
+    local base = type(db.dots) == "table" and DDT.OLD_TRACKER_DEFAULTS or DDT.TRACKER_DEFAULTS
     local clean = {
         enabled = Bool(dots.enabled, true), riders = Bool(dots.riders, false), theme = Choice(dots.theme, {"compact", "bars"}, "bars"),
         sizes = {compact = SanitizeSizes("compact", sizes.compact), bars = SanitizeSizes("bars", sizes.bars)},
-        order = SanitizeOrder(dots.order, slots), health = Bool(dots.health, false),
+        order = SanitizeOrder(dots.order, slots), health = Bool(dots.health, base.health),
         healthText = Choice(dots.healthText, DDT.HEALTH_TEXTS, "none"), position = Place(dots.position),
         sections = {}, panelOpacity = {}, onPlates = {}, plateDots = Bool(dots.plateDots, false),
         plateDotsOffset = Whole(dots.plateDotsOffset, 0, 120, 50),
@@ -414,9 +426,8 @@ function DDT.SanitizeDB(db, classData)
         -- and only show the debuff bars"; Dyre: "Build parts 1 and 2"): the
         -- outline width (Toolkit TRACKER_OUTLINE) and the rows' background and
         -- border (Toolkit TRACKER_FRAME; only false hides them).
-        outlineWidth = Whole(dots.outlineWidth, DDT.OUTLINE_WIDTH.min, DDT.OUTLINE_WIDTH.max,
-            DDT.OUTLINE_WIDTH.default),
-        frame = dots.frame ~= false,
+        outlineWidth = Whole(dots.outlineWidth, DDT.OUTLINE_WIDTH.min, DDT.OUTLINE_WIDTH.max, base.outlineWidth),
+        frame = Bool(dots.frame, base.frame),
         -- Warlock Tools Forever's tracker settings, moved here (Dyre, via the lead,
         -- 2026-11-20: "Users of WTF should manage their DoT tracking features
         -- in DDT ... This includes DoT Colors, tracker panels, etc."): each

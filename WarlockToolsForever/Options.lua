@@ -23,6 +23,9 @@ local CHIMES_TITLE = WTF.T("Chimes")
 local REMINDERS_TITLE = WTF.T("Reminders")
 local CONTROL_TITLE = WTF.T("Control")
 local DRAIN_LIFE_TITLE = WTF.T("Drain Life flash")
+local CONSUMABLES_TITLE = WTF.T("Consumables")
+local LOW_MANA_TITLE = WTF.T("Low mana warning")
+local LOW_HEALTH_TITLE = WTF.T("Low health warning")
 local UNAVAILABLE = WTF.T("The AddOn settings page is unavailable on this client. Use /wtf shards for status.")
 
 local REQUIRED_SETTINGS = {
@@ -188,9 +191,17 @@ local MOVED_PAGES = {
     {title = REMINDERS_TITLE, variable = "WTF_MOVED_REMINDER", addon = "DyresBuffReminders",
         owner = "Dyre's Buff Reminders", name = WTF.T("Reminders"), button = WTF.T("Open Reminder settings"),
         what = WTF.T("Reminders"), section = "reminders",
-        primer = WTF.T("Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing (a click "
-            .. "casts it), a warning when you have no demon out, and one when your Voidwalker's Torment is on "
-            .. "autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge.")},
+        primer = WTF.T("Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing, and warnings when you have no demon out, your Soulstone is about to end, or your Voidwalker's Torment is on autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge."),
+        -- Dyre, 2026-12-16: "the warlock pet taunt setting should also be
+        -- settable in Warlock Tools Forever". `unless`: from 1.22.1 Dyre's Buff
+        -- Reminders' own row, in "reminders", is the same switch, and its
+        -- "petTaunt" section says so; one switch per page then. Before it, or
+        -- without Dyre's Buff Reminders, this row is the one that works.
+        also = {variable = "WTF_MOVED_PET_TAUNT", addon = "DyresCombatTools",
+            owner = "Dyre's Threat and Combat Tools", section = "petTaunt", name = WTF.T("Pet taunt warning"),
+            button = WTF.T("Open Threat and Combat settings"), what = WTF.T("the pet taunt warning"),
+            unless = {addon = "DyresBuffReminders", section = "petTaunt"},
+            primer = WTF.T("Dyre's Threat and Combat Tools warns you when your pet's taunt is on autocast in a group you don't tank, and adds a swing timer for your wand and threat warnings. Install Dyre's Threat and Combat Tools from CurseForge.")}},
     -- Dyre, 2026-12-06 (ShadowTech87's request): "It belongs in both, so we'll
     -- let DBR build it, and then WTF will expose it."
     {title = DRAIN_LIFE_TITLE, variable = "WTF_MOVED_DRAIN_LIFE", addon = "DyresBuffReminders",
@@ -199,6 +210,27 @@ local MOVED_PAGES = {
         primer = WTF.T("Dyre's Buff Reminders adds the Drain Life flash here: an icon flashes while you channel "
             .. "Drain Life with your health at or above a set percent, so you can stop and save mana. Install "
             .. "Dyre's Buff Reminders from CurseForge.")},
+    -- Dyre, 2026-12-26: "yes" to a Consumables page, after a player could not
+    -- find how to turn the bar off. Dyre's Buff Reminders counts a Warlock's
+    -- Infernal Stones and Demonic Figurines. DBR 1.26.0 builds no rows with
+    -- neither spell known, and the toolkit draws the link; 1.27.0 adds Well
+    -- Fed, weapon oil, and weapon stone rows, so the section always has rows.
+    {title = CONSUMABLES_TITLE, variable = "WTF_MOVED_CONSUMABLES", addon = "DyresBuffReminders",
+        owner = "Dyre's Buff Reminders", name = WTF.T("Consumables"), button = WTF.T("Open Consumables settings"),
+        what = WTF.T("the Consumables bar"), section = "consumables",
+        primer = WTF.T("Dyre's Buff Reminders adds the Consumables bar here: a count of your Infernal Stones and Demonic Figurines, and icons when your weapon has no wizard or mana oil or you have no food buff. Install Dyre's Buff Reminders from CurseForge.")},
+    -- Dyre, 2026-12-16: the low mana and low health warnings, off by default,
+    -- in every AddOn that depends on Dyre's Buff Reminders. onPage: the whole
+    -- section, top switch too, stays on its page (Dyre, 2026-12-17: players
+    -- would not look for the switch on the top page).
+    {title = LOW_MANA_TITLE, variable = "WTF_MOVED_LOW_MANA", addon = "DyresBuffReminders", onPage = true,
+        owner = "Dyre's Buff Reminders", name = WTF.T("Low mana warning"), button = WTF.T("Open Low mana settings"),
+        what = WTF.T("the low mana warning"), section = "lowMana",
+        primer = WTF.T("Dyre's Buff Reminders adds the low mana warning here: \"Low mana\" on screen, and a sound when a fight starts, while your mana is at or below a set percent, so you can drink first. Install Dyre's Buff Reminders from CurseForge.")},
+    {title = LOW_HEALTH_TITLE, variable = "WTF_MOVED_LOW_HEALTH", addon = "DyresBuffReminders", onPage = true,
+        owner = "Dyre's Buff Reminders", name = WTF.T("Low health warning"), button = WTF.T("Open Low health settings"),
+        what = WTF.T("the low health warning"), section = "lowHealth",
+        primer = WTF.T("Dyre's Buff Reminders adds the low health warning here: \"Low health\" on screen, and a sound when a fight starts, while your health is at or below a set percent, so you can heal up first. Install Dyre's Buff Reminders from CurseForge.")},
 }
 
 -- The Dyre's AddOn that plays a proc with its arcs (1.10.1): the owner of the
@@ -376,6 +408,16 @@ local function SectionRegistered(moved)
     return false
 end
 
+-- A page's second section, unless the first one's AddOn has its row already.
+local function Also(moved)
+    local also = moved.also
+    if also and also.unless and type(WTF.toolkit.SettingsSections) == "function"
+            and SectionRegistered(also.unless) then
+        return nil
+    end
+    return also
+end
+
 -- Toolkit 2.17.0's primer box (AddSettingsSection's `primer`, and
 -- AddSettingsPrimer). An older toolkit ignores the field; WTF passes it only
 -- with the function there.
@@ -398,7 +440,7 @@ end
 local function AddMovedSection(page, layout, moved)
     return WTF.toolkit.AddSettingsSection(page, layout, {addon = moved.addon, key = moved.section,
         host = SECTION_HOST, filter = moved.filter, link = LinkOptions(moved),
-        primer = HasPrimer() and moved.primer or nil, part = HasParts() and "rest" or nil})
+        primer = HasPrimer() and moved.primer or nil, part = HasParts() and not moved.onPage and "rest" or nil})
 end
 
 -- The owner's top switch on WTF's top page. With the owner missing, or a
@@ -408,10 +450,14 @@ end
 -- switch"), which turns every Warlock proc cue off. Its name is the one the
 -- owner gives. The Procs page's second section (Demonic Brand) follows it.
 local function AddMovedMaster(page, layout, moved)
+    if moved.onPage then
+        return
+    end
     WTF.toolkit.AddSettingsSection(page, layout, {addon = moved.addon, key = moved.section,
         host = SECTION_HOST, part = "master"})
-    if moved.also then
-        AddMovedMaster(page, layout, moved.also)
+    local also = Also(moved)
+    if also then
+        AddMovedMaster(page, layout, also)
     end
 end
 
@@ -439,9 +485,10 @@ local function AddMovedPage(parent, moved)
     AddOwnerRows(page, layout, moved)
     -- A second owner's section on the same page (the Procs page: Dyre's Debuff
     -- Tracker's Demonic Brand), with its own link and primer.
-    if moved.also and HasSections() then
-        if not AddMovedSection(page, layout, moved.also) then
-            AddMovedRow(page, layout, moved.also)
+    local also = HasSections() and Also(moved)
+    if also then
+        if not AddMovedSection(page, layout, also) then
+            AddMovedRow(page, layout, also)
         end
     end
 end
@@ -814,6 +861,11 @@ function WTF.InitializeOptions()
         RefreshStones)
     Flag(category, "WTF_ANNOUNCE_ENABLED", MAIN_ANNOUNCE.name, "announce", "enabled", true,
         MAIN_ANNOUNCE.tooltip)
+    if WTF.CanMuteWhip() then
+        Flag(category, "WTF_MUTE_WHIP", WTF.T("Mute the demon's whip"), "demon", "muteWhip", false,
+            WTF.T("Silence the whip cracks of your Succubus or Incubus, and of any other whip that sounds the same."),
+            WTF.ApplyWhipMute)
+    end
     -- With Dyre's Toolkit, its own page has the unlock switch and the grid, for
     -- every Dyre's AddOn (author-approved: no second switch here); /wtf unlock
     -- and /wtf lock still work.

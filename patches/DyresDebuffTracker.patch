@@ -1,0 +1,119 @@
+diff --git a/upstream/DyresDebuffTracker/Bindings.xml b/DyresDebuffTracker/Bindings.xml
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Chime.lua b/DyresDebuffTracker/Chime.lua
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Core.lua b/DyresDebuffTracker/Core.lua
+old mode 100755
+new mode 100644
+index 6ef37bf..44e62a0
+--- a/upstream/DyresDebuffTracker/Core.lua
++++ b/DyresDebuffTracker/Core.lua
+@@ -449,12 +449,16 @@ function DDT.SanitizeDB(db, classData)
+     local sections = type(dots.sections) == "table" and dots.sections or {}
+     -- New save: the new look; existing save: the old defaults for a missing key.
+     local base = type(db.dots) == "table" and DDT.OLD_TRACKER_DEFAULTS or DDT.TRACKER_DEFAULTS
++    -- First load of the icon layout. Later edits to either switch are independent.
++    local firstIcons = dots.plateIcons == nil and #slots > 0
+     local clean = {
++        plateIcons = Bool(dots.plateIcons, true),
++        plateIconSize = Whole(dots.plateIconSize, 16, 36, 22),
+         enabled = Bool(dots.enabled, true), riders = Bool(dots.riders, false), theme = Choice(dots.theme, {"compact", "bars"}, "bars"),
+         sizes = {compact = SanitizeSizes("compact", sizes.compact), bars = SanitizeSizes("bars", sizes.bars)},
+         order = SanitizeOrder(dots.order, slots), health = Bool(dots.health, base.health),
+         healthText = Choice(dots.healthText, DDT.HEALTH_TEXTS, "none"), position = Place(dots.position),
+-        sections = {}, panelOpacity = {}, onPlates = {}, plateDots = Bool(dots.plateDots, false),
++        sections = {}, panelOpacity = {}, onPlates = {}, plateDots = firstIcons or Bool(dots.plateDots, true),
+         hidePlates = Choice(dots.hidePlates == true and "all" or dots.hidePlates, DDT.HIDE_PLATES, "none"),
+         plateDotsOffset = Whole(dots.plateDotsOffset, 0, 120, 50),
+         plateDotsOpacity = Whole(dots.plateDotsOpacity, 10, 100, 100),
+@@ -508,7 +512,7 @@ function DDT.SanitizeDB(db, classData)
+     local grow = type(dots.grow) == "table" and dots.grow or {}
+     local show = type(dots.show) == "table" and dots.show or {}
+     for _, key in ipairs(DDT.PANELS) do
+-        clean.show[key] = show[key] ~= false
++        clean.show[key] = show[key] ~= false and not (firstIcons and key == "list")
+         clean.grow[key] = Choice(grow[key], DDT.GROW, "down")
+         clean.sections[key] = Place(sections[key])
+         clean.panelOpacity[key] = Whole(panelOpacity[key], 10, 100, 100)
+diff --git a/upstream/DyresDebuffTracker/DyresDebuffTracker.toc b/DyresDebuffTracker/DyresDebuffTracker.toc
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Engines.lua b/DyresDebuffTracker/Engines.lua
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Frost.lua b/DyresDebuffTracker/Frost.lua
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Locales.lua b/DyresDebuffTracker/Locales.lua
+old mode 100755
+new mode 100644
+index 235e65c..8749c26
+--- a/upstream/DyresDebuffTracker/Locales.lua
++++ b/DyresDebuffTracker/Locales.lua
+@@ -33,6 +33,7 @@ DDT.L = DDT.LOCALES[type(GetLocale) == "function" and GetLocale() or "enUS"] or
+ -- English UI text -> zhCN, keyed by the English line; a second argument picks
+ -- a context where one English word needs two Chinese ones.
+ local zhText = {
++    ["Judgement"] = "审判",
+     -- Shared
+     ["Enable"] = "启用",
+     ["Show"] = "显示",
+diff --git a/upstream/DyresDebuffTracker/Options.lua b/DyresDebuffTracker/Options.lua
+old mode 100755
+new mode 100644
+index 30d1fba..ffd69a5
+--- a/upstream/DyresDebuffTracker/Options.lua
++++ b/DyresDebuffTracker/Options.lua
+@@ -1000,11 +1000,24 @@ local function DotsSection(category, layout, ctx)
+     local function Rebuilt() DDT.RefreshDots(true) end
+     if dots and (own or Status(layout, "dots", NO_DOTS)) then
+     local plates = Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_PLATES", DDT.T("Show DoT dots on nameplates"),
+-        Dots, "plateDots", false, DDT.T("Shows a dot above each enemy nameplate for each of your DoTs, lit while "
++        Dots, "plateDots", true, DDT.T("Shows a dot above each enemy nameplate for each of your DoTs, lit while "
+             .. "it is up."), Changed), "tracker"), master, On)
++    local function PlateLayout()
++        if DDT.plateDots and DDT.plateDots.ApplyLayout then
++            DDT.plateDots:ApplyLayout()
++        else
++            Changed()
++        end
++    end
+     local function PlatesOn() return DDT.db.dots.enabled and DDT.db.dots.plateDots end
++    Nest(OnlyWhenOurs(Flag(category, "DDT_PLATE_ICONS", DDT.T("Spell icons and timers"), Dots,
++        "plateIcons", true, DDT.T("Grey when missing. Your active effects show their icon and remaining time. Turn off for dots."),
++        Changed), "tracker"), plates, PlatesOn)
++    Nest(OnlyWhenOurs(Slider(category, "DDT_PLATE_ICON_SIZE", DDT.T("Nameplate icon size"), Dots,
++        "plateIconSize", 22, 16, 36, DDT.T("Size of the spell icons above enemy nameplates."), PlateLayout),
++        "tracker"), plates, PlatesOn)
+     Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PLATES_OFFSET", DDT.T("Dot height above nameplates"), Dots,
+-        "plateDotsOffset", 50, 0, 120, DDT.T("How far above the nameplate the dots sit."), Changed), "tracker"),
++        "plateDotsOffset", 50, 0, 120, DDT.T("How far above the nameplate the dots sit."), PlateLayout), "tracker"),
+         plates, PlatesOn)
+     Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PLATES_OPACITY", DDT.T("Nameplate dot opacity"), Dots,
+         "plateDotsOpacity", 100, 10, 100, DDT.T("How solid the nameplate dots are."),
+diff --git a/upstream/DyresDebuffTracker/Textures/BrandGlow.tga b/DyresDebuffTracker/Textures/BrandGlow.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Textures/BrandPentagram.tga b/DyresDebuffTracker/Textures/BrandPentagram.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Textures/ChillArc.tga b/DyresDebuffTracker/Textures/ChillArc.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Textures/ChillArcFill.tga b/DyresDebuffTracker/Textures/ChillArcFill.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Textures/ChilledArc.tga b/DyresDebuffTracker/Textures/ChilledArc.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Textures/FrozenArc.tga b/DyresDebuffTracker/Textures/FrozenArc.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Textures/Icon.tga b/DyresDebuffTracker/Textures/Icon.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresDebuffTracker/Warnings.lua b/DyresDebuffTracker/Warnings.lua
+old mode 100755
+new mode 100644

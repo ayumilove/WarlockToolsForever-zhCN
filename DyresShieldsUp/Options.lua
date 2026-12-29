@@ -19,17 +19,24 @@ local SECTION_KEY = "shield"
 -- The section's one name (Dyre, 2026-11-27: "the same name used consistently
 -- everywhere"): its switch here, the title hosts read with
 -- SettingsSectionTitle for their sub-page, and their top page's switch.
-local SECTION_TITLE = "Shield display"
+local SECTION_TITLE = (GetLocale() == "zhCN" and "护盾显示" or "Shield display")
 -- The ring's three sizes, in the widget's order, for a host page.
 local SIZE_NAMES = {"scale", "textScale", "iconScale"}
-local SIZE_LABELS = {scale = "Display size", textScale = "Text size", iconScale = "Icon size"}
+local SIZE_LABELS = {scale = (GetLocale() == "zhCN" and "显示大小" or "Display size"), textScale = (GetLocale() == "zhCN" and "文字大小" or "Text size"), iconScale = (GetLocale() == "zhCN" and "图标大小" or "Icon size")}
 local SIZE_TOOLTIPS = {
-    scale = "How big the crescents are.",
-    textScale = "How big the absorb number is.",
-    iconScale = "How big the icons under the number are.",
+    scale = (GetLocale() == "zhCN" and "调整护盾月牙的大小。" or "How big the crescents are."),
+    textScale = (GetLocale() == "zhCN" and "调整吸收量数字的大小。" or "How big the absorb number is."),
+    iconScale = (GetLocale() == "zhCN" and "调整数字下方的护盾图标大小。" or "How big the icons under the number are."),
 }
-local RESET_TOOLTIP = "Puts the crescents, the number, and the icons back to their normal size."
-local LOCKOUT_SIZE_LABEL = "Timer size"
+local SIDE_LABELS = {right = (GetLocale() == "zhCN" and "右侧" or "Right"), left = (GetLocale() == "zhCN" and "左侧" or "Left"), both = (GetLocale() == "zhCN" and "两侧" or "Both")}
+local RESET_TOOLTIP = (GetLocale() == "zhCN" and "将月牙、数字和图标恢复为默认大小。" or "Puts the crescents, the number, and the icons back to their normal size.")
+-- With Dyre's Toolkit's arc ring, its "Arc size" row sizes the crescents, so
+-- DSU's own rows size the number and the icons only.
+local LANE_SIZE_NAMES = {"textScale", "iconScale"}
+local LANE_RESET_TOOLTIP = (GetLocale() == "zhCN" and "将数字和图标恢复为默认大小。" or "Puts the number and the icons back to their normal size.")
+-- The arc ring's row on DSU's page: its own setting name (each page needs one).
+local ARC_RING_OWNER = "DSU"
+local LOCKOUT_SIZE_LABEL = (GetLocale() == "zhCN" and "计时器大小" or "Timer size")
 -- The toolkit's names for the ring widget's size settings (Widgets.lua
 -- VariableName: DYRE_<ADDON>_<KEY>_<NAME>, upper case).
 local WIDGET_VARIABLE = "DYRE_DYRESSHIELDSUP_SHIELD_"
@@ -63,12 +70,12 @@ local function Flag(page, variable, name, key, default, tooltip)
     return Settings.CreateCheckbox(page, setting, tooltip)
 end
 
-local function SliderOptions(minValue, maxValue, step)
+local function SliderOptions(minValue, maxValue, step, format)
     local options = Settings.CreateSliderOptions(minValue, maxValue, step)
     if type(MinimalSliderWithSteppersMixin) == "table" and type(options.SetLabelFormatter) == "function" then
         -- The value shows the % sign, so the label has none (as the toolkit's sliders).
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right,
-            function(value) return string.format("%d%%", value) end)
+            function(value) return string.format(format or "%d%%", value) end)
     end
     return options
 end
@@ -172,9 +179,10 @@ end
 -- AddWidgetSettings cannot rename its variables (sections version 1). The
 -- variables are the widget's own names through ctx.variable, as the
 -- toolkit's would be, on the same saved sizes.
-local function AddHostSizes(page, layout, ctx, display, note, watch, watchIcons)
+local function AddHostSizes(page, layout, ctx, display, note, watch, watchIcons, names, resetTooltip)
+    names = names or SIZE_NAMES
     local variables = {}
-    for _, name in ipairs(SIZE_NAMES) do
+    for _, name in ipairs(names) do
         local variable = ctx.variable(WIDGET_VARIABLE .. name:upper())
         variables[#variables + 1] = variable
         local setting = Proxy(page, variable, Settings.VarType.Number, SIZE_LABELS[name], display.DEFAULT_SCALE,
@@ -190,13 +198,13 @@ local function AddHostSizes(page, layout, ctx, display, note, watch, watchIcons)
             and type(layout.AddInitializer) == "function" then
         local reset = GreyUnlessOwner(CreateSettingsButtonInitializer(HostResetName(DSU.toolkit or DSU.Toolkit()),
                 "Reset size", function()
-            for _, name in ipairs(SIZE_NAMES) do
+            for _, name in ipairs(names) do
                 SetSize(name, display.DEFAULT_SCALE)
             end
             for _, variable in ipairs(variables) do
                 Settings.NotifyUpdate(variable)
             end
-        end, RESET_TOOLTIP, true), display, UNDER_DISPLAY, watch)
+        end, resetTooltip or RESET_TOOLTIP, true), display, UNDER_DISPLAY, watch)
         -- A greyed button row keeps a gold label on Forever while checkbox
         -- and slider rows grey theirs; the toolkit greys it too (2.17.0).
         local toolkit = DSU.toolkit or DSU.Toolkit()
@@ -251,19 +259,38 @@ local function BuildShieldSection(page, layout, ctx)
     local watchIcons = {V("DSU_SHIELD_ENABLED"), V("DSU_SHIELD_ICONS")}
     if part ~= "rest" then
         GreyUnlessOwner(Flag(page, V("DSU_SHIELD_ENABLED"), SECTION_TITLE, "enabled", true,
-            "A crescent beside your character that shows how much of your shield is left: full when it "
-                .. "lands, empty when it breaks." .. note), display)
+            (GetLocale() == "zhCN" and "角色身旁的月牙显示剩余护盾量。护盾生效时充满，破裂时清空。" or "A crescent beside your character that shows how much of your shield is left: full when it "
+                .. "lands, empty when it breaks.") .. note), display)
         if part == "master" then
             return true
         end
     end
-    GreyUnlessOwner(Flag(page, V("DSU_SHIELD_NUMBER"), "Show the absorb amount", "number", true,
-        "Show your remaining absorb as a number under the crescent." .. note), display, UNDER_DISPLAY, watchDisplay)
-    local soundSwitch = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_BREAK_SOUND"), "Sound when a shield ends",
-        "breakSound", false, "Play a sound when one of your shields ends or breaks, also in combat." .. note),
+    GreyUnlessOwner(Flag(page, V("DSU_SHIELD_NUMBER"), (GetLocale() == "zhCN" and "显示剩余吸收量" or "Show the absorb amount"), "number", true,
+        (GetLocale() == "zhCN" and "在月牙下方用数字显示剩余吸收量。" or "Show your remaining absorb as a number under the crescent.") .. note), display, UNDER_DISPLAY, watchDisplay)
+    -- The Seal of Fury minimum (Dyre, 2026-12-18): Paladins only; greyed for
+    -- other classes, never hidden.
+    local fury = Proxy(page, V("DSU_SHIELD_FURY_MINIMUM"), Settings.VarType.Number, (GetLocale() == "zhCN" and "愤怒圣印最低值" or "Seal of Fury minimum"),
+        display.DEFAULT_FURY_MINIMUM,
+        function() return DSU.db.shield.furyMinimum end,
+        function(value)
+            DSU.db.shield.furyMinimum = display.SanitizeFuryMinimum(value)
+            DSU.RefreshShield()
+        end)
+    local furyRow = GreyUnlessOwner(Settings.CreateSlider(page, fury,
+        SliderOptions(display.FURY_MINIMUM_MIN, display.FURY_MINIMUM_MAX, display.FURY_MINIMUM_STEP, "%d"),
+        (GetLocale() == "zhCN" and "愤怒圣印生效时，隐藏吸收量低于此数值的护盾。" or "While Seal of Fury is up, hide shields smaller than this many points.") .. note),
+        display, UNDER_DISPLAY, watchDisplay)
+    if type(furyRow) == "table" and type(furyRow.AddModifyPredicate) == "function" then
+        furyRow:AddModifyPredicate(function()
+            local _, class = UnitClass("player")
+            return class == "PALADIN"
+        end)
+    end
+    local soundSwitch = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_BREAK_SOUND"), (GetLocale() == "zhCN" and "护盾结束时播放声音" or "Sound when a shield ends"),
+        "breakSound", false, (GetLocale() == "zhCN" and "护盾到期或破裂时播放声音，战斗中也会提醒。" or "Play a sound when one of your shields ends or breaks, also in combat.") .. note),
         display, UNDER_DISPLAY, watchDisplay)
     -- Which sound, under its switch (author-approved: a default you can change).
-    local sound = Proxy(page, V("DSU_SHIELD_BREAK_SOUND_CHOICE"), Settings.VarType.String, "Sound",
+    local sound = Proxy(page, V("DSU_SHIELD_BREAK_SOUND_CHOICE"), Settings.VarType.String, (GetLocale() == "zhCN" and "声音" or "Sound"),
         display.DEFAULT_BREAK_SOUND,
         function() return DSU.db.shield.breakSoundKey end,
         function(value)
@@ -273,8 +300,8 @@ local function BuildShieldSection(page, layout, ctx)
         end)
     -- The sounds come from Dyre's Sounds; without it the list is empty.
     local dropdown = Settings.CreateDropdown(page, sound, display.SoundChoices,
-        "The sound to play when a shield ends. If the list is empty, install "
-            .. "Dyre's Sounds." .. note)
+        (GetLocale() == "zhCN" and "选择护盾结束音效。若列表为空，请安装 Dyre's Sounds。" or "The sound to play when a shield ends. If the list is empty, install "
+            .. "Dyre's Sounds.") .. note)
     display.SetupSoundMenu(dropdown)
     GreyUnlessOwner(dropdown, display, UNDER_SOUND, watchSound)
     -- Its switch is always on the same page; the predicate above also checks
@@ -282,24 +309,35 @@ local function BuildShieldSection(page, layout, ctx)
     if type(dropdown.SetParentInitializer) == "function" then
         dropdown:SetParentInitializer(soundSwitch, function() return DSU.db.shield.breakSound end)
     end
+    -- A player's request on CurseForge; three choices (Dyre, 2026-12-16).
+    local side = Proxy(page, V("DSU_SHIELD_SIDE"), Settings.VarType.String, (GetLocale() == "zhCN" and "月牙位置" or "Crescent side"), display.DEFAULT_SIDE,
+        function() return DSU.db.shield.side end,
+        function(value) DSU.SetSide(value) end)
+    GreyUnlessOwner(Settings.CreateDropdown(page, side, function()
+        local choices = Settings.CreateControlTextContainer()
+        for _, key in ipairs(display.SIDES) do
+            choices:Add(key, SIDE_LABELS[key])
+        end
+        return choices:GetData()
+    end, (GetLocale() == "zhCN" and "选择月牙显示在角色哪一侧。" or "Which side of your character the crescents are on.") .. note), display, UNDER_DISPLAY, watchDisplay)
     -- Right above the sizes, so it sits by Icon size (a CurseForge player's
     -- request; Dyre, 2026-11-28: "I agree with this one").
-    GreyUnlessOwner(Flag(page, V("DSU_SHIELD_ICONS"), "Show shield icons", "icons", true,
-        "Shows the icon of each shield under the crescent." .. note), display, UNDER_DISPLAY, watchDisplay)
+    GreyUnlessOwner(Flag(page, V("DSU_SHIELD_ICONS"), (GetLocale() == "zhCN" and "显示护盾图标" or "Show shield icons"), "icons", true,
+        (GetLocale() == "zhCN" and "在月牙下方显示各个护盾的图标。" or "Shows the icon of each shield under the crescent.") .. note), display, UNDER_DISPLAY, watchDisplay)
     -- The Weakened Soul and Forbearance timers (a player's request; Dyre,
     -- 2026-12-05): their own frame, with a switch for it, and under it one
     -- for your target on the top line and one for the group rows. Greyed,
     -- not hidden, until you know a spell that puts one on (family rule), so
     -- no class decides whether the rows are there.
-    local lockoutRow = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_LOCKOUT"), "Weakened Soul and Forbearance",
-        "lockout", true, "Shows a timer for how long until you can cast Power Word: Shield (Priest) or "
-            .. "your bubbles (Paladin) on yourself again." .. note), display, UNDER_DISPLAY, watchDisplay)
+    local lockoutRow = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_LOCKOUT"), (GetLocale() == "zhCN" and "虚弱灵魂和自律" or "Weakened Soul and Forbearance"),
+        "lockout", true, (GetLocale() == "zhCN" and "显示距离再次为自己施放真言术：盾（牧师）或无敌类技能（圣骑士）的剩余时间。" or "Shows a timer for how long until you can cast Power Word: Shield (Priest) or "
+            .. "your bubbles (Paladin) on yourself again.") .. note), display, UNDER_DISPLAY, watchDisplay)
     local underLockout = {V("DSU_SHIELD_ENABLED"), V("DSU_SHIELD_LOCKOUT")}
-    local targetRow = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_LOCKOUT_TARGET"), "Also on your target",
-        "lockoutTarget", true, "When your friendly target has one, the big timer shows theirs instead of "
-            .. "yours." .. note), display, UNDER_LOCKOUT, underLockout)
-    local groupRow = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_LOCKOUT_GROUP"), "Group members",
-        "lockoutGroup", true, "Lists everyone else who has one under the big timer, soonest first."
+    local targetRow = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_LOCKOUT_TARGET"), (GetLocale() == "zhCN" and "同时显示目标的效果" or "Also on your target"),
+        "lockoutTarget", true, (GetLocale() == "zhCN" and "友方目标带有这些效果时，主计时器优先显示目标的剩余时间。" or "When your friendly target has one, the big timer shows theirs instead of "
+            .. "yours.") .. note), display, UNDER_LOCKOUT, underLockout)
+    local groupRow = GreyUnlessOwner(Flag(page, V("DSU_SHIELD_LOCKOUT_GROUP"), (GetLocale() == "zhCN" and "队伍成员" or "Group members"),
+        "lockoutGroup", true, (GetLocale() == "zhCN" and "在主计时器下方列出带有这些效果的队友，优先显示即将结束的效果。" or "Lists everyone else who has one under the big timer, soonest first.")
             .. note), display, UNDER_LOCKOUT, underLockout)
     for _, row in ipairs({lockoutRow, targetRow, groupRow}) do
         if type(row) == "table" and type(row.AddModifyPredicate) == "function"
@@ -315,7 +353,20 @@ local function BuildShieldSection(page, layout, ctx)
     local toolkit = DSU.toolkit or DSU.Toolkit()
     local renames = toolkit and type(toolkit.SETTINGS_SECTIONS_VERSION) == "number"
         and toolkit.SETTINGS_SECTIONS_VERSION >= 2
-    if DSU.shieldWidget and (ctx.own or renames) then
+    local arcRing = DSU.ArcRingToolkit(toolkit)
+    if arcRing then
+        -- The crescents are in the arc ring: its one size for every arc
+        -- around your character (also on a host page, with the host's prefix),
+        -- then the number's and the icons' sizes, DSU's own.
+        arcRing.AddArcRingSettings(page, layout, {
+            owner = ARC_RING_OWNER,
+            variable = not ctx.own and ctx.variable or nil,
+            modify = function() return Allowed(display, UNDER_DISPLAY) end,
+            watch = watchDisplay,
+        })
+        AddHostSizes(page, layout, ctx, display, note, watchDisplay, watchIcons, LANE_SIZE_NAMES,
+            LANE_RESET_TOOLTIP)
+    elseif DSU.shieldWidget and (ctx.own or renames) then
         -- The ring is a widget: the toolkit's size sliders (from the center,
         -- with their default marks) and "Reset size"; on a host page with
         -- the host's prefix (opts.variable, sections version 2) and the
@@ -411,11 +462,11 @@ function DSU.InitializeOptions()
     if nested then
         return
     end
-    local unlocked = Proxy(category, "DSU_UNLOCKED", Settings.VarType.Boolean, "Unlock to move it", false,
+    local unlocked = Proxy(category, "DSU_UNLOCKED", Settings.VarType.Boolean, (GetLocale() == "zhCN" and "解锁以移动框体" or "Unlock to move it"), false,
         function() return not DSU.db.shield.locked end,
         function(value) DSU.SetLocked(value ~= true) end)
     GreyUnlessOwner(Settings.CreateCheckbox(category, unlocked,
-        "Show the whole display so you can drag it; untick to lock it." .. ShieldOwnerNote(display)), display)
+        (GetLocale() == "zhCN" and "显示完整框体以便拖动，取消勾选后锁定。" or "Show the whole display so you can drag it; untick to lock it.") .. ShieldOwnerNote(display)), display)
     Settings.RegisterAddOnCategory(category)
 end
 

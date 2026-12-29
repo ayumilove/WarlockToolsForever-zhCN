@@ -450,6 +450,20 @@ function DDT.ApplyProfile()
     DDT.RefreshChill()
 end
 
+-- The DoT tracker's layout for the Toolkit's "Copy layout from" (2.26.0;
+-- Dyre, 2026-12-09: "add the tracker panels to the layout copy"). Its panels
+-- are not widgets, so the Toolkit cannot find them: their places, sizes
+-- (tracker-wide and per panel), and grow directions. The control bar is a
+-- widget, so the Toolkit finds it by itself. An older Toolkit ignores this.
+DDT.LAYOUT_PATHS = {
+    {"dots", "position"}, {"dots", "sections"}, {"dots", "grow"},
+    {"dots", "trackerSize"}, {"dots", "sizes"},
+}
+for _, panel in ipairs({"target", "focus", "list"}) do
+    table.insert(DDT.LAYOUT_PATHS, {"dots", "panels", panel, "trackerSize"})
+    table.insert(DDT.LAYOUT_PATHS, {"dots", "panels", panel, "sizes"})
+end
+
 -- Joins the profile, where the Toolkit has one (2.10.0); else nothing changes.
 function DDT.RegisterProfile()
     local toolkit = DDT.toolkit
@@ -458,7 +472,8 @@ function DDT.RegisterProfile()
     end
     return toolkit.RegisterProfilePart({addon = addonName, title = DDT.TITLE,
         current = function() return DDT.db end, sanitize = DDT.ProfileSettings,
-        characterKeys = DDT.PROFILE_CHARACTER_KEYS, refresh = DDT.ApplyProfile}) == true
+        characterKeys = DDT.PROFILE_CHARACTER_KEYS, refresh = DDT.ApplyProfile,
+        layout = DDT.LAYOUT_PATHS}) == true
 end
 
 -- At login: your class, its table, and the engines it has data for.
@@ -513,6 +528,8 @@ function DDT.Start()
             end
         end
     end
+    -- Hide nameplates: this AddOn's own, so also while a Tools AddOn has the DoTs.
+    DDT.StartHidePlates()
     if not DDT.classData then
         return
     end
@@ -598,6 +615,139 @@ function DDT.RefreshDots(rebuild)
     if DDT.predictor then
         DDT.predictor:Refresh()
     end
+    DDT.RefreshHidePlates()
+end
+
+-- Hide nameplates (ShadowTech87 on CurseForge, 2026-12-09: nameplates clutter
+-- the screen while the tracker shows the DoTs; Dyre: hide them "without
+-- disabling them"). The game's part of each plate (plate.UnitFrame: health
+-- bar, name, cast bar) gets alpha 0, and the plate stays, so the nameplate
+-- units keep working and our marks, parented to the plate itself (DoT dots,
+-- control timers, the Mage's and Warlock's arcs), still show. Not the
+-- nameplate alpha CVars: those fade the whole plate with our marks on it, and
+-- they are saved by the client, so they would outlive this AddOn. This
+-- changes nothing that is saved: without DDT the next login shows the plates.
+-- Checked in client on Forever (Dyre, 2026-12-09, a /run probe): the plate
+-- is not forbidden, UnitFrame:SetAlpha(0) hides it, the DoT dots stay, no
+-- error. Your own plate (the personal resource display) is never hidden.
+-- "Hide enemy" (Dyre, 2026-12-09, after trying it: "I don't personally like
+-- it; especially running around town"): only a plate whose unit you can
+-- attack hides, so friendly players and town NPCs keep theirs; a unit that
+-- turns hostile or friendly (UNIT_FLAGS, UNIT_FACTION) follows.
+local hiddenPlates = setmetatable({}, {__mode = "k"})
+
+-- Three choices (Dyre, 2026-12-09: "Give it 3 options. Hide All, Hide Enemy,
+-- or Don't Hide"): "all", "enemy", "none" (`DDT.HIDE_PLATES`, Core.lua).
+-- Which plates hide now: "all", "enemy", or nil.
+function DDT.HidePlatesMode()
+    local dots = DDT.db and DDT.db.dots
+    if type(dots) ~= "table" or dots.enabled ~= true then
+        return nil
+    end
+    local mode = dots.hidePlates
+    return (mode == "all" or mode == "enemy") and mode or nil
+end
+
+function DDT.HidePlatesOn()
+    return DDT.HidePlatesMode() ~= nil
+end
+
+local function PlateUnitFrame(plate)
+    if type(plate) ~= "table" or (type(plate.IsForbidden) == "function" and plate:IsForbidden()) then
+        return nil
+    end
+    local frame = plate.UnitFrame
+    if type(frame) ~= "table" or type(frame.SetAlpha) ~= "function"
+            or (type(frame.IsForbidden) == "function" and frame:IsForbidden()) then
+        return nil
+    end
+    return frame
+end
+
+-- The plate's unit: the event's, else the one Blizzard's plate keeps.
+local function PlateUnit(plate, unit)
+    if type(unit) == "string" then
+        return unit
+    end
+    unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+    return type(unit) == "string" and unit or nil
+end
+
+local function IsEnemy(unit)
+    if not unit then
+        return false
+    end
+    local canAttack = UnitCanAttack("player", unit)
+    return not DDT.toolkit.IsSecret(canAttack) and canAttack == true
+end
+
+local function ApplyHidePlate(plate, own, unit)
+    local frame = PlateUnitFrame(plate)
+    if not frame then
+        return
+    end
+    local mode = DDT.HidePlatesMode()
+    if mode and plate ~= own and (mode == "all" or IsEnemy(PlateUnit(plate, unit))) then
+        frame:SetAlpha(0)
+        hiddenPlates[frame] = true
+    elseif hiddenPlates[frame] then
+        frame:SetAlpha(1)
+        hiddenPlates[frame] = nil
+    end
+end
+
+local function OwnPlate()
+    return C_NamePlate.GetNamePlateForUnit("player")
+end
+
+-- Every plate on screen follows the setting; plates we hid come back when off.
+function DDT.RefreshHidePlates()
+    if type(C_NamePlate) ~= "table" or type(C_NamePlate.GetNamePlateForUnit) ~= "function" then
+        return
+    end
+    if not DDT.HidePlatesOn() then
+        for frame in pairs(hiddenPlates) do
+            frame:SetAlpha(1)
+            hiddenPlates[frame] = nil
+        end
+        return
+    end
+    if type(C_NamePlate.GetNamePlates) ~= "function" then
+        return
+    end
+    local own = OwnPlate()
+    for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+        ApplyHidePlate(plate, own)
+    end
+end
+
+-- A plate that comes on screen, and a new target (in case the game sets the
+-- plate's alpha again when it is selected).
+function DDT.StartHidePlates()
+    if DDT.plateHider or type(C_NamePlate) ~= "table" or type(C_NamePlate.GetNamePlateForUnit) ~= "function" then
+        return
+    end
+    local frame = CreateFrame("Frame")
+    frame:SetScript("OnEvent", function(_, event, unit)
+        if not DDT.HidePlatesOn() and next(hiddenPlates) == nil then
+            return
+        end
+        if event == "NAME_PLATE_UNIT_ADDED" then
+            ApplyHidePlate(C_NamePlate.GetNamePlateForUnit(unit), OwnPlate(), unit)
+        elseif event == "UNIT_FLAGS" or event == "UNIT_FACTION" then
+            if type(unit) == "string" and unit:find("^nameplate") then
+                ApplyHidePlate(C_NamePlate.GetNamePlateForUnit(unit), OwnPlate(), unit)
+            end
+        else
+            DDT.RefreshHidePlates()
+        end
+    end)
+    frame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+    frame:RegisterEvent("PLAYER_TARGET_CHANGED")
+    frame:RegisterEvent("UNIT_FLAGS")
+    frame:RegisterEvent("UNIT_FACTION")
+    DDT.plateHider = frame
+    DDT.RefreshHidePlates()
 end
 
 function DDT.RefreshFrost()
@@ -619,20 +769,22 @@ function DDT.RefreshChill()
     DDT.RefreshChillChime()
 end
 
--- The Winter's Chill preview on your target's nameplate (the "Preview"
--- button and /ddt preview chill): three of five segments white, no debuff needed.
+-- The Winter's Chill arc on your target's nameplate, on or off (the "Show"
+-- button and /ddt show chill): three of five segments white, no debuff needed.
 DDT.CHILL_PREVIEW_TEXT = {
-    started = DDT.T("Winter's Chill preview: on your target's nameplate. Change Size and Height to see them. Press "
-        .. "Preview again, or change target, to end it."),
-    stopped = DDT.T("Winter's Chill preview: off."),
-    ["no plate"] = DDT.T("Winter's Chill preview: target a mob with its nameplate showing first."),
+    started = DDT.T("The Winter's Chill arc is on your target's nameplate, and Size and Height change it at "
+        .. "once. Press Show or type /ddt show chill to hide it; a new target or its nameplate going away hides "
+        .. "it too."),
+    stopped = DDT.T("The Winter's Chill arc is hidden."),
+    ["no plate"] = DDT.T("To show the Winter's Chill arc, target a mob with its nameplate showing first."),
 }
 
 function DDT.PreviewChill()
     if not DDT.chillArcs then
         DDT.Report(DDT.class == "MAGE"
-            and DDT.T("Winter's Chill preview: this client lacks %s."):format(tostring(DDT.chillMissing))
-            or DDT.T("Winter's Chill preview: Mages only."))
+            and DDT.T("Can't show the Winter's Chill arc: this client lacks %s.")
+                :format(tostring(DDT.chillMissing))
+            or DDT.T("The Winter's Chill arc is for Mages only."))
         return nil
     end
     local result = DDT.chillArcs:TogglePreview()
@@ -649,21 +801,22 @@ function DDT.ResetChill()
     DDT.RefreshChill()
 end
 
--- The Demonic Brand preview on your target's nameplate, on or off (the
--- "Preview" button and /ddt preview). No debuff needed.
+-- The Demonic Brand pentagram on your target's nameplate, on or off (the
+-- "Show" button and /ddt show brand). No debuff needed.
 DDT.BRAND_PREVIEW_TEXT = {
-    started = DDT.T("Demonic Brand preview: on your target's nameplate. Change Size and Height to see them. Press "
-        .. "Preview again, or change target, to end it."),
-    stopped = DDT.T("Demonic Brand preview: off."),
-    ["no plate"] = DDT.T("Demonic Brand preview: target a mob with its nameplate showing first."),
+    started = DDT.T("The Demonic Brand pentagram is on your target's nameplate, and Size and Height change it "
+        .. "at once. Press Show or type /ddt show brand to hide it; a new target or its nameplate going away "
+        .. "hides it too."),
+    stopped = DDT.T("The Demonic Brand pentagram is hidden."),
+    ["no plate"] = DDT.T("To show the Demonic Brand pentagram, target a mob with its nameplate showing first."),
 }
 
 function DDT.PreviewBrand()
     if not DDT.brandArcs then
         DDT.Report(DDT.class == "WARLOCK"
-            and DDT.T("Demonic Brand preview: this client has no Demonic Brand (%s).")
+            and DDT.T("Can't show the Demonic Brand pentagram: this client has no Demonic Brand (%s).")
                 :format(tostring(DDT.brandMissing))
-            or DDT.T("Demonic Brand preview: Warlocks only."))
+            or DDT.T("The Demonic Brand pentagram is for Warlocks only."))
         return nil
     end
     local result = DDT.brandArcs:TogglePreview()

@@ -6,6 +6,7 @@ local _, ns = ...
 -- toolkit's own words.
 local enUS = {}
 local zhCN = {
+    ["Judgement"] = "审判",
     -- Home, core, minimap
     ["Dyre's AddOns"] = "Dyre's 插件",
     ["The settings page is unavailable on this client. Use /dyre unlock and /dyre lock."] =
@@ -242,6 +243,7 @@ local zhCN = {
         "选择其他角色的配置，或选择“默认”获得干净状态，然后按“复制”。它会覆盖所有 Dyre 插件。\n\n"
         .. "角色使用此版本登录一次后才会出现在列表中。",
     ["Copy %s to %s?\n\nThis replaces %s."] = "将 %s 复制到 %s？\n\n这会替换%s。",
+    ["\n\nThis replaces %s."] = "\n\n这会替换%s。",
     ["Copy the choice above"] = "复制上面的选择",
     ["this character"] = "本角色",
     ["Replaces %s with the choice."] = "用所选配置替换%s。",
@@ -258,6 +260,19 @@ local zhCN = {
     ["Each character has one profile, its own: its settings for every Dyre's AddOn."] =
         "每个角色都有自己的配置：该角色所有 Dyre 插件的设置。",
     ["Copy settings from"] = "复制设置来源",
+    ["Copy layout from"] = "复制布局来源",
+    ["Copies only where your frames are and how big they are, and keeps the rest of your settings."] =
+        "只复制框体的位置和大小，其余设置保持不变。",
+    ["Pick another character's profile, or Defaults, to copy its layout."] =
+        "请选择其他角色的配置或“默认”后复制其布局。",
+    ["Copy the layout of %s to %s?\n\nThis moves and resizes your frames. Your other settings stay as they are."] =
+        "将 %s 的布局复制到 %s？\n\n这会移动并调整你的框体。其他设置保持不变。",
+    ["Moves and resizes your frames to match the choice."] = "按所选内容移动并调整你的框体。",
+    ["Copy the layout above"] = "复制上方布局",
+    ["There is no layout to copy from that choice."] = "该选项没有可复制的布局。",
+    ["Frames move out of combat."] = "战斗结束后才能移动框体。",
+    ["nothing differed"] = "没有差异",
+    ["Layout copied (changed: %s)"] = "布局已复制（变更：%s）",
 
     -- Tank tools: sounds, markers, commands
     ["Game Warnings"] = "游戏警告",
@@ -458,6 +473,7 @@ local zhCN = {
     ["Frostfire Bolt"] = "霜火之箭",
     ["Polymorph"] = "变形术",
     ["Moonfire"] = "月火术",
+    ["Faerie Fire"] = "精灵之火",
     ["Insect Swarm"] = "虫群",
     ["Entangling Roots"] = "纠缠根须",
     ["Rake"] = "斜掠",
@@ -599,6 +615,25 @@ local zhCN = {
     ["Opacity in combat"] = "战斗内不透明度",
     ["How solid the bar is in combat. It shows at 80% or more while your mouse is over it."] =
         "战斗内该栏的实心程度。鼠标移上去时至少显示为 80%。",
+
+    -- Toolkit 2.28.0: nameplate range setting
+    ["Show nameplates farther away"] = "显示更远处的姓名板",
+    ["Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so Dyre's AddOns "
+        .. "see mobs from farther away."] =
+        "将姓名板显示距离扩大到 80 码（游戏通常为 41 或 45 码），让 Dyre 的插件能从更远处发现怪物。",
+
+    -- Toolkit 2.30.0: arc ring, stack counters
+    ["Arcs"] = "弧线",
+    ["Arc size"] = "弧线大小",
+    ["How big all the arcs around your character are."] = "你角色周围所有弧线的大小。",
+    ["Puts the arcs around your character back to their normal size."] =
+        "将你角色周围的弧线恢复为正常大小。",
+    ["Bar"] = "横条",
+    ["Arc, fills bottom up"] = "弧线，自下而上填充",
+    ["Arc, fills top down"] = "弧线，自上而下填充",
+    ["Left"] = "左侧",
+    ["Right"] = "右侧",
+    ["Both"] = "两侧",
 }
 
 ns.LOCALES = {enUS = enUS, zhCN = zhCN}

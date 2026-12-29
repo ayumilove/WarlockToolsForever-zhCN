@@ -6,8 +6,8 @@ local _, DBR = ...
 -- (author): Dampen and Amplify Magic, and Paladin Blessings.
 --
 -- key: saved per character, unique across classes. spells: the ranks you can
--- cast yourself, lowest first. A click casts spells[1]'s name, which the
--- client casts at your highest rank, unless prefer is given: then a click
+-- cast yourself, lowest first. A click casts your highest known rank's
+-- name (a language can name ranks apart), unless prefer is given: then a click
 -- recasts the one you used last, else the first of prefer you know (for buffs
 -- with several spells, such as a Mage's armors); with best, always the first
 -- of prefer you know, never the last one (Demon Armor). group: the buff also goes on
@@ -55,6 +55,10 @@ local _, DBR = ...
 -- tankOnly: shown only solo, or as your group's designated tank (the Tank
 -- role, or a raid's main tank), or with the player's "Always show" switch.
 -- knownBy: the spells that make it apply, instead of spells.
+-- lockout: a debuff the cast leaves that stops the next one (Weakened Soul),
+-- {spell, seconds}: while it is up on the watched unit the reminder counts it
+-- down and is not red. late: its default place is after the row's others,
+-- which keep theirs.
 -- petSpell: your pet casts it, not you. It applies only while a living pet
 -- of yours has it on its pet bar (any rank: one name for all of them).
 -- Demonic Sacrifice's buffs, each with the Summon spell of the demon it came
@@ -192,8 +196,30 @@ DBR.BUFFS = {
         {key = "shadowProtection", label = DBR.T("Shadow Protection"), on = false,
             spells = {976, 10957, 10958},
             group = {spells = {{spell = 27683, reagent = 17029}}}},
+        -- RyleyD on CurseForge; Dyre, 2026-12-27: "one icon in both scenarios
+        -- that casts on the tank if there is one, or me otherwise"; "make it
+        -- on by default, it works well and is helpful".
+        {key = "powerWordShield", label = DBR.T("Power Word: Shield"), on = true, others = true, tank = true,
+            spells = {17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901},
+            combatWindow = true, duration = 30, lockout = {spell = 6788, seconds = 15}, late = true,
+            tooltip = DBR.T("Show an icon when your group's tank, or you with no tank, can get a new Power Word: Shield; click it to cast it.")},
     },
 }
+
+-- Headmaster's Charge (Dyre, 2026-12-23: "a popular staff click-effect";
+-- Wowhead forever item=13937: "Use: Gives 20 additional intellect to party
+-- members within 30 yards. (10 Min Cooldown)"; spell=18264, a 15-minute
+-- buff). item: known only while that item is in that slot, and a click uses
+-- the slot ("/use 16"). Your own buff only, no count (Dyre). The buff's ID is
+-- Wowhead's spell 18264, not checked in client (Dyre: "go with the published
+-- wowhead spell id"). Every class that can use a staff.
+local HEADMASTERS_CHARGE = {key = "headmastersCharge", label = "Headmaster's Charge", on = true,
+    spells = {18264}, item = {id = 13937, slot = 16},
+    tooltip = "Show an icon while you have Headmaster's Charge equipped and lack its buff; click it to use the staff."}
+for _, class in ipairs({"DRUID", "HUNTER", "MAGE", "PRIEST", "SHAMAN", "WARLOCK", "WARRIOR"}) do
+    DBR.BUFFS[class] = DBR.BUFFS[class] or {}
+    table.insert(DBR.BUFFS[class], HEADMASTERS_CHARGE)
+end
 
 -- Warnings, on-screen messages rather than icons (author, 1.5.0: "use the
 -- same mechanism (Message Box on-screen, like DCM) for the taunting-warnings
@@ -220,5 +246,8 @@ DBR.WARNINGS = {
     WARLOCK = {
         {key = "warlockPetTaunt", label = DBR.T("Warn: pet taunt on in a group"), kind = "petTaunt",
             petTaunts = {3716, 7809, 7810, 7811, 11774, 11775, 27270, 17735, 17750, 17751, 17752, 27271, 33701, 33698, 33699, 33700}, knownBy = {697, 30146}},
+        -- Soulstone.lua times and shows it (Dyre, 2026-12-25); knownBy: Create Soulstone's ranks.
+        {key = "soulstoneEnding", label = DBR.T("Warn: Soulstone ending"), kind = "soulstone",
+            knownBy = {693, 20752, 20755, 20756, 20757}},
     },
 }

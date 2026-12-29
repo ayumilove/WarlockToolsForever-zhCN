@@ -1,0 +1,38 @@
+## Interface: 16001, 11509
+## Title: Dyre's Toolkit
+## Notes: One layout mode, grid, minimap menu, settings home, and profiles for Dyre's AddOns
+## Author: Dyre
+## Version: 2.30.1
+## IconTexture: Interface\Icons\INV_Misc_Wrench_01
+## Category: Dyre's AddOns
+## SavedVariables: DyresToolkitDB
+## SavedVariablesPerCharacter: DyresToolkitCharDB
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+Core.lua
+Bindings.lua
+Layout.lua
+Widgets.lua
+Settings.lua
+SettingsTemplates.xml
+Profiles.lua
+Minimap.lua
+Auras.lua
+Units.lua
+ArcRing.lua
+Procs.lua
+HealthBars.lua
+Spells.lua
+Macros.lua
+Announce.lua
+ClassData.lua
+Owners.lua
+Control.lua
+DotTracker.lua
+PlateDots.lua
+DotPredict.lua
+Weapons.lua
+StackCounter.lua

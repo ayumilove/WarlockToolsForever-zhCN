@@ -1,0 +1,2515 @@
+diff --git a/upstream/DyresToolkit/ArcRing.lua b/DyresToolkit/ArcRing.lua
+index 29dcd6a..5a9e314 100644
+--- a/upstream/DyresToolkit/ArcRing.lua
++++ b/DyresToolkit/ArcRing.lua
+@@ -46,7 +46,7 @@ local GAP = 3
+ local MIN_RADIUS = 120
+ local DEFAULT_PLACE = {point = "CENTER", relativePoint = "CENTER", x = 0, y = -20}
+ local WIDGET_KEY = "arcring"
+-local WIDGET_TITLE = "Arcs"
++local WIDGET_TITLE = ns.T("Arcs")
+ 
+ local ring = {lanes = {}, byKey = {}}
+ 
+@@ -144,7 +144,7 @@ local function RegisterProfile()
+     if type(DyresToolkit.RegisterProfilePart) ~= "function" then
+         return
+     end
+-    DyresToolkit.RegisterProfilePart({addon = PROFILE_PART, title = "Arcs", current = Store, sanitize = SanitizeRing,
++    DyresToolkit.RegisterProfilePart({addon = PROFILE_PART, title = ns.T("Arcs"), current = Store, sanitize = SanitizeRing,
+         layout = {{"position"}, {"scale"}},
+         refresh = function()
+             DyresToolkit.ReapplyWidgets("DyresToolkit")
+@@ -244,10 +244,10 @@ function DyresToolkit.AddArcRingSettings(category, layout, opts)
+     opts = type(opts) == "table" and opts or {}
+     local owner = (type(opts.owner) == "string" and opts.owner or "ROW"):upper():gsub("[^%w_]", "_")
+     return DyresToolkit.AddWidgetSettings(category, layout, Ring(), {
+-        labels = {scale = "Arc size"},
+-        tooltips = {scale = "How big all the arcs around your character are."},
+-        resetName = "Arcs",
+-        resetTooltip = "Puts the arcs around your character back to their normal size.",
++        labels = {scale = ns.T("Arc size")},
++        tooltips = {scale = ns.T("How big all the arcs around your character are.")},
++        resetName = ns.T("Arcs"),
++        resetTooltip = ns.T("Puts the arcs around your character back to their normal size."),
+         variable = function(name)
+             name = name .. "_" .. owner
+             return type(opts.variable) == "function" and opts.variable(name) or name
+@@ -269,7 +269,7 @@ function DyresToolkit.AddArcRingHomeSettings(category)
+         return nil
+     end
+     local setting = Settings.RegisterProxySetting(category, "DYRE_DYRESTOOLKIT_ARCRING_SCALE_HOME",
+-        Settings.VarType.Number, "Arc size", HOME_SCALE.default,
++        Settings.VarType.Number, ns.T("Arc size"), HOME_SCALE.default,
+         function()
+             if ring.widget then
+                 return ring.widget:GetSetting("scale")
+@@ -287,7 +287,7 @@ function DyresToolkit.AddArcRingHomeSettings(category)
+             function(value) return string.format("%d%%", value) end)
+     end
+     local slider = Settings.CreateSlider(category, setting, options,
+-        "How big all the arcs around your character are.")
++        ns.T("How big all the arcs around your character are."))
+     if type(slider) == "table" and type(slider.AddModifyPredicate) == "function" then
+         slider:AddModifyPredicate(DyresToolkit.ArcRingInUse)
+     end
+diff --git a/upstream/DyresToolkit/ClassData.lua b/DyresToolkit/ClassData.lua
+index e2fdc25..b02697b 100644
+--- a/upstream/DyresToolkit/ClassData.lua
++++ b/DyresToolkit/ClassData.lua
+@@ -436,8 +436,13 @@ DyresToolkit.ClassData = {
+         },
+     },
+     PALADIN = {
+-        -- No DoTs on the Does It Die list.
+-        dots = {},
++        -- One maintenance slot, not a damage estimate. Judgement itself
++        -- determines whether the slot is learned; only debuffs can light it.
++        dots = {
++            {key = "judgement", label = "Judgement", dot = true, color = "ffffcf52", cast = 20271,
++                ids = {20271, 21183, 20188, 20300, 20301, 20302, 20303, 20185, 20344, 20345,
++                    20346, 20186, 20354, 20355, 20184}},
++        },
+         ranks = {},
+         families = {},
+         familyOrder = {},
+diff --git a/upstream/DyresToolkit/Control.lua b/DyresToolkit/Control.lua
+index 06bc9a8..13119d4 100644
+--- a/upstream/DyresToolkit/Control.lua
++++ b/DyresToolkit/Control.lua
+@@ -286,7 +286,7 @@ function DyresToolkit.CreateControlTracker(spec)
+         end
+         -- "~": counted from the cast, so a spell broken early (damage breaks
+         -- Fear) is not seen until a unit shows the mob again.
+-        return "  |cff999999" .. (row.estimate and "~" or "") .. math.ceil(remaining) .. " s|r"
++        return ns.T("  |cff999999%s%d s|r"):format(row.estimate and "~" or "", math.ceil(remaining))
+     end
+ 
+     -- A fixedClick slot shows while you have a live hostile focus (its state
+@@ -324,7 +324,8 @@ function DyresToolkit.CreateControlTracker(spec)
+         local focusGUID = focusBox and DyresToolkit.FocusWorks() and DyresToolkit.MobKey("focus")
+         if focusBox then
+             local name = DyresToolkit.ReadName("focus")
+-            focusBox.display.name:SetText(sample and not name and "Focus (sample)" or ("Focus: " .. (name or "")))
++            focusBox.display.name:SetText(sample and not name and ns.T("Focus (sample)")
++                or ns.T("Focus: %s"):format(name or ""))
+         end
+         for index, row in ipairs(tracker.rows) do
+             local holder = row.holder
+@@ -341,7 +342,7 @@ function DyresToolkit.CreateControlTracker(spec)
+                 row.name:SetText(row.mobName .. (spec.countdown and TimeText(row) or ""))
+                 row:Show()
+             elseif spent then
+-                row.name:SetText(idle and (DyresToolkit.ReadName("focus") or "Focus") or holder.mobName)
++                row.name:SetText(idle and (DyresToolkit.ReadName("focus") or ns.T("Focus")) or holder.mobName)
+                 row:Show()
+             elseif sample and spec.samples and spec.samples[index] then
+                 row.name:SetText(spec.samples[index])
+@@ -677,7 +678,7 @@ function DyresToolkit.CreateControlTracker(spec)
+         frame.placeholder:SetPoint("LEFT", frame.line, "LEFT", 1, 0)
+         if look.label then
+             frame.label = frame:CreateFontString(nil, "BORDER", "GameFontDisableSmall")
+-            frame.label:SetText(DyresToolkit.SpellName(first) or def.label)
++            frame.label:SetText(DyresToolkit.SpellName(first) or ns.T(def.label))
+         end
+         ApplyLook(frame, look)
+     end
+@@ -709,11 +710,11 @@ function DyresToolkit.CreateControlTracker(spec)
+         end
+         GameTooltip:SetOwner(holder, "ANCHOR_TOP")
+         if holder.spellName then
+-            GameTooltip:SetText("Click: " .. holder.spellName .. " your focus again.", 1, 1, 1)
+-            GameTooltip:AddLine("No marker and no target change. With no focus it does nothing.", 0.7, 0.7, 0.7,
+-                true)
++            GameTooltip:SetText(ns.T("Click: %s your focus again."):format(holder.spellName), 1, 1, 1)
++            GameTooltip:AddLine(ns.T("No marker and no target change. With no focus it does nothing."), 0.7, 0.7,
++                0.7, true)
+         else
+-            GameTooltip:SetText("Your crowd control shows here with its time left.", 0.7, 0.7, 0.7)
++            GameTooltip:SetText(ns.T("Your crowd control shows here with its time left."), 0.7, 0.7, 0.7)
+         end
+         GameTooltip:Show()
+     end
+@@ -770,10 +771,10 @@ function DyresToolkit.CreateControlTracker(spec)
+         Draggable(box)
+         local def = tracker.focusDef
+         box:SetScript("OnEnter", function(self)
+-            local spell = DyresToolkit.SpellName(def.ids[1]) or def.label
++            local spell = DyresToolkit.SpellName(def.ids[1]) or ns.T(def.label)
+             GameTooltip:SetOwner(self, "ANCHOR_TOP")
+-            GameTooltip:SetText("Click: " .. spell .. " your focus again.", 1, 1, 1)
+-            GameTooltip:AddLine("Only your focus; with no focus it does nothing.", 0.7, 0.7, 0.7, true)
++            GameTooltip:SetText(ns.T("Click: %s your focus again."):format(spell), 1, 1, 1)
++            GameTooltip:AddLine(ns.T("Only your focus; with no focus it does nothing."), 0.7, 0.7, 0.7, true)
+             GameTooltip:Show()
+         end)
+         box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+diff --git a/upstream/DyresToolkit/Core.lua b/DyresToolkit/Core.lua
+index d9e51e8..6c0a5de 100644
+--- a/upstream/DyresToolkit/Core.lua
++++ b/DyresToolkit/Core.lua
+@@ -143,12 +143,12 @@ function DyresToolkit.SetLocked(locked)
+         ns.RefreshMinimap()
+     end
+     if locked then
+-        ns.Report("Frames locked.")
++        ns.Report(ns.T("Frames locked."))
+     elseif InCombatLockdown() then
+-        ns.Report("Frames unlocked: they can be dragged after combat.")
++        ns.Report(ns.T("Frames unlocked: they can be dragged after combat."))
+     else
+-        ns.Report("Frames unlocked: drag them where you want (Shift-drag moves a snapped group), "
+-            .. "then type /dyre lock.")
++        ns.Report(ns.T("Frames unlocked: drag them where you want (Shift-drag moves a snapped group), "
++            .. "then type /dyre lock."))
+     end
+ end
+ 
+@@ -250,14 +250,14 @@ function ns.SetGridSize(size)
+ end
+ 
+ -- /dyre, and /dyretoolkit in case another AddOn uses /dyre.
+-local USAGE = "Use /dyre (settings), /dyre unlock, /dyre lock, /dyre grid, /dyre snap, /dyre minimap, "
+-    .. "or /dyre debug."
++local USAGE = ns.T("Use /dyre (settings), /dyre unlock, /dyre lock, /dyre grid, /dyre snap, /dyre minimap, "
++    .. "or /dyre debug.")
+ -- The threat, tank, and swing words moved to Dyre's Threat and Combat Tools
+ -- in 2.16.0 (Dyre, 2026-11-26). Its own command is /dct.
+ ns.MOVED_WORDS = {pull = true, tank_reset = true, tank_debug = true, debug_threat = true, debug_taunts = true,
+     debug_dots = true, threat_debug = true, taunt_debug = true, swing_reset = true, debug_swing = true}
+-ns.MOVED = "The threat labels, tank tools, and swing timer are now in Dyre's Threat and Combat Tools: "
+-    .. "install it from CurseForge, then use /dct."
++ns.MOVED = ns.T("The threat labels, tank tools, and swing timer are now in Dyre's Threat and Combat Tools: "
++    .. "install it from CurseForge, then use /dct.")
+ 
+ function ns.HandleCommand(message)
+     local command = type(message) == "string" and message:match("^%s*(%S*)")
+@@ -276,10 +276,11 @@ function ns.HandleCommand(message)
+         DyresToolkit.Lock()
+     elseif command == "grid" then
+         ns.SetGrid(not ns.db.grid)
+-        ns.Report(ns.db.grid and "The grid shows while frames are unlocked." or "The grid is hidden.")
++        ns.Report(ns.db.grid and ns.T("The grid shows while frames are unlocked.") or ns.T("The grid is hidden."))
+     elseif command == "snap" then
+         ns.SetSnapToGrid(not ns.db.snapToGrid)
+-        ns.Report(ns.db.snapToGrid and "Frames snap to the grid." or "Frames no longer snap to the grid.")
++        ns.Report(ns.db.snapToGrid and ns.T("Frames snap to the grid.")
++            or ns.T("Frames no longer snap to the grid."))
+     elseif command == "minimap" then
+         ns.SetMinimapShown(ns.db.minimap.hide == true)
+     elseif command == "weapon" and ns.ReportWeaponEnchant then
+@@ -288,7 +289,7 @@ function ns.HandleCommand(message)
+         -- Until reload: failing hooks of other AddOns are said in chat
+         -- (HealthBars.lua), the ones so far first.
+         ns.debug = not ns.debug
+-        ns.Report(ns.debug and "Debug mode is on until you reload." or "Debug mode is off.")
++        ns.Report(ns.debug and ns.T("Debug mode is on until you reload.") or ns.T("Debug mode is off."))
+         if ns.debug and ns.ReportProblems then
+             ns.ReportProblems()
+         end
+@@ -326,8 +327,9 @@ events:SetScript("OnEvent", function(self, event, name)
+     -- (where its sections were before 2.16.0), then the Profile section.
+     local category, layout = ns.HomeCategory()
+     DyresToolkit.AddSettingsLink(category, layout, {addon = "DyresCombatTools",
+-        name = "Threat and Combat Tools", button = "Open",
+-        tooltip = "Dyre's Threat and Combat Tools: threat labels and sounds, tank tools, and the swing timer.",
+-        missing = "These are now in Dyre's Threat and Combat Tools: install it from CurseForge."})
++        name = ns.T("Threat and Combat Tools"), button = ns.T("Open"),
++        tooltip = ns.T("Dyre's Threat and Combat Tools: threat labels and sounds, tank tools, and the swing "
++            .. "timer."),
++        missing = ns.T("These are now in Dyre's Threat and Combat Tools: install it from CurseForge.")})
+     ns.AddProfileSettings(category, layout)
+ end)
+diff --git a/upstream/DyresToolkit/DotTracker.lua b/DyresToolkit/DotTracker.lua
+index fa912c2..511fb02 100644
+--- a/upstream/DyresToolkit/DotTracker.lua
++++ b/DyresToolkit/DotTracker.lua
+@@ -122,6 +122,15 @@ local PADDING = 6
+ -- it stays until combat ends (WTF player feedback).
+ local UNSEEN_SECONDS = 10
+ local MAX_NAMEPLATE_UNITS = 40
++-- The hover line (2.14.1-fork.1): while the mouse is on a row (or one of its
++-- cast buttons), gold sparks flow from the row to the mob's nameplate (else
++-- its target or focus frame), so you see which mob the row is about.
++local LINE_COLOR = {1, 0.84, 0.35}
++local LINE_SPARKS = 12
++local LINE_SPARK_SIZE = 3
++local LINE_TICK = 0.1
++local LINE_INSET = 0.08
++local LINE_SPEED = 0.5
+ -- How long a cast with two or more mobs of its name waits for an aura on one
+ -- of them (the aura confirm, at OnCastSucceeded): DotPredict's
+ -- PROJECTILE_TRAVEL. Dyre's probe saw the aura 0.3-0.9 s after success.
+@@ -144,9 +153,9 @@ local DEFAULT_POINT = {"CENTER", "CENTER", -260, 120}
+ -- The panels' labels while frames are unlocked (2.20.0; Dyre, 2026-11-28:
+ -- "A lot of the WTF widgets (DoT trackers, CC Bars) do not have any label at
+ -- all"): the owner's short form and the panel's name, as its settings say.
+-local SECTION_LABELS = {target = "Target", focus = "Focus", list = "Others"}
+-local SAMPLE_NAMES = {target = "Target (sample)", focus = "Focus (sample)",
+-    list = {"Another mob (sample)", "One more mob (sample)"}}
++local SECTION_LABELS = {target = ns.T("Target"), focus = ns.T("Focus"), list = ns.T("Others")}
++local SAMPLE_NAMES = {target = ns.T("Target (sample)"), focus = ns.T("Focus (sample)"),
++    list = {ns.T("Another mob (sample)"), ns.T("One more mob (sample)")}}
+ local PINNED = {
+     target = {unit = "target", driver = "[@target,harm,nodead] show; hide"},
+     focus = {unit = "focus", driver = "[@focus,exists,harm,nodead] show; hide"},
+@@ -1022,9 +1031,14 @@ function DyresToolkit.CreateDotTracker(spec)
+         end
+     end
+ 
++    -- The hover line's two ends (set after FindUnit, below).
++    local StartHover, StopHover
++
+     local function CreateRow(parent, unit)
+         local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+         row.panelKey = unit or "list"
++        row:SetScript("OnEnter", function(self) StartHover(self) end)
++        row:SetScript("OnLeave", function(self) StopHover(self) end)
+         row:SetSize(RowWidth(row.panelKey), RowHeight(row.panelKey))
+         row:SetBackdrop({bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10,
+@@ -1055,7 +1069,7 @@ function DyresToolkit.CreateDotTracker(spec)
+                 placeholder:SetPoint("LEFT", line, "LEFT", 1, 0)
+                 local label = ScaleFont(regions:CreateFontString(nil, "BORDER", "GameFontDisableSmall"), row.panelKey)
+                 label:SetPoint("LEFT", line, "LEFT", BarIcon(row.panelKey) + 8, 0)
+-                label:SetText(slot.label)
++                label:SetText(ns.T(slot.label))
+             end
+         end
+         local container = DyresToolkit.CreateAuraContainer(row)
+@@ -1195,23 +1209,24 @@ function DyresToolkit.CreateDotTracker(spec)
+         GameTooltip:SetOwner(button, "ANCHOR_TOP")
+         local names = button.smart
+         if names then
+-            GameTooltip:SetText("Smart curse on your " .. button.unit .. ".", 1, 1, 1)
+-            GameTooltip:AddLine("Click: " .. button.spellName, 1, 1, 1)
++            GameTooltip:SetText(ns.T("Smart curse on your %s."):format(ns.T(button.unit)), 1, 1, 1)
++            GameTooltip:AddLine(ns.T("Click: %s"):format(button.spellName), 1, 1, 1)
+             if names.tongues and names.tongues ~= button.spellName then
+-                GameTooltip:AddLine("Ctrl-click: " .. names.tongues, 1, 1, 1)
++                GameTooltip:AddLine(ns.T("Ctrl-click: %s"):format(names.tongues), 1, 1, 1)
+             end
+             if names.recklessness and names.recklessness ~= button.spellName then
+-                GameTooltip:AddLine("Shift-click: " .. names.recklessness, 1, 1, 1)
++                GameTooltip:AddLine(ns.T("Shift-click: %s"):format(names.recklessness), 1, 1, 1)
+             end
+             if names.weakness ~= button.spellName then
+-                GameTooltip:AddLine("Ctrl+Shift-click: " .. names.weakness, 1, 1, 1)
++                GameTooltip:AddLine(ns.T("Ctrl+Shift-click: %s"):format(names.weakness), 1, 1, 1)
+             end
+-            GameTooltip:AddLine("The letter shows the best curse for this mob: T Tongues for a caster, "
+-                .. "else E Elements or W Weakness.", 0.7, 0.7, 0.7, true)
++            GameTooltip:AddLine(ns.T("The letter shows the best curse for this mob: T Tongues for a caster, "
++                .. "else E Elements or W Weakness."), 0.7, 0.7, 0.7, true)
+         elseif button.spellName then
+-            GameTooltip:SetText("Click: cast " .. button.spellName .. " on your " .. button.unit .. ".", 1, 1, 1)
++            GameTooltip:SetText(ns.T("Click: cast %s on your %s."):format(button.spellName, ns.T(button.unit)),
++                1, 1, 1)
+         else
+-            GameTooltip:SetText("You know no spell for this slot yet; it recasts the last one you used.",
++            GameTooltip:SetText(ns.T("You know no spell for this slot yet; it recasts the last one you used."),
+                 0.7, 0.7, 0.7)
+         end
+         GameTooltip:Show()
+@@ -1307,8 +1322,14 @@ function DyresToolkit.CreateDotTracker(spec)
+                 mark:SetTextColor(1, 0.82, 0)
+                 button.mark = mark
+             end
+-            button:SetScript("OnEnter", ShowCastTooltip)
+-            button:SetScript("OnLeave", function() GameTooltip:Hide() end)
++            button:SetScript("OnEnter", function(self)
++                ShowCastTooltip(self)
++                StartHover(self:GetParent())
++            end)
++            button:SetScript("OnLeave", function(self)
++                GameTooltip:Hide()
++                StopHover(self:GetParent())
++            end)
+             row.casts[slotIndex] = button
+         end
+         row:EnableMouse(true)
+@@ -1376,6 +1397,158 @@ function DyresToolkit.CreateDotTracker(spec)
+         return DyresToolkit.FindUnit(guid, spec.find or DEFAULT_FIND)
+     end
+ 
++    -- The hover line (2.14.1-fork.1) ---------------------------------------------
++
++    local line, lineTicker, lineWait
++
++    -- The owner's switch (store.hoverLine; only false turns it off).
++    local function HoverLineOn()
++        return store.hoverLine ~= false
++    end
++
++    -- A frame's center in UIParent units, whatever the frame's own scale.
++    local function UIPos(frame)
++        local x, y = frame:GetCenter()
++        if type(x) ~= "number" or type(y) ~= "number" then
++            return nil
++        end
++        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
++        return x * scale, y * scale
++    end
++
++    -- The mob a row is about: the pinned unit, else the list row's mob.
++    local function LineUnit(row)
++        if row.unit then
++            return row.unit
++        end
++        if row.guid then
++            return FindUnit(row.guid)
++        end
++    end
++
++    -- A nameplate first; on no plate, the target's or focus's own frame (the
++    -- pinned rows' units), so the line still points at the mob.
++    local function LineAnchor(unit)
++        if not unit or not UnitExists(unit) then
++            return nil
++        end
++        if type(C_NamePlate) == "table" and type(C_NamePlate.GetNamePlateForUnit) == "function" then
++            local plate = C_NamePlate.GetNamePlateForUnit(unit)
++            if plate and plate:IsVisible() then
++                return plate
++            end
++        end
++        local frame = unit == "target" and rawget(_G, "TargetFrame")
++            or unit == "focus" and rawget(_G, "FocusFrame")
++        if frame and frame:IsVisible() then
++            return frame
++        end
++    end
++
++    -- The row, or one of its cast buttons, under the mouse.
++    local function RowHovered(row)
++        if row:IsMouseOver() then
++            return true
++        end
++        for _, button in pairs(row.casts or {}) do
++            if button:IsMouseOver() then
++                return true
++            end
++        end
++        return false
++    end
++
++    local function HideLine()
++        tracker.hoverRow = nil
++        if line then
++            line:Hide()
++        end
++        if lineTicker then
++            lineTicker:SetScript("OnUpdate", nil)
++        end
++    end
++
++    local function UpdateLine()
++        local row = tracker.hoverRow
++        if not row or not HoverLineOn() or not row:IsShown() or not RowHovered(row) then
++            HideLine()
++            return
++        end
++        local unit = LineUnit(row)
++        local anchor = unit and LineAnchor(unit)
++        local fromX, fromY = UIPos(row)
++        local toX, toY = anchor and UIPos(anchor)
++        for _, spark in ipairs(line.sparks) do
++            spark:Hide()
++        end
++        if not fromX or not toX then
++            return
++        end
++        local dx, dy = toX - fromX, toY - fromY
++        local phase = (GetTime() * LINE_SPEED) % 1
++        local count = #line.sparks
++        for index = 1, count do
++            local spark = line.sparks[index]
++            local at = (index - 1) / count + phase
++            if at >= 1 then
++                at = at - 1
++            end
++            at = LINE_INSET + at * (1 - 2 * LINE_INSET)
++            spark:ClearAllPoints()
++            spark:SetPoint("BOTTOMLEFT", line, "BOTTOMLEFT", fromX + dx * at - LINE_SPARK_SIZE / 2,
++                fromY + dy * at - LINE_SPARK_SIZE / 2)
++            spark:Show()
++        end
++    end
++
++    local function LineTick(_, elapsed)
++        lineWait = (lineWait or 0) + elapsed
++        if lineWait < LINE_TICK then
++            return
++        end
++        lineWait = 0
++        UpdateLine()
++    end
++
++    local function LineFrame()
++        if not line then
++            line = CreateFrame("Frame", nil, UIParent)
++            line:SetAllPoints(UIParent)
++            line:SetFrameStrata("HIGH")
++            line:EnableMouse(false)
++            line:Hide()
++            line.sparks = {}
++            for index = 1, LINE_SPARKS do
++                local spark = line:CreateTexture(nil, "OVERLAY")
++                spark:SetTexture("Interface\\Buttons\\WHITE8X8")
++                spark:SetVertexColor(LINE_COLOR[1], LINE_COLOR[2], LINE_COLOR[3], 0.9)
++                spark:SetSize(LINE_SPARK_SIZE, LINE_SPARK_SIZE)
++                spark:Hide()
++                line.sparks[index] = spark
++            end
++            lineTicker = CreateFrame("Frame")
++        end
++        return line
++    end
++
++    StartHover = function(row)
++        if not row or not HoverLineOn() then
++            return
++        end
++        LineFrame():Show()
++        tracker.hoverRow = row
++        lineTicker:SetScript("OnUpdate", LineTick)
++        UpdateLine()
++    end
++
++    -- A child button's OnLeave may arrive first when the mouse moves within
++    -- the row; the ticker keeps the line up while any part still has it.
++    StopHover = function(row)
++        if tracker.hoverRow == row and not RowHovered(row) then
++            HideLine()
++        end
++    end
++
+     local function Bind(row, unit)
+         local wanted = unit or "none"
+         -- Still the same unit, maybe for another mob: only the health changes.
+diff --git a/upstream/DyresToolkit/DyresToolkit.toc b/DyresToolkit/DyresToolkit.toc
+index 1b5c1a6..0f209d3 100644
+--- a/upstream/DyresToolkit/DyresToolkit.toc
++++ b/DyresToolkit/DyresToolkit.toc
+@@ -1,8 +1,11 @@
+ ## Interface: 16001, 11509
+ ## Title: Dyre's Toolkit
+ ## Notes: One layout mode, grid, minimap menu, settings home, and profiles for Dyre's AddOns
++## Title-zhCN: Dyre's Toolkit
++## Notes-zhCN: Dyre 插件的统一布局模式、网格、小地图菜单、设置主页与配置档（汉化增强版）
+ ## Author: Dyre
+ ## Version: 2.30.1
++## X-DTK-Fork: 2.30.1-fork.1
+ ## IconTexture: Interface\Icons\INV_Misc_Wrench_01
+ ## Category: Dyre's AddOns
+ ## SavedVariables: DyresToolkitDB
+@@ -12,6 +15,7 @@ Libs\LibStub\LibStub.lua
+ Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+ Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+ Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
++Locales.lua
+ Core.lua
+ Bindings.lua
+ Layout.lua
+diff --git a/upstream/DyresToolkit/HealthBars.lua b/DyresToolkit/HealthBars.lua
+index d986e4e..358ec96 100644
+--- a/upstream/DyresToolkit/HealthBars.lua
++++ b/DyresToolkit/HealthBars.lua
+@@ -64,9 +64,9 @@ local LIGHTEN = 0.5
+ local DARKEN = 0.55
+ local OUTLINE_LIGHTEN = 0.4
+ local OUTLINE_ALPHA = 0.3
+-local DIES_TEXT = "DIES"
++local DIES_TEXT = ns.T("DIES")
+ local DIES_COLOR = {1, 0.1, 0.1}
+-local DIES_FONT = "Fonts\\FRIZQT__.TTF"
++local DIES_FONT = ns.IsChinese and "Fonts\\ARKai_T.TTF" or "Fonts\\FRIZQT__.TTF"
+ local DIES_SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+ local DIES_SIZE = {target = 14, plate = 11, row = 10}
+ local DIES_GAP = 2
+diff --git a/DyresToolkit/Locales.lua b/DyresToolkit/Locales.lua
+new file mode 100644
+index 0000000..dd66343
+--- /dev/null
++++ b/DyresToolkit/Locales.lua
+@@ -0,0 +1,656 @@
++local _, ns = ...
++
++-- Strings in this AddOn, keyed by the English text (WTF's Locales.lua
++-- pattern): a lookup that misses returns the English, so a string added by a
++-- later version still shows. Spell names come from the client; these are the
++-- toolkit's own words.
++local enUS = {}
++local zhCN = {
++    ["Judgement"] = "审判",
++    -- Home, core, minimap
++    ["Dyre's AddOns"] = "Dyre's 插件",
++    ["The settings page is unavailable on this client. Use /dyre unlock and /dyre lock."] =
++        "此客户端没有设置页面。请使用 /dyre unlock 和 /dyre lock。",
++    ["The settings open out of combat."] = "战斗结束后才能打开设置。",
++    ["Open settings"] = "打开设置",
++    ["Install %s from CurseForge."] = "请从 CurseForge 安装 %s。",
++    ["Frames locked."] = "框体已锁定。",
++    ["Frames unlocked: they can be dragged after combat."] = "框体已解锁：战斗结束后即可拖动。",
++    ["Frames unlocked: drag them where you want (Shift-drag moves a snapped group), then type /dyre lock."] =
++        "框体已解锁：拖到想要的位置（按住 Shift 拖动可整体移动已吸附的一组），然后输入 /dyre lock。",
++    ["The grid shows while frames are unlocked."] = "解锁框体时显示网格。",
++    ["The grid is hidden."] = "网格已隐藏。",
++    ["Frames snap to the grid."] = "框体吸附到网格。",
++    ["Frames no longer snap to the grid."] = "框体不再吸附到网格。",
++    ["Debug mode is on until you reload."] = "调试模式已开启，重载后关闭。",
++    ["Debug mode is off."] = "调试模式已关闭。",
++    ["Use /dyre (settings), /dyre unlock, /dyre lock, /dyre grid, /dyre snap, /dyre minimap, "
++        .. "/dyre debug, /dyre pull [seconds], /dyre tank_reset, /dyre tank_debug, or /dyre debug_threat."] =
++        "用法：/dyre（设置）、/dyre unlock、/dyre lock、/dyre grid、/dyre snap、/dyre minimap、"
++        .. "/dyre debug、/dyre pull [秒数]、/dyre tank_reset、/dyre tank_debug 或 /dyre debug_threat。",
++    ["Unlock frames"] = "解锁框体",
++    ["Lock frames"] = "锁定框体",
++    ["Settings"] = "设置",
++    ["Show the grid"] = "显示网格",
++    ["Snap to the grid"] = "吸附到网格",
++    ["Left-click: unlock frames"] = "左键：解锁框体",
++    ["Left-click: lock frames"] = "左键：锁定框体",
++    ["Right-click: menu"] = "右键：菜单",
++    ["Left-click locks or unlocks frames; right-click opens a menu. /dyre minimap does the same."] =
++        "左键锁定或解锁框体；右键打开菜单。 /dyre minimap 效果相同。",
++
++    -- The toolkit's own page
++    ["Every Dyre's AddOn shows its frames to drag. Shift-drag moves a group of snapped frames. /dyre unlock and /dyre lock do the same."] =
++        "所有 Dyre 插件都会显示可拖动的框体。按住 Shift 拖动可整体移动已吸附的一组。 /dyre unlock 和 /dyre lock 效果相同。",
++    ["While frames are unlocked, a grid across the screen with red lines through its center."] =
++        "解锁框体时，在屏幕上显示网格，中央有红线。",
++    ["A frame you drop near a red center line centers on it, or puts its nearer edge on it. Elsewhere, an edge within a quarter of the grid size of a grey line lines up with it; when both edges are that close, the one that moves the least wins, so check both corners. Snapping to another Dyre's frame comes first. Hold Ctrl as you drop to place a frame exactly."] =
++        "在红色中线附近松开框体，它会居中或把较近的边对齐红线。在其他位置，边距灰线不超过四分之一个网格时会对齐；两边都足够近时，移动更少的那边生效，所以两个角都要看。吸附到其他 Dyre 框体优先。松开时按住 Ctrl 可以精确摆放。",
++    ["Grid size"] = "网格大小",
++    ["The space between grid lines."] = "网格线之间的间距。",
++    ["Minimap button"] = "小地图按钮",
++    ["Welcome messages at login"] = "登录时显示欢迎语",
++    ["Each Dyre's AddOn says its name and version in chat at login. Turn this off to hide those lines for every Dyre's AddOn. Errors and problems always show."] =
++        "每个 Dyre 插件登录时都会在聊天框报出名字和版本。关掉后所有 Dyre 插件都不再显示这些行；错误与问题仍会显示。",
++    ["Text to Speech voice"] = "语音（文字转语音）",
++    ["The game's voice"] = "游戏自带的语音",
++    ["The voice Dyre's AddOns use when they speak."] = "Dyre's 插件朗读时使用的语音。",
++
++    -- Widgets
++    ["Size"] = "大小",
++    ["Width"] = "宽度",
++    ["Height"] = "高度",
++    ["Opacity"] = "不透明度",
++    ["%s · drag to move · /dyre lock when done"] = "%s · 拖动摆放 · 完成后输入 /dyre lock",
++    ["How solid it is. It fades at once, also in combat."] = "不透明度，立即生效，战斗中也可调整。",
++    ["Its %s. A change in combat applies when combat ends."] = "它的%s。战斗中修改会在战斗结束后生效。",
++    ["Reset size"] = "重置大小",
++    ["Back to its own size. Opacity stays as it is."] = "恢复默认大小。不透明度保持不变。",
++
++    -- Group settings
++    ["Threat Indicators: Nameplates"] = "仇恨指示：姓名板",
++    ["Threat Indicators: Target Frame"] = "仇恨指示：目标框体",
++    ["Threat Indicators: Sounds"] = "仇恨指示：声音",
++    ["Group Warnings"] = "团队警告",
++    ["Tank Tools"] = "坦克工具",
++    ["Enable"] = "启用",
++    ["Threat view"] = "仇恨视图",
++    ["Auto"] = "自动",
++    ["Tank"] = "坦克",
++    ["DPS/Healer"] = "输出/治疗",
++    ["Place on nameplates"] = "姓名板位置",
++    ["Left of the bar"] = "生命条左侧",
++    ["Right of the bar"] = "生命条右侧",
++    ["Above the bar"] = "生命条上方",
++    ["Below the bar"] = "生命条下方",
++    ["Nameplate label: left/right"] = "姓名板标签：左右",
++    ["Nameplate label: up/down"] = "姓名板标签：上下",
++    ["Nameplate label size"] = "姓名板标签大小",
++    ["Target label: left/right"] = "目标标签：左右",
++    ["Target label: up/down"] = "目标标签：上下",
++    ["Target label size"] = "目标标签大小",
++    ["Alert sound (red)"] = "警报声音（红色）",
++    ["Warning sound (orange)"] = "警告声音（橙色）",
++    ["Threat sounds when solo"] = "单人时的仇恨声音",
++    ["Pull bars under nameplates"] = "姓名板下方的开怪条",
++    ["Dyre's countdown on screen"] = "屏幕上的 Dyre 倒计时",
++    ["Countdown tick sound"] = "倒计时滴答声",
++    ["Countdown go sound"] = "倒计时开始声",
++    ["Warn: pet taunt on in a group"] = "警告：队伍中宠物嘲讽开启",
++    ["Tank button bar"] = "坦克按钮条",
++    ["Auto (tank only)"] = "自动（仅坦克）",
++    ["Always"] = "始终",
++    ["Never"] = "从不",
++    ["Pull countdown (seconds)"] = "开怪倒计时（秒）",
++    ["Countdown size (%)"] = "倒计时大小（%）",
++    ["Countdown opacity (%)"] = "倒计时不透明度（%）",
++    ["The view's icon and your threat percent beside enemy nameplates. Off: no nameplate labels."] =
++        "在敌方姓名板旁显示仇恨图标和你的仇恨百分比。关闭：不显示姓名板标签。",
++    ["Auto: the shield (tank view) by the tank bar's rule: group role Tank or raid main tank, a Druid "
++        .. "in Bear Form, a Paladin with Righteous Fury, or a Warrior in Defensive Stance; else the "
++        .. "crossed swords (DPS and healer view). Tank and DPS/Healer always use that view.\n\n"
++        .. "Tank view: green while the mob is on you, yellow while another unit has more threat or is "
++        .. "near the pull point, blue while another tank has it, red when it is not on you. DPS/Healer view: "
++        .. "green below the tank, yellow at 80% of the pull point (your target only), orange when you have "
++        .. "more threat than the tank, red when it is on you.\n\nThe view also sets the Target Frame's label "
++        .. "and the threat sounds."] =
++        "自动：按坦克条规则选择盾牌（坦克视图）：队伍职责为坦克或团队主坦、熊形态德鲁伊、开启正义怒火的圣骑士，"
++        .. "或防御姿态战士；否则使用交叉双剑（输出和治疗视图）。坦克与输出/治疗则始终使用对应视图。\n\n"
++        .. "坦克视图：怪物在你身上时绿色，其他单位仇恨更高或接近开怪点时黄色，被另一名坦克拉住时蓝色，不在你身上时红色。"
++        .. "输出/治疗视图：低于坦克时绿色，达到开怪点 80% 时黄色（仅限你的目标），仇恨高于坦克时橙色，怪物在你身上时红色。\n\n"
++        .. "此视图同时决定目标框体标签和仇恨声音。",
++    ["Where the threat label sits beside a nameplate's health bar."] = "仇恨标签在姓名板生命条旁的位置。",
++    ["Moves the nameplate threat label right (more) or left (less) from its place, in pixels. Also the "
++        .. "gap: with the label right of the bar, more is a wider gap."] =
++        "将姓名板仇恨标签从其位置向右（正值）或向左（负值）移动，单位为像素。也决定间距：标签位于生命条右侧时，正值间距更大。",
++    ["Moves the nameplate threat label up (more) or down (less) from its place, in pixels."] =
++        "将姓名板仇恨标签向上（正值）或向下（负值）移动，单位为像素。",
++    ["The size of the nameplate threat label's icon and text: 100% is the default, 200% twice as big, "
++        .. "50% half."] = "姓名板仇恨标签图标和文字的大小：100% 为默认，200% 为两倍大，50% 为一半。",
++    ["The same label above your target frame's health bar. Off: no Target Frame label."] =
++        "在目标框体生命条上方显示同样的标签。关闭：不显示目标框体标签。",
++    ["Moves the target frame's threat label right (more) or left (less) from its place, in pixels."] =
++        "将目标框体仇恨标签向右（正值）或向左（负值）移动，单位为像素。",
++    ["Moves the target frame's threat label up (more) or down (less) from its place, in pixels. Also "
++        .. "the gap above the bar."] = "将目标框体仇恨标签向上（正值）或向下（负值）移动，单位为像素。也决定生命条上方的间距。",
++    ["The size of the target frame's threat label icon and text: 100% is the default, 200% twice as "
++        .. "big, 50% half."] = "目标框体仇恨标签图标和文字的大小：100% 为默认，200% 为两倍大，50% 为一半。",
++    ["The red and orange threat sounds. Off: no threat sounds; the labels still change color."] =
++        "红色和橙色仇恨声音。关闭：没有仇恨声音；标签仍会变色。",
++    ["A sound when a mob's threat label turns red: in the tank view, a mob left you; in the DPS/Healer "
++        .. "view, a mob came to you. At most once every 2 seconds. Default: Dyre's Alerts: Bell buzz, from "
++        .. "Dyre's Sounds 1.5.0 or later; without it, the game's Raid warning. Game Warnings are the game's own "
++        .. "sounds; with Dyre's Sounds installed, all of its sounds follow (Text to Speech says \"Aggro lost\" "
++        .. "or \"Aggro\"). A choice plays once to hear it (not in combat). None: no sound."] =
++        "当怪物的仇恨标签变红时播放声音：坦克视图中表示怪物离开了你；输出/治疗视图中表示怪物转向了你。每 2 秒最多一次。"
++        .. "默认：Dyre's Alerts: Bell buzz，来自 Dyre's Sounds 1.5.0 或更高版本；没有时使用游戏的团队警告。"
++        .. "游戏警告是游戏自带声音；安装 Dyre's Sounds 后可使用其全部声音（语音会说“Aggro lost”或“Aggro”）。"
++        .. "选择后会播放一次试听（战斗外）。无：不播放。",
++    ["A sound when a label turns orange. Tank view: a mob on a nameplate goes from you holding it "
++        .. "securely to another unit having more threat (the label shows LOSING). DPS/Healer view: you have "
++        .. "more threat than the tank (the early yellow plays nothing). At most once every 2 seconds. Default: "
++        .. "Dyre's Alerts: Cartoon shake, from Dyre's Sounds 1.5.0 or later; without it, the game's Quest "
++        .. "failed. Pick another "
++        .. "sound than the red one, so you can tell them apart. With Dyre's Sounds installed, all of its "
++        .. "sounds follow (Text to Speech says \"Losing\" or \"High threat\"). A choice plays once to hear it (not in combat). "
++        .. "None: no sound."] =
++        "当标签变橙色时播放声音。坦克视图：姓名板上的怪物从你稳稳拉住变为其他单位仇恨更高（标签显示“将失”）。"
++        .. "输出/治疗视图：你的仇恨高于坦克（提前出现的黄色不会播放声音）。每 2 秒最多一次。"
++        .. "默认：Dyre's Alerts: Cartoon shake，来自 Dyre's Sounds 1.5.0 或更高版本；没有时使用游戏的“任务失败”。"
++        .. "请选择与红色声音不同的声音，以便区分。安装 Dyre's Sounds 后可使用其全部声音（语音会说“Losing”或“High threat”）。"
++        .. "选择后会播放一次试听（战斗外）。无：不播放。",
++    ["On: the red and orange sounds also play when you are not in a group. Off (the default): they play "
++        .. "only in a party or raid; the threat labels still change color when solo."] =
++        "开启：不在队伍中时也会播放红色和橙色声音。关闭（默认）：仅在队伍或团队中播放；单人时仇恨标签仍会变色。",
++    ["The pull bars, Dyre's countdown on screen, and the pet taunt warning. Off: none of them, whatever "
++        .. "their own switches say. Sending a pull (/dtt pull, the PULL button) still works."] =
++        "开怪条、屏幕上的 Dyre 倒计时和宠物嘲讽警告。关闭：全部不显示，无论它们各自的开关如何。"
++        .. "发送开怪（/dtt pull、PULL 按钮）仍然有效。",
++    ["Tank view, in a party (not a raid): under each enemy nameplate, a thin bar per party member in its "
++        .. "class color, full when that member pulls the mob. No bar for a member not on the mob's threat "
++        .. "list."] = "坦克视图，在队伍中（非团队）：每个敌方姓名板下方显示一条细条，按职业颜色代表每名队员，"
++        .. "该队员拉住怪物时条满。不在怪物仇恨列表中的队员没有条。",
++    ["Sending: /dtt pull and the PULL button always use the best path: Deadly Boss Mods, then BigWigs, then "
++        .. "the game's countdown, then Dyre's Toolkit's own message.\n\n"
++        .. "On screen: Dyre's big countdown for a pull anyone in your group starts, in place of the game's own "
++        .. "countdown, only where no boss mod shows one.\n\n"
++        .. "Deadly Boss Mods: turn on its \"Do not show Pull/Break Timer bar\" and \"Do not show announce text for "
++        .. "Pull/Break Timer\" (/dbm > Global Disables & Filters > Disable DBM Features) and Dyre's countdown "
++        .. "shows instead.\n"
++        .. "BigWigs always shows its own pull bar, so with BigWigs loaded Dyre's countdown stays hidden.\n\n"
++        .. "/dyre unlock shows it to move."] =
++        "发送：/dtt pull 和 PULL 按钮始终使用最佳途径：先 Deadly Boss Mods，再 BigWigs，再游戏倒计时，"
++        .. "最后 Dyre's Toolkit 自己的消息。\n\n"
++        .. "屏幕：当你的队伍中有人发起开怪时，显示 Dyre 的大倒计时，替代游戏自己的倒计时；仅在没有任何首领插件显示倒计时时。\n\n"
++        .. "Deadly Boss Mods：开启其“Do not show Pull/Break Timer bar”和“Do not show announce text for "
++        .. "Pull/Break Timer”（/dbm > Global Disables & Filters > Disable DBM Features），Dyre 的倒计时才会显示。\n"
++        .. "BigWigs 始终显示自己的开怪条，因此加载 BigWigs 时 Dyre 的倒计时保持隐藏。\n\n"
++        .. "/dyre unlock 可显示它以便移动。",
++    ["Dyre's countdown: the sound on each of the last 5 seconds. Text to Speech says the number. None: no "
++        .. "tick."] = "Dyre 倒计时：最后 5 秒每秒的声音。语音会说出数字。无：没有滴答声。",
++    ["Dyre's countdown: the sound at 0, with PULL!. Text to Speech says \"Pull\". None: no sound."] =
++        "Dyre 倒计时：0 秒时的声音，伴随“开怪！”。语音会说“Pull”。无：不播放。",
++    ["Hunters and Warlocks: a message on screen and in chat when your pet's taunt (Growl, Torment, "
++        .. "Suffering) is on autocast in a group where you are not the tank."] =
++        "猎人和术士：当宠物的嘲讽（低吼、折磨、痛苦）在队伍中开启自动施放且你不是坦克时，在屏幕和聊天中提示。",
++    ["The tank button bar. Off: no bar, also while frames are unlocked. The key bindings and /dtt still "
++        .. "work, because you press them on purpose."] =
++        "坦克按钮条。关闭：没有按钮条，解锁框体时也不显示。按键绑定和 /dtt 仍然可用，因为那是你主动按下的。",
++    ["Skull, Next marker, pings, and PULL in a bar.\n\nAuto (tank only): shown while your group role is "
++        .. "Tank (or you are a raid's main tank), or as a Warrior in Defensive Stance, a Druid in Bear or Dire "
++        .. "Bear Form, or a Paladin with Righteous Fury. Always and Never force it. It shows also while frames "
++        .. "are unlocked, to move it. In combat, a change waits for the end of combat.\n\nThe key bindings "
++        .. "(Key Bindings > AddOns > Dyre's Toolkit) work also with the bar hidden."] =
++        "骷髅、下一个标记、信号和 PULL 组成一条按钮条。\n\n自动（仅坦克）：当你的队伍职责为坦克（或你是团队主坦），"
++        .. "或战士处于防御姿态、德鲁伊处于熊形态或巨熊形态、圣骑士开启正义怒火时显示。始终和从不则强制显示或隐藏。"
++        .. "解锁框体时也会显示，便于移动。战斗中修改会在战斗结束后生效。\n\n"
++        .. "按键绑定（按键设置 > 插件 > Dyre's Toolkit）在按钮条隐藏时也可用。",
++    ["The length of the PULL button's countdown. /dtt pull 5 or /dyre pull 5 sets it for one pull."] =
++        "PULL 按钮倒计时的时长。/dtt pull 5 或 /dyre pull 5 可临时设为一次开怪的时长。",
++
++    -- Profile
++    ["Defaults (a clean slate)"] = "默认（全新状态）",
++    [" (this character)"] = "（本角色）",
++    ["Paste an export line first."] = "请先粘贴一行导出文本。",
++    ["That text is too long to be an export line."] = "这段文本太长，不是有效的导出行。",
++    ["That is not a Dyre's AddOns export line."] = "这不是 Dyre 插件的导出行。",
++    ["That line comes from a newer version. Update the AddOns, then try again."] =
++        "该导出行来自更新的版本。请先更新插件，再重试。",
++    ["That line comes from a test version. Export it again."] = "该导出行来自测试版本。请重新导出。",
++    ["That line has %s settings, not %s settings."] = "该导出行是 %s 的设置，不是 %s 的设置。",
++    ["That line is damaged or incomplete. Copy all of it again."] = "该导出行已损坏或不完整。请重新完整复制。",
++    ["too large"] = "内容过大",
++    ["damaged"] = "已损坏",
++    ["Settings change out of combat."] = "设置需在战斗结束后修改。",
++    ["Your character is not ready yet. Try again in a moment."] = "角色尚未准备就绪。请稍后再试。",
++    ["%s cannot take those settings. Nothing changed."] = "%s 无法接收这些设置。未做任何改动。",
++    ["That character's settings are not saved."] = "该角色没有保存的设置。",
++    ["this character's settings for every Dyre's AddOn (settings, places, sizes, and sounds)"] =
++        "本角色所有 Dyre 插件的设置（设置、位置、大小和声音）",
++    ["%s."] = "%s。",
++    ["Profile copied"] = "配置已复制",
++    ["Profile imported"] = "配置已导入",
++    ["%s. Reload to finish %s."] = "%s。重载以完成 %s。",
++    ["Copy"] = "复制",
++    ["Cancel"] = "取消",
++    ["Done"] = "完成",
++    ["Import"] = "导入",
++    ["Reload now"] = "立即重载",
++    ["Later"] = "稍后",
++    ["Pick another character's profile, or Defaults, to copy."] = "请选择其他角色的配置或“默认”后再复制。",
++    ["Pick another character's profile, or Defaults for a clean slate, then press Copy. It covers "
++        .. "every Dyre's AddOn.\n\nA character shows here after it logs in once with this version."] =
++        "选择其他角色的配置，或选择“默认”获得干净状态，然后按“复制”。它会覆盖所有 Dyre 插件。\n\n"
++        .. "角色使用此版本登录一次后才会出现在列表中。",
++    ["Copy %s to %s?\n\nThis replaces %s."] = "将 %s 复制到 %s？\n\n这会替换%s。",
++    ["\n\nThis replaces %s."] = "\n\n这会替换%s。",
++    ["Copy the choice above"] = "复制上面的选择",
++    ["this character"] = "本角色",
++    ["Replaces %s with the choice."] = "用所选配置替换%s。",
++    ["Replaces %s with a pasted export line."] = "用粘贴的导出行替换%s。",
++    ["Shows %s as one line of text, to copy and keep or share."] = "将%s显示为一行文本，便于复制保存或分享。",
++    ["Export profile"] = "导出配置",
++    ["Export"] = "导出",
++    ["Press Ctrl+C to copy %s.\nPaste it with Import on another character or account."] =
++        "按 Ctrl+C 复制%s。\n在另一角色或账号上用“导入”粘贴。",
++    ["Import profile"] = "导入配置",
++    ["Paste an export line (Ctrl+V).\n\nThis replaces %s."] = "粘贴导出行（Ctrl+V）。\n\n这会替换%s。",
++    ["Profile: %s"] = "配置：%s",
++    ["Profile"] = "配置",
++    ["Each character has one profile, its own: its settings for every Dyre's AddOn."] =
++        "每个角色都有自己的配置：该角色所有 Dyre 插件的设置。",
++    ["Copy settings from"] = "复制设置来源",
++    ["Copy layout from"] = "复制布局来源",
++    ["Copies only where your frames are and how big they are, and keeps the rest of your settings."] =
++        "只复制框体的位置和大小，其余设置保持不变。",
++    ["Pick another character's profile, or Defaults, to copy its layout."] =
++        "请选择其他角色的配置或“默认”后复制其布局。",
++    ["Copy the layout of %s to %s?\n\nThis moves and resizes your frames. Your other settings stay as they are."] =
++        "将 %s 的布局复制到 %s？\n\n这会移动并调整你的框体。其他设置保持不变。",
++    ["Moves and resizes your frames to match the choice."] = "按所选内容移动并调整你的框体。",
++    ["Copy the layout above"] = "复制上方布局",
++    ["There is no layout to copy from that choice."] = "该选项没有可复制的布局。",
++    ["Frames move out of combat."] = "战斗结束后才能移动框体。",
++    ["nothing differed"] = "没有差异",
++    ["Layout copied (changed: %s)"] = "布局已复制（变更：%s）",
++
++    -- Tank tools: sounds, markers, commands
++    ["Game Warnings"] = "游戏警告",
++    ["None"] = "无",
++    ["Raid warning"] = "团队警告",
++    ["Quest failed"] = "任务失败",
++    ["Ready check"] = "就绪检查",
++    ["Alarm clock"] = "闹钟",
++    ["Boss emote"] = "首领表情",
++    ["Boss whisper"] = "首领密语",
++    ["Battleground ready"] = "战场就绪",
++    ["Map ping"] = "地图标记",
++    ["Countdown tick"] = "倒计时滴答",
++    ["Countdown go"] = "倒计时开始",
++    ["Star"] = "星星",
++    ["Circle"] = "圆圈",
++    ["Diamond"] = "菱形",
++    ["Triangle"] = "三角",
++    ["Moon"] = "月亮",
++    ["Square"] = "方块",
++    ["Cross"] = "十字",
++    ["Skull"] = "骷髅",
++    ["Use /dtt (settings), /dtt pull [seconds], /dtt reset, /dtt debug, /dtt debug_threat, "
++        .. "/dtt debug_taunts, or /dtt debug_dots. /dyre pull, /dyre tank_reset, /dyre tank_debug, "
++        .. "/dyre debug_threat, /dyre debug_taunts, and /dyre debug_dots do the same."] =
++        "用法：/dtt（设置）、/dtt pull [秒数]、/dtt reset、/dtt debug、/dtt debug_threat、/dtt debug_taunts "
++        .. "或 /dtt debug_dots。/dyre pull、/dyre tank_reset、/dyre tank_debug、/dyre debug_threat、"
++        .. "/dyre debug_taunts 和 /dyre debug_dots 效果相同。",
++    ["The threat labels and tank tools are off on this client: "] = "此客户端上的仇恨标签和坦克工具已关闭：",
++    ["Give the pull time as whole seconds, %d to %d, or 0 to cancel."] = "请用整数秒给出开怪时长：%d 到 %d，或 0 取消。",
++    ["Another AddOn (%s) also uses /dtt. Use /tanktools or /dyre instead."] =
++        "另一个插件（%s）也使用了 /dtt。请改用 /tanktools 或 /dyre。",
++    ["the toolkit's files are from different versions (missing %s). Reinstall Dyre's Toolkit, then restart the client."] =
++        "工具包文件版本不一致（缺少 %s）。请重新安装 Dyre's Toolkit，然后重启客户端。",
++    ["this client lacks %s."] = "此客户端缺少 %s。",
++
++    -- Threat label words
++    ["OK"] = "安全",
++    ["LOW"] = "偏低",
++    ["LOST"] = "失去",
++    ["HIGH"] = "偏高",
++    ["AGGRO"] = "仇恨",
++    ["OFF"] = "离开",
++    ["LOSING"] = "将失",
++
++    -- Pull countdown
++    ["Pull in %d"] = "还有 %d 秒",
++    ["Pull in %d - %s"] = "还有 %d 秒 - %s",
++    ["PULL!"] = "开怪！",
++    ["Pull cancelled"] = "开怪已取消",
++    ["Pull countdown"] = "开怪倒计时",
++    ["The game refused its countdown (it may need the group leader); Dyre's Toolkit users in your group see the toolkit's."] =
++        "游戏拒绝启动倒计时（可能需要队长权限）；你队伍中的 Dyre's Toolkit 用户会看到工具包的倒计时。",
++    ["Another Dyre's AddOn runs the pull countdown."] = "另一个 Dyre 插件正在运行开怪倒计时。",
++    ["This client has no pull countdown, and neither DBM nor BigWigs is loaded."] =
++        "此客户端没有开怪倒计时，并且未加载 DBM 或 BigWigs。",
++    ["Deadly Boss Mods"] = "Deadly Boss Mods",
++    ["BigWigs"] = "BigWigs",
++    ["the game's countdown"] = "游戏倒计时",
++    ["Dyre's Toolkit's countdown"] = "Dyre's Toolkit 倒计时",
++    ["none"] = "无",
++
++    -- Pet Taunt warning
++    ["Pet taunt on"] = "宠物嘲讽已开启",
++    [" and "] = "和",
++    ["%s is on autocast in a group. Turn it off."] = "%s在队伍中开启了自动施放。请关闭。",
++    ["%s are on autocast in a group. Turn it off."] = "%s在队伍中开启了自动施放。请关闭。",
++    ["Growl is on autocast in a group. Turn it off."] = "低吼在队伍中开启了自动施放。请关闭。",
++    ["Warning messages"] = "警告消息",
++
++    -- Tank buttons
++    ["Attack"] = "攻击",
++    ["Warning"] = "警告",
++    ["Assist"] = "协助",
++    ["On my way"] = "正在赶来",
++    ["ATK"] = "攻",
++    ["WARN"] = "警",
++    ["HELP"] = "助",
++    ["OMW"] = "赶",
++    ["PULL"] = "开怪",
++    ["Next marker"] = "下一个标记",
++    ["Skull (mouse)"] = "骷髅（鼠标）",
++    ["Skull and ping"] = "骷髅并发出信号",
++    ["Ping %s"] = "发出%s信号",
++    ["Ping %s on your target"] = "对目标发出%s信号",
++    ["Pings %s on your target."] = "向你的目标发出%s信号。",
++    ["Next marker (mouse, else target)"] = "下一个标记（鼠标指向，否则目标）",
++    ["Skull and ping Attack on your target"] = "给目标上骷髅并发出攻击信号",
++    ["Skull your target"] = "给目标上骷髅标记",
++    ["Skull the mob under your mouse"] = "给鼠标指向的怪物上骷髅标记",
++    ["Puts the next marker on the mob under your mouse, else your target: skull, then cross, square... "
++        .. "The order starts again after combat."] =
++        "给鼠标指向的怪物（否则目标）上顺序中的下一个标记：骷髅、十字、方块……战斗结束后顺序从头开始。",
++    ["Starts the pull countdown (DBM or BigWigs when loaded). Set its length in the settings, or type /dtt pull 10."] =
++        "开始开怪倒计时（加载了 DBM 或 BigWigs 时用它们）。可在设置中修改时长，或输入 /dtt pull 10。",
++    ["Puts the skull on your target, also in combat."] = "给你的目标上骷髅标记，战斗中也可用。",
++    ["Puts the skull on the mob under your mouse."] = "给鼠标指向的怪物上骷髅标记。",
++    ["Puts the skull on your target and pings Attack on it, in one press."] = "一次按键给目标上骷髅，并对它发出攻击信号。",
++    ["The tank button bar is back in its first place."] = "坦克按钮条已回到初始位置。",
++    ["Tank buttons"] = "坦克按钮",
++
++    -- Tracking frames
++    ["  |cff999999%s%d s|r"] = "  |cff999999%s%d 秒|r",
++    ["%d m"] = "%d 分",
++    ["%d s"] = "%d 秒",
++    ["Focus (sample)"] = "焦点（示例）",
++    ["Focus: %s"] = "焦点：%s",
++    ["Focus"] = "焦点",
++    ["Click: %s your focus again."] = "点击：再次对焦点施放%s。",
++    ["No marker and no target change. With no focus it does nothing."] = "不设标记，也不切换目标。没有焦点时无效果。",
++    ["Your crowd control shows here with its time left."] = "你的控制技能显示在这里，并标出剩余时间。",
++    ["Only your focus; with no focus it does nothing."] = "只作用于焦点；没有焦点时无效果。",
++    ["Target (sample)"] = "目标（示例）",
++    ["Another mob (sample)"] = "另一个怪物（示例）",
++    ["One more mob (sample)"] = "再一个怪物（示例）",
++    ["target"] = "目标",
++    ["focus"] = "焦点",
++    ["Smart curse on your %s."] = "对你的%s使用智能诅咒。",
++    ["Click: %s"] = "点击：%s",
++    ["Ctrl-click: %s"] = "Ctrl+点击：%s",
++    ["Shift-click: %s"] = "Shift+点击：%s",
++    ["Ctrl+Shift-click: %s"] = "Ctrl+Shift+点击：%s",
++    ["The letter shows the best curse for this mob: T Tongues for a caster, else E Elements or W Weakness."] =
++        "字母表示对这个怪物的最佳诅咒：法系用 T（语言），否则用 E（元素）或 W（虚弱）。",
++    ["Click: cast %s on your %s."] = "点击：对你的%s施放%s。",
++    ["You know no spell for this slot yet; it recasts the last one you used."] =
++        "这个栏位还没有学会法术；它会重复上一次使用的法术。",
++    ["Proc arcs"] = "触发弧线",
++    [" Shown by %s now, so this setting does nothing here."] = " 现在由 %s 显示，此项设置在这里不起作用。",
++    ["DIES"] = "死亡",
++    ["Focus detection reset for every Dyre's AddOn: it is learned again the first time you set a focus."] =
++        "所有 Dyre 插件的焦点检测已重置：下次设置焦点时会重新学习。",
++    ["No free character macro slot for \"%s\"; free one and it is added."] =
++        "角色宏栏位已满，无法创建“%s”；空出一个栏位后会自动添加。",
++    ["An owner listener for %s failed and is off until you reload: %s"] =
++        "一个 %s 的所有者监听器出错，已停用直到重载：%s",
++
++    -- Procs
++    ["Procs"] = "触发",
++    ["Sound"] = "声音",
++    ["%s arc"] = "%s 弧线",
++    ["%s sound"] = "%s 声音",
++    ["An arc each side of you, in its own color, while %s can be used. It is "
++        .. "dimmed while you are short of rage or other power, also in combat."] =
++        "你身体两侧各有一道弧线，显示为它自己的颜色，%s 可用时出现。怒气或其他资源不足时变暗，战斗中同样有效。",
++    ["An arc each side of you, in its own color, while %s is up. It drains with the "
++        .. "time left and goes the moment you use it, also in combat."] =
++        "你身体两侧各有一道弧线，显示为它自己的颜色，%s 存在时出现。它随剩余时间消退，你使用后立刻消失，战斗中同样有效。",
++    ["Play a sound the moment %s can be used, also in combat; at most once every "
++        .. "%d seconds."] = "%s 变为可用时播放声音，战斗中同样有效；最多每 %d 秒一次。",
++    ["Play a sound the moment %s procs, also in combat."] = "%s 触发时播放声音，战斗中同样有效。",
++    ["The sound when %s can be used. Choosing one plays it once. The sounds come from "
++        .. "Dyre's Sounds."] = "%s 可用时的声音。选择后会播放一次试听。声音来自 Dyre's Sounds。",
++    ["The sound when %s procs. Choosing one plays it once. The sounds come from "
++        .. "Dyre's Sounds."] = "%s 触发时的声音。选择后会播放一次试听。声音来自 Dyre's Sounds。",
++    ["Proc arc size"] = "触发弧线大小",
++    ["How big the proc arcs are, in percent. They grow and shrink from their "
++        .. "center, and the gap between them grows with them."] =
++        "触发弧线的大小，按百分比。它们以中心为基准缩放，间距也随之变化。",
++    ["The proc arcs back to 100%."] = "触发弧线恢复为 100%。",
++    ["Nightfall (Shadow Trance)"] = "夜幕（暗影冥思）",
++    ["Clearcasting (Arcane Concentration)"] = "节能施法（奥术专注）",
++    ["Clearcasting (Omen of Clarity)"] = "节能施法（清晰预兆）",
++    ["Clearcasting (Elemental Focus)"] = "节能施法（元素专注）",
++    ["Nature's Grace"] = "自然之赐",
++    ["Flurry"] = "乱舞",
++    ["Overpower"] = "压制",
++    ["Revenge"] = "复仇",
++    ["Missile Barrage"] = "飞弹速射",
++    ["Fingers of Frost"] = "寒冰指",
++    ["Decimation"] = "灭杀",
++    ["Shadow Trance: your next Shadow Bolt is instant."] = "暗影冥思：你的下一个暗影箭变为瞬发。",
++    ["Soul Fire casts faster and costs no Soul Shard for 10 seconds."] = "灵魂之火施法更快，且 10 秒内不消耗灵魂碎片。",
++    ["Your next damage spell costs no mana."] = "你的下一个伤害法术不消耗法力。",
++    ["Your next damage or healing spell or offensive ability costs nothing."] =
++        "你的下一个伤害或治疗法术或攻击技能不消耗资源。",
++    ["Your next spell casts faster."] = "你的下一个法术施法更快。",
++    ["Your next three swings are faster."] = "你的接下来三次近战挥击更快。",
++    ["After your target dodges; dimmed while you lack the rage."] = "目标闪避后可用；怒气不足时变暗。",
++    ["After you block, dodge, or parry; dimmed while you lack the rage."] =
++        "在你格挡、闪避或招架后可用；怒气不足时变暗。",
++    ["With two charges up, both arcs show; when you use one, the right arc goes."] =
++        "叠到两层时两侧弧线都显示；用掉一层后右侧弧线消失。",
++
++    -- Class data labels
++    ["Curse"] = "诅咒",
++    ["Bane"] = "灾祸",
++    ["Corruption"] = "腐蚀术",
++    ["Immolate"] = "献祭",
++    ["Siphon Life"] = "生命虹吸",
++    ["Fear and control"] = "恐惧与控制",
++    ["Fear"] = "恐惧",
++    ["Banish"] = "放逐",
++    ["Enslave Demon"] = "奴役恶魔",
++    ["Howl of Terror"] = "恐惧嚎叫",
++    ["Fireball"] = "火球术",
++    ["Pyroblast"] = "炎爆术",
++    ["Frostfire Bolt"] = "霜火之箭",
++    ["Polymorph"] = "变形术",
++    ["Moonfire"] = "月火术",
++    ["Faerie Fire"] = "精灵之火",
++    ["Insect Swarm"] = "虫群",
++    ["Entangling Roots"] = "纠缠根须",
++    ["Rake"] = "斜掠",
++    ["Rip"] = "割裂",
++    ["Pounce"] = "扑击",
++    ["Lacerate"] = "裂伤",
++    ["Hibernate"] = "休眠",
++    ["Serpent Sting"] = "毒蛇钉刺",
++    ["Immolation Trap"] = "献祭陷阱",
++    ["Scare Beast"] = "惊吓野兽",
++    ["Wyvern Sting"] = "翼龙钉刺",
++    ["Freezing Trap"] = "冰冻陷阱",
++    ["Shadow Word: Pain"] = "暗言术：痛",
++    ["Devouring Plague"] = "噬灵瘟疫",
++    ["Holy Fire"] = "神圣之火",
++    ["Shackle Undead"] = "束缚亡灵",
++    ["Psychic Scream"] = "心灵尖啸",
++    ["Rupture"] = "割裂",
++    ["Garrote"] = "锁喉",
++    ["Sap"] = "闷棍",
++    ["Blind"] = "致盲",
++    ["Flame Shock"] = "烈焰震击",
++    ["Rend"] = "撕裂",
++    ["Intimidating Shout"] = "破胆怒吼",
++    ["Hamstring"] = "断筋",
++    ["Turn Undead"] = "超度亡灵",
++    ["Repentance"] = "忏悔",
++
++    -- 2.18.0: bindings, bar layout, the welcome flag, and shortened proc text
++    ["Dyre's Threat and Combat Tools"] = "Dyre 的威胁与战斗工具",
++    ["Skull mouseover, else target"] = "骷髅：鼠标指向，否则当前目标",
++    ["Skull and ping Attack, mouseover, else target"] = "骷髅并发出攻击信号：鼠标指向，否则当前目标",
++    ["Ping Attack on your target"] = "对目标发出攻击信号",
++    ["Ping Warning on your target"] = "对目标发出警告信号",
++    ["Ping Assist on your target"] = "对目标发出协助信号",
++    ["Ping On my way on your target"] = "对目标发出“正在赶来”信号",
++    ["Lay the buttons out in a row or a column."] = "将按钮排成一行或一列。",
++    ["Layout"] = "排列",
++    ["Horizontal"] = "横向",
++    ["Vertical"] = "纵向",
++    ["Threat, tank tools, and swing timer"] = "威胁、坦克工具与挥砍计时",
++    ["Open"] = "打开",
++    ["Dyre's Threat and Combat Tools: threat labels and sounds, tank tools, and the swing timer."] =
++        "Dyre 的威胁与战斗工具：威胁文字与音效、坦克工具和挥砍计时。",
++    ["These are now in Dyre's Threat and Combat Tools: install it from CurseForge."] =
++        "这些功能现已移至 Dyre 的威胁与战斗工具：请从 CurseForge 安装。",
++    ["The threat labels, tank tools, and swing timer are now in Dyre's Threat and Combat Tools: install it "
++        .. "from CurseForge, then use /dct."] =
++        "威胁文字、坦克工具和挥砍计时现已移至 Dyre 的威胁与战斗工具：请从 CurseForge 安装，然后使用 /dct。",
++    ["Use /dyre (settings), /dyre unlock, /dyre lock, /dyre grid, /dyre snap, /dyre minimap, or /dyre debug."] =
++        "使用 /dyre（设置）、/dyre unlock、/dyre lock、/dyre grid、/dyre snap、/dyre minimap 或 /dyre debug。",
++    ["Shows an arc and plays a chime when a proc makes an important spell or ability ready."] =
++        "触发使重要法术或技能就绪时，显示弧线并播放提示音。",
++    ["Shows every Dyre's AddOn frame so you can drag it."] = "显示所有 Dyre 插件的框体，以便拖动。",
++    ["Shows a grid across the screen while frames are unlocked."] = "框体解锁时在屏幕上显示网格。",
++    ["Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly."] =
++        "放下的框体与网格对齐；按住 Ctrl 放下可精确摆放。",
++    ["Shows the Dyre's AddOns button on the minimap."] = "在小地图上显示 Dyre 插件按钮。",
++    ["Each Dyre's AddOn says its name and version in chat at login."] =
++        "登录时每个 Dyre 插件都会在聊天框显示名称与版本。",
++    ["The sound to play when %s can be used."] = "当%s可以使用时播放的音效。",
++    ["The sound to play when %s procs."] = "当%s触发时播放的音效。",
++    ["An arc on each side of you while %s can be used."] = "%s可以使用时，在你两侧显示弧线。",
++    ["An arc on each side of you while %s is up."] = "%s持续期间，在你两侧显示弧线。",
++    ["Plays a sound when %s can be used."] = "%s可以使用时播放提示音。",
++    ["Plays a sound when %s procs."] = "%s触发时播放提示音。",
++    ["Look"] = "外观",
++    ["Color"] = "颜色",
++    ["Its own color"] = "自身颜色",
++    ["How %s's arcs look."] = "%s弧线的外观。",
++    ["The color of %s's arcs."] = "%s弧线的颜色。",
++    ["The color of %s's arcs. Greyed out: this look keeps its own colors."] =
++        "%s弧线的颜色。已变灰：此外观使用自身颜色。",
++    ["Blue"] = "蓝色",
++    ["Light blue"] = "浅蓝色",
++    ["Teal"] = "青绿色",
++    ["Green"] = "绿色",
++    ["Yellow"] = "黄色",
++    ["Orange"] = "橙色",
++    ["Red"] = "红色",
++    ["Pink"] = "粉色",
++    ["Purple"] = "紫色",
++    ["White"] = "白色",
++    ["Arcane"] = "奥术",
++    ["Fire"] = "火焰",
++    ["Frost"] = "冰霜",
++    ["Shadow"] = "暗影",
++    ["Steel"] = "钢铁",
++    ["Nature"] = "自然",
++    [" Greyed out: you have not learned %s yet."] = " 已变灰：你尚未学会%s。",
++    ["How big the proc arcs are."] = "触发弧线的大小。",
++    ["Puts the proc arcs back to their normal size."] = "将触发弧线恢复为正常大小。",
++    ["How solid it is."] = "它的不透明度。",
++    ["Its %s."] = "它的%s。",
++    ["Puts it back to its normal size."] = "将其恢复为正常大小。",
++    ["Switch between a row and a column."] = "在一行与一列之间切换。",
++    ["Pick another character's settings, or Defaults, then press Copy."] =
++        "选择另一个角色的设置，或“默认”，然后按“复制”。",
++
++    -- Toolkit 2.21.0: named profiles, bar opacity, short outline labels
++    ["Target"] = "目标",
++    ["Others"] = "其他",
++    ["This character"] = "本角色",
++    [" (profile)"] = "（配置）",
++    ["Threat and Combat Tools"] = "威胁与战斗工具",
++    ["That profile is empty or gone."] = "该配置为空或已被删除。",
++    ["Type a name for the profile."] = "请为配置输入名称。",
++    ["Use up to %d letters, numbers, spaces, or ' - _ ."] = "最多 %d 个字符：字母、数字、空格，或 ' - _ .",
++    ["A profile named %s already exists."] = "名为 %s 的配置已存在。",
++    ["That profile is gone."] = "该配置已不存在。",
++    ["Use it"] = "使用",
++    ["Create"] = "创建",
++    ["Delete"] = "删除",
++    ["This character now uses the profile %s"] = "本角色现在使用配置 %s",
++    ["This character now uses its own profile"] = "本角色现在使用自己的配置",
++    ["This character now uses the new profile %s."] = "本角色现在使用新配置 %s。",
++    ["Profile %s deleted"] = "配置 %s 已删除",
++    ["Use the profile %s on this character?"] = "在本角色上使用配置 %s？",
++    ["Go back to this character's own profile?"] = "回到本角色自己的配置？",
++    ["Profile in use"] = "使用中的配置",
++    ["This character's own"] = "本角色自己的配置",
++    ["The profile this character uses; your other characters can use the same one."] =
++        "本角色使用的配置；你的其他角色也可以使用同一个配置。",
++    ["New profile"] = "新建配置",
++    ["New"] = "新建",
++    ["Name the new profile.\n\nIt starts with the settings you use now, and this character uses it."] =
++        "为新的配置命名。\n\n它从你当前使用的设置开始，并由本角色使用。",
++    ["Makes a named profile from the settings you use now, for any of your characters."] =
++        "用你当前使用的设置创建一个命名配置，可供你的任意角色使用。",
++    ["Delete profile"] = "删除配置",
++    ["Pick a named profile in the list to delete it."] = "请在列表中选择一个命名配置进行删除。",
++    ["Delete the profile %s?\n\nThis character goes back to its own settings. Other characters that use it go back to theirs at their next login."] =
++        "删除配置 %s 吗？\n\n本角色将回到自己的设置。使用该配置的其他角色将在下次登录时回到各自的设置。",
++    ["Deletes the named profile this character uses."] = "删除本角色使用的命名配置。",
++    ["Drag to move."] = "拖动以移动。",
++    ["Type /dyre lock when done."] = "完成后输入 /dyre lock。",
++    ["Opacity out of combat"] = "战斗外不透明度",
++    ["How solid the bar is out of combat."] = "战斗外该栏的实心程度。",
++    ["Opacity in combat"] = "战斗内不透明度",
++    ["How solid the bar is in combat. It shows at 80% or more while your mouse is over it."] =
++        "战斗内该栏的实心程度。鼠标移上去时至少显示为 80%。",
++
++    -- Toolkit 2.28.0: nameplate range setting
++    ["Show nameplates farther away"] = "显示更远处的姓名板",
++    ["Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so Dyre's AddOns "
++        .. "see mobs from farther away."] =
++        "将姓名板显示距离扩大到 80 码（游戏通常为 41 或 45 码），让 Dyre 的插件能从更远处发现怪物。",
++
++    -- Toolkit 2.30.0: arc ring, stack counters
++    ["Arcs"] = "弧线",
++    ["Arc size"] = "弧线大小",
++    ["How big all the arcs around your character are."] = "你角色周围所有弧线的大小。",
++    ["Puts the arcs around your character back to their normal size."] =
++        "将你角色周围的弧线恢复为正常大小。",
++    ["Bar"] = "横条",
++    ["Arc, fills bottom up"] = "弧线，自下而上填充",
++    ["Arc, fills top down"] = "弧线，自上而下填充",
++    ["Left"] = "左侧",
++    ["Right"] = "右侧",
++    ["Both"] = "两侧",
++}
++
++ns.LOCALES = {enUS = enUS, zhCN = zhCN}
++ns.L = ns.LOCALES[type(GetLocale) == "function" and GetLocale() or "enUS"] or enUS
++ns.IsChinese = ns.L == zhCN
++
++-- The Chinese text for an English string, with an optional context for the
++-- same word with two meanings ("fill|Solid"). Other locales get the English.
++function ns.T(text, context)
++    if type(text) ~= "string" or ns.L ~= zhCN then
++        return text
++    end
++    if context then
++        local contextual = zhCN[context .. "|" .. text]
++        if contextual then
++            return contextual
++        end
++    end
++    return zhCN[text] or text
++end
+diff --git a/upstream/DyresToolkit/Minimap.lua b/DyresToolkit/Minimap.lua
+index 97f79bf..1fb264c 100644
+--- a/upstream/DyresToolkit/Minimap.lua
++++ b/DyresToolkit/Minimap.lua
+@@ -22,12 +22,12 @@ end
+ 
+ local function BuildMenu(owner, root)
+     root:CreateTitle(ns.TITLE)
+-    root:CreateButton(ns.db.locked and "Unlock frames" or "Lock frames", DyresToolkit.ToggleLock)
+-    root:CreateCheckbox("Show the grid", function() return ns.db.grid end,
++    root:CreateButton(ns.db.locked and ns.T("Unlock frames") or ns.T("Lock frames"), DyresToolkit.ToggleLock)
++    root:CreateCheckbox(ns.T("Show the grid"), function() return ns.db.grid end,
+         function() ns.SetGrid(not ns.db.grid) end)
+-    root:CreateCheckbox("Snap to the grid", function() return ns.db.snapToGrid end,
++    root:CreateCheckbox(ns.T("Snap to the grid"), function() return ns.db.snapToGrid end,
+         function() ns.SetSnapToGrid(not ns.db.snapToGrid) end)
+-    root:CreateButton("Settings", function() DyresToolkit.OpenSettings() end)
++    root:CreateButton(ns.T("Settings"), function() DyresToolkit.OpenSettings() end)
+     local addons = DyresToolkit.AddOns()
+     local withSettings = {}
+     for _, info in ipairs(addons) do
+@@ -86,8 +86,9 @@ function ns.InitializeMinimap()
+         end,
+         OnTooltipShow = function(tooltip)
+             tooltip:AddLine(ns.TITLE)
+-            tooltip:AddLine(ns.db.locked and "Left-click: unlock frames" or "Left-click: lock frames", 1, 1, 1)
+-            tooltip:AddLine("Right-click: menu", 1, 1, 1)
++            tooltip:AddLine(ns.db.locked and ns.T("Left-click: unlock frames")
++                or ns.T("Left-click: lock frames"), 1, 1, 1)
++            tooltip:AddLine(ns.T("Right-click: menu"), 1, 1, 1)
+         end,
+     })
+     if icon then
+diff --git a/upstream/DyresToolkit/PlateDots.lua b/DyresToolkit/PlateDots.lua
+index 21d6027..d0ac58e 100644
+--- a/upstream/DyresToolkit/PlateDots.lua
++++ b/DyresToolkit/PlateDots.lua
+@@ -10,13 +10,81 @@ local DyresToolkit = ns.toolkit
+ -- AuraContainer bound to the plate's unit decides which colored dots show;
+ -- nothing here reads the auras.
+ 
+-local DOT_SIZE = 8
++local CIRCLE_SIZE = 8
+ local DOT_GAP = 3
+ local PADDING = 3
+ local GREY = {0.35, 0.35, 0.35}
+ local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+ local AURA_FILTER = "HARMFUL|PLAYER"
+ local MAX_NAMEPLATE_UNITS = 40
++local currentPlan
++local listeners = setmetatable({}, {__mode="k"})
++
++-- ForeverCastCN passes immutable profiles; no work on normal guide ticks.
++function DyresToolkit.SetCastCNPlatePlan(plan)
++    if plan == currentPlan then return end
++    currentPlan = plan
++    for dots in pairs(listeners) do dots:Refresh(true) end
++end
++
++-- Independent borders around the native aura slots. Never inspect the
++-- engine's visibility, timers or protected aura values.
++local shades = {
++    soon={1,.82,.19}, urgent={1,.4,.08}, overdue={1,.17,.14}, pick={1,.87,.25},
++}
++local function Paint(bubble, marks)
++    if type(bubble.edges)~="table" then return end
++    for key, edge in pairs(bubble.edges) do
++        local state=marks and marks[key]
++        if edge.state~=state then
++            edge.state=state
++            if state then
++                edge:SetBackdropBorderColor(unpack(shades[state]))
++                edge:Show()
++            else edge:Hide() end
++        end
++        if state=="urgent" then
++            edge:SetAlpha(.68+.32*math.sin(GetTime()*5))
++        elseif state then edge:SetAlpha(1) end
++    end
++    local label=marks and marks.label
++    if label~=bubble.markLabel then
++        bubble.markLabel=label
++        bubble.marker:SetText(label or "")
++        bubble.marker:SetShown(label~=nil)
++    end
++end
++
++function DyresToolkit.SetCastCNPlateHints(hints)
++    for dots in pairs(listeners) do
++        for unit,bubble in pairs(dots.byUnit) do
++            Paint(bubble,hints and hints[unit])
++        end
++    end
++end
++
++function DyresToolkit.CastCNSlots()
++    for dots in pairs(listeners) do
++        if dots.owner:IsOwner() and dots.store.enabled~=false and dots.store.plateDots and dots.store.plateIcons then
++            local slots={}
++            for _,slot in ipairs(dots.known) do slots[slot.key]=true end
++            return slots
++        end
++    end
++    return {}
++end
++
++local function AgonyFilter(tracker)
++    local ids = {[980]=true, [1014]=true, [6217]=true, [11711]=true, [11712]=true, [11713]=true}
++    local filters = tracker:CandidateFilters("bane")
++    local name = C_Spell.GetSpellName(980)
++    if name then
++        for id in pairs(filters and filters.includeSpellIDs or {}) do
++            if C_Spell.GetSpellName(id)==name then ids[id]=true end
++        end
++    end
++    return {includeSpellIDs=ids}
++end
+ 
+ -- spec (required: tracker, store):
+ --   tracker   a DotTracker: its slots' filters and which you know; the dots
+@@ -37,7 +105,7 @@ function DyresToolkit.CreatePlateDots(spec)
+         return nil, "C_NamePlate.GetNamePlateForUnit"
+     end
+     local tracker, store = spec.tracker, spec.store
+-    local dots = {free = {}, byUnit = {}, all = {}, known = {}, inCombat = false, generation = 0}
++    local dots = {owner=tracker, store=store, free = {}, byUnit = {}, all = {}, known = {}, inCombat = false, generation = 0}
+     local events = CreateFrame("Frame")
+     local Slots = spec.slots or function() return tracker:OrderedSlots() end
+     local Color = spec.color or function(key) return tracker:SlotColor(key) end
+@@ -53,12 +121,55 @@ function DyresToolkit.CreatePlateDots(spec)
+                 known[#known + 1] = slot
+             end
+         end
+-        return known
++        if not currentPlan then return known end
++        local selected = {}
++        for _, key in ipairs(currentPlan) do
++            for _, slot in ipairs(known) do
++                if slot.key == key then selected[#selected+1] = slot end
++            end
++        end
++        return selected
++    end
++
++    local size = CIRCLE_SIZE
++    local function Scale()
++        return store.plateIcons and (store.plateIconSize or 22) / 22 or 1
++    end
++    local function Icon(parent, layer)
++        local icon = parent:CreateTexture(nil, layer)
++        icon:SetSize(size, size)
++        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
++        return icon
++    end
++
++    -- Only the native aura slot decides visibility and remaining time.
++    -- The grey texture stays on the parent even when its slot is hidden.
++    local function ActiveIcon(button)
++        local icon = Icon(button, "ARTWORK")
++        icon:SetPoint("CENTER")
++        local sweep = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
++        sweep:SetAllPoints(button)
++        sweep:SetHideCountdownNumbers(true)
++        sweep:SetDrawEdge(false)
++        sweep:SetSwipeColor(0, 0, 0, 0.36)
++        sweep:EnableMouse(false)
++        local overlay = CreateFrame("Frame", nil, button)
++        overlay:SetAllPoints(button)
++        overlay:EnableMouse(false)
++        overlay:SetFrameLevel(sweep:GetFrameLevel() + 1)
++        local text = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
++        local font = text:GetFont()
++        if font then text:SetFont(font, math.max(10, math.floor(size * 0.50)), "OUTLINE") end
++        text:SetTextColor(1, 1, 1)
++        text:SetPoint("CENTER")
++        button:SetIcon(icon)
++        button:SetDurationCooldown(sweep)
++        button:SetDurationText(text, {})
+     end
+ 
+     local function Circle(parent, layer, r, g, b)
+         local texture = parent:CreateTexture(nil, layer)
+-        texture:SetSize(DOT_SIZE, DOT_SIZE)
++        texture:SetSize(size, size)
+         texture:SetColorTexture(r, g, b)
+         local mask = parent:CreateMaskTexture()
+         mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+@@ -68,7 +179,7 @@ function DyresToolkit.CreatePlateDots(spec)
+     end
+ 
+     local function DotOffset(index)
+-        return PADDING + (index - 1) * (DOT_SIZE + DOT_GAP)
++        return PADDING + (index - 1) * (size + DOT_GAP)
+     end
+ 
+     -- Places the engine's dot button; the only time it may be touched.
+@@ -76,9 +187,13 @@ function DyresToolkit.CreatePlateDots(spec)
+         return function(button)
+             button:ClearAllPoints()
+             button:SetPoint("LEFT", bubble, "LEFT", DotOffset(index), 0)
+-            button:SetSize(DOT_SIZE, DOT_SIZE)
++            button:SetSize(size, size)
+             button:SetMouseClickEnabled(false)
+             button:SetMouseMotionEnabled(false)
++            if bubble.icons then
++                ActiveIcon(button)
++                return
++            end
+             local dot = Circle(button, "ARTWORK", Color(key))
+             dot:SetPoint("CENTER")
+             bubble.colored[key] = dot
+@@ -87,7 +202,7 @@ function DyresToolkit.CreatePlateDots(spec)
+ 
+     local function CreateBubble()
+         local bubble = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+-        bubble:SetSize(PADDING * 2 + #dots.known * DOT_SIZE + (#dots.known - 1) * DOT_GAP, DOT_SIZE + PADDING * 2)
++        bubble:SetSize(PADDING * 2 + #dots.known * size + (#dots.known - 1) * DOT_GAP, size + PADDING * 2)
+         bubble:SetBackdrop({bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8,
+             insets = {left = 2, right = 2, top = 2, bottom = 2}})
+@@ -95,13 +210,40 @@ function DyresToolkit.CreatePlateDots(spec)
+         bubble:SetBackdropBorderColor(0.6, 0.5, 0.3)
+         bubble:EnableMouse(false)
+         bubble.colored = {}
++        bubble.icons = store.plateIcons == true
++        if bubble.icons then
++            bubble.edges={}
++            bubble.marker=bubble:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
++            bubble.marker:SetPoint("BOTTOM",bubble,"TOP",0,2)
++            bubble.marker:SetTextColor(1,.85,.24)
++            bubble.marker:SetShadowOffset(1,-1)
++            bubble.marker:Hide()
++        end
+         local container = DyresToolkit.CreateAuraContainer(bubble)
+         container:SetPoint("TOPLEFT")
+         container:SetSize(1, 1)
+         for index, slot in ipairs(dots.known) do
+-            Circle(bubble, "BORDER", GREY[1], GREY[2], GREY[3]):SetPoint("LEFT", DotOffset(index), 0)
++            local missing
++            if bubble.icons then
++                local edge=CreateFrame("Frame",nil,bubble,"BackdropTemplate")
++                edge:SetSize(size+3,size+3)
++                edge:SetPoint("LEFT",bubble,"LEFT",DotOffset(index)-1.5,0)
++                edge:SetFrameLevel(bubble:GetFrameLevel()+8)
++                edge:EnableMouse(false)
++                edge:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
++                edge:Hide()
++                bubble.edges[slot.key]=edge
++                missing = Icon(bubble, "BORDER")
++                missing:SetTexture(tracker:SlotIcon(slot.key) or 134400)
++                missing:SetDesaturated(true)
++                missing:SetVertexColor(0.58, 0.58, 0.58)
++            else
++                missing = Circle(bubble, "BORDER", GREY[1], GREY[2], GREY[3])
++            end
++            missing:SetPoint("LEFT", DotOffset(index), 0)
+             container:AddAuraSlot(slot.key, AURA_FILTER, {
+-                candidateFilters = tracker:CandidateFilters(slot.key),
++                candidateFilters = slot.key == "bane" and currentPlan and currentPlan.agonyOnly
++                    and AgonyFilter(tracker) or tracker:CandidateFilters(slot.key),
+                 initializeFrame = DotInitializer(bubble, index, slot.key),
+             })
+         end
+@@ -133,6 +275,7 @@ function DyresToolkit.CreatePlateDots(spec)
+             return
+         end
+         dots.byUnit[unit] = nil
++        Paint(bubble,nil)
+         bubble.container:SetUnit("none")
+         bubble.unit = nil
+         bubble:Hide()
+@@ -155,8 +298,9 @@ function DyresToolkit.CreatePlateDots(spec)
+         local bubble = table.remove(dots.free) or CreateBubble()
+         bubble:SetParent(plate)
+         bubble:ClearAllPoints()
+-        bubble:SetPoint("BOTTOM", plate, "TOP", 0, type(store.plateDotsOffset) == "number" and store.plateDotsOffset or 50)
++        bubble:SetPoint("BOTTOM", plate, "TOP", 0, (store.plateDotsOffset or 50) / Scale())
+         bubble.unit = unit
++        bubble:SetScale(Scale())
+         bubble:SetAlpha(Opacity())
+         dots.byUnit[unit] = bubble
+         bubble.container:SetUnit(unit)
+@@ -165,13 +309,25 @@ function DyresToolkit.CreatePlateDots(spec)
+     end
+ 
+     -- Settings changed, new spells learned, or another owner: rebuild the bubbles.
+-    function dots:Refresh()
++    -- Reuse each form's frames across shapeshifts. Normal tracker refreshes
++    -- invalidate every cached layout because the spell filters may change.
++    local pools, previous = {}, currentPlan or false
++    function dots:Refresh(planChanged)
+         for unit in pairs(self.byUnit) do
+             Detach(unit)
+         end
+         self.known = KnownDots()
++        size = store.plateIcons and 22 or CIRCLE_SIZE
+         self.generation = self.generation + 1
+-        self.free, self.all = {}, {}
++        if planChanged then
++            pools[previous] = self.free
++        else
++            pools = {}
++            self.all = {}
++        end
++        previous = currentPlan or false
++        self.free = pools[previous] or {}
++        for _, bubble in ipairs(self.free) do bubble.generation = self.generation end
+         for index = 1, MAX_NAMEPLATE_UNITS do
+             local unit = "nameplate" .. index
+             if UnitExists(unit) then
+@@ -180,6 +336,18 @@ function DyresToolkit.CreatePlateDots(spec)
+         end
+     end
+ 
++    -- Resizing and moving do not allocate new aura slots on every slider tick.
++    function dots:ApplyLayout()
++        for unit, bubble in pairs(self.byUnit) do
++            local plate = C_NamePlate.GetNamePlateForUnit(unit)
++            if plate and not plate:IsForbidden() then
++                bubble:SetScale(Scale())
++                bubble:ClearAllPoints()
++                bubble:SetPoint("BOTTOM", plate, "TOP", 0, (store.plateDotsOffset or 50) / Scale())
++            end
++        end
++    end
++
+     -- The colored dots are the bubbles' own regions: a new color applies at once.
+     function dots:ApplyColors()
+         for _, bubble in ipairs(self.all) do
+@@ -227,6 +395,7 @@ function DyresToolkit.CreatePlateDots(spec)
+     DyresToolkit.OnOwnerChanged(tracker.ownerKind, function()
+         dots:Refresh()
+     end)
++    listeners[dots] = true
+     dots:Refresh()
+     return dots
+ end
+diff --git a/upstream/DyresToolkit/Procs.lua b/DyresToolkit/Procs.lua
+index 561f80d..f752b57 100644
+--- a/upstream/DyresToolkit/Procs.lua
++++ b/DyresToolkit/Procs.lua
+@@ -933,7 +933,7 @@ function DyresToolkit.RegisterProcs(spec)
+         local sounds = Store().sounds
+         local choice = type(sounds) == "table" and type(sounds[proc.key]) == "string" and sounds[proc.key]
+             or proc.sound or DyresToolkit.DEFAULT_PROC_SOUND
+-        local speech = LocalName(proc.usable) or proc.label
++        local speech = LocalName(proc.usable) or ns.T(proc.label)
+         state.playedAt[proc.key] = now
+         library.Play(choice, speech, "Master")
+     end
+@@ -1462,7 +1462,7 @@ function DyresToolkit.AddProcMasterSetting(category, layout, handle, opts)
+             handle.Apply()
+         end)
+     return Settings.CreateCheckbox(category, setting, opts.tooltip
+-        or "Shows an arc and plays a chime when a proc makes an important spell or ability ready.")
++        or ns.T("Shows an arc and plays a chime when a proc makes an important spell or ability ready."))
+ end
+ 
+ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+@@ -1516,7 +1516,7 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+         -- 2.17.0 (Dyre, 2026-11-27: "I expect to see every setting available
+         -- for warlocks, but only enabled if I have it. Not a generic
+         -- banner"): every proc of the class is listed, greyed until known.
+-        local header = CreateSettingsListSectionHeaderInitializer(opts.header or "Procs")
++        local header = CreateSettingsListSectionHeaderInitializer(ns.T(opts.header or "Procs"))
+         layout:AddInitializer(header)
+         rows.header = header
+     end
+@@ -1544,7 +1544,7 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+                 end
+             end
+         end
+-        return " Shown by " .. tostring(title) .. " now, so this setting does nothing here."
++        return ns.T(" Shown by %s now, so this setting does nothing here."):format(tostring(title))
+     end
+     local watch = {MasterVariable(addon, opts.variable)}
+     for _, name in ipairs(type(opts.watch) == "table" and opts.watch or {opts.watch}) do
+@@ -1571,7 +1571,8 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+     -- Greyed until known: the tooltip says why (the one second sentence a
+     -- player needs).
+     local function NotLearned(proc)
+-        return handle.Known(proc.key) and "" or (" Greyed out: you have not learned " .. proc.label .. " yet.")
++        return handle.Known(proc.key) and ""
++            or ns.T(" Greyed out: you have not learned %s yet."):format(ns.T(proc.label))
+     end
+     local function Tooltip(proc, tooltip)
+         return function()
+@@ -1631,7 +1632,7 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+         end
+         local lookVariable = Variable(proc, "look")
+         local lookSetting = Settings.RegisterProxySetting(category, lookVariable,
+-            Settings.VarType.String or "string", "Look", handle.Look(proc.key) or lookList[1].key,
++            Settings.VarType.String or "string", ns.T("Look"), handle.Look(proc.key) or lookList[1].key,
+             function()
+                 return handle.Look(proc.key) or lookList[1].key
+             end,
+@@ -1644,14 +1645,14 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+         local function LookChoices()
+             local container = Settings.CreateControlTextContainer()
+             for _, look in ipairs(lookList) do
+-                container:Add(look.key, look.label)
++                container:Add(look.key, ns.T(look.label))
+             end
+             return container:GetData()
+         end
+         local look = Under(Greyed(Settings.CreateDropdown(category, lookSetting, LookChoices,
+-            "How " .. proc.label .. "'s arcs look."), proc))
++            ns.T("How %s's arcs look."):format(ns.T(proc.label))), proc))
+         local colorSetting = Settings.RegisterProxySetting(category, Variable(proc, "color"),
+-            Settings.VarType.String or "string", "Color", OWN_COLOR,
++            Settings.VarType.String or "string", ns.T("Color"), OWN_COLOR,
+             function()
+                 local colors = Store().color
+                 return type(colors) == "table" and colors[proc.key] or OWN_COLOR
+@@ -1664,17 +1665,18 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+             end)
+         local function ColorChoices()
+             local container = Settings.CreateControlTextContainer()
+-            container:Add(OWN_COLOR, "Its own color")
++            container:Add(OWN_COLOR, ns.T("Its own color"))
+             for _, entry in ipairs(DyresToolkit.PROC_ARC_COLORS) do
+-                container:Add(entry.key, entry.label)
++                container:Add(entry.key, ns.T(entry.label))
+             end
+             return container:GetData()
+         end
+         local function ColorTooltip()
+             if handle.Tinted(proc.key) then
+-                return "The color of " .. proc.label .. "'s arcs."
++                return ns.T("The color of %s's arcs."):format(ns.T(proc.label))
+             end
+-            return "The color of " .. proc.label .. "'s arcs. Greyed out: this look keeps its own colors."
++            return ns.T("The color of %s's arcs. Greyed out: this look keeps its own colors.")
++                :format(ns.T(proc.label))
+         end
+         local color = Under(Greyed(Settings.CreateDropdown(category, colorSetting, ColorChoices, ColorTooltip), proc))
+         DyresToolkit.WatchSettings(color, {lookVariable})
+@@ -1686,7 +1688,7 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+         return look, color
+     end
+     for _, proc in ipairs(list) do
+-        local extra = type(proc.tooltip) == "string" and proc.tooltip ~= "" and (" " .. proc.tooltip) or ""
++        local extra = type(proc.tooltip) == "string" and proc.tooltip ~= "" and (" " .. ns.T(proc.tooltip)) or ""
+         local usable = IsUsableProc(proc)
+         -- An aura proc's sound is an aura sound (a file); a usable proc's is
+         -- played by the engine, so any sound (2.12.0).
+@@ -1699,19 +1701,20 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+         local silent = usable and not (type(handle.UsableSounds) == "function" and handle.UsableSounds())
+         if silent then
+             -- A usable proc without usableSounds: the arc switch only.
+-            local only = Flag(proc, "arc", proc.label .. " arc",
+-                "An arc on each side of you while " .. proc.label .. " can be used." .. extra)
++            local only = Flag(proc, "arc", ns.T("%s arc"):format(ns.T(proc.label)),
++                ns.T("An arc on each side of you while %s can be used."):format(ns.T(proc.label)) .. extra)
+             local look, color = LookRows(proc, only)
+             rows[proc.key] = {arc = only, look = look, color = color}
+         else
+-            local when = usable and " can be used." or " procs."
+-            arc = Flag(proc, "arc", proc.label .. " arc",
+-                "An arc on each side of you while " .. proc.label .. (usable and " can be used." or " is up.") .. extra)
++            arc = Flag(proc, "arc", ns.T("%s arc"):format(ns.T(proc.label)),
++                ns.T(usable and "An arc on each side of you while %s can be used."
++                    or "An arc on each side of you while %s is up."):format(ns.T(proc.label)) .. extra)
+             pending = {LookRows(proc, arc)}
+-            local soundSetting = FlagSetting(proc, "sound", proc.label .. " sound")
+-            local soundTooltip = Tooltip(proc, "Plays a sound when " .. proc.label .. when .. extra)
++            local soundSetting = FlagSetting(proc, "sound", ns.T("%s sound"):format(ns.T(proc.label)))
++            local soundTooltip = Tooltip(proc, ns.T(usable and "Plays a sound when %s can be used."
++                or "Plays a sound when %s procs."):format(ns.T(proc.label)) .. extra)
+             local choice = Settings.RegisterProxySetting(category, Variable(proc, "sound_choice"),
+-                Settings.VarType.String or "string", "Sound", proc.sound or DyresToolkit.DEFAULT_PROC_SOUND,
++                Settings.VarType.String or "string", ns.T("Sound"), proc.sound or DyresToolkit.DEFAULT_PROC_SOUND,
+                 function()
+                     local sounds = Store().sounds
+                     return type(sounds) == "table" and sounds[proc.key] or proc.sound
+@@ -1727,12 +1730,14 @@ function DyresToolkit.AddProcSettings(category, layout, handle, opts)
+                     handle.Apply()
+                     handle.Preview(proc.key)
+                 end)
+-            local choiceTooltip = "The sound to play when " .. proc.label .. when .. extra
++            local choiceTooltip = ns.T(usable and "The sound to play when %s can be used."
++                or "The sound to play when %s procs."):format(ns.T(proc.label)) .. extra
+             local library = SoundLibrary()
+             local dropdown
+             if OneRow(library) then
+-                sound = CreateSettingsCheckboxDropdownInitializer(soundSetting, proc.label .. " sound", soundTooltip,
+-                    choice, Choices, "Sound", choiceTooltip)
++                sound = CreateSettingsCheckboxDropdownInitializer(soundSetting,
++                    ns.T("%s sound"):format(ns.T(proc.label)), soundTooltip,
++                    choice, Choices, ns.T("Sound"), choiceTooltip)
+                 layout:AddInitializer(sound)
+                 library.SetupCheckboxMenu(sound, filter)
+                 Greyed(sound, proc)
+diff --git a/upstream/DyresToolkit/Profiles.lua b/DyresToolkit/Profiles.lua
+index 0fcc2da..f85ed85 100644
+--- a/upstream/DyresToolkit/Profiles.lua
++++ b/DyresToolkit/Profiles.lua
+@@ -351,35 +351,35 @@ end
+ -- The settings table from an export line, or nil and why (a sentence).
+ function ns.ParseSettings(addon, text)
+     if type(text) ~= "string" or IsSecret(text) then
+-        return nil, "Paste an export line first."
++        return nil, ns.T("Paste an export line first.")
+     end
+     if #text > MAX_TEXT then
+-        return nil, "That text is too long to be an export line."
++        return nil, ns.T("That text is too long to be an export line.")
+     end
+     -- Chat, forums, and mail may wrap a line or add spaces.
+     text = text:gsub("%s", "")
+     if text == "" then
+-        return nil, "Paste an export line first."
++        return nil, ns.T("Paste an export line first.")
+     end
+     local version, from, data, sum = text:match("^" .. PREFIX .. "(%d+):([%w_]+):([^:]*):(%x+)$")
+     if not version then
+-        return nil, "That is not a Dyre's AddOns export line."
++        return nil, ns.T("That is not a Dyre's AddOns export line.")
+     end
+     if tonumber(version) > FORMAT then
+-        return nil, "That line comes from a newer version. Update the AddOns, then try again."
++        return nil, ns.T("That line comes from a newer version. Update the AddOns, then try again.")
+     end
+     if tonumber(version) < FORMAT then
+-        return nil, "That line comes from a test version. Export it again."
++        return nil, ns.T("That line comes from a test version. Export it again.")
+     end
+     if from ~= addon then
+-        return nil, "That line has " .. from .. " settings, not " .. addon .. " settings."
++        return nil, ns.T("That line has %s settings, not %s settings."):format(from, addon)
+     end
+     if sum:lower() ~= Checksum(data) then
+-        return nil, "That line is damaged or incomplete. Copy all of it again."
++        return nil, ns.T("That line is damaged or incomplete. Copy all of it again.")
+     end
+     local settings, stop = Decode(data, 1, 0, {items = 0})
+     if type(settings) ~= "table" or stop ~= #data + 1 then
+-        return nil, "That line is damaged or incomplete. Copy all of it again."
++        return nil, ns.T("That line is damaged or incomplete. Copy all of it again.")
+     end
+     return settings
+ end
+@@ -610,10 +610,10 @@ end
+ 
+ function Profile:Label(key)
+     if key == DEFAULTS then
+-        return "Defaults (a clean slate)"
++        return ns.T("Defaults (a clean slate)")
+     end
+     if type(key) == "string" and key:sub(1, 1) == "\2" then
+-        return key:sub(2) .. " (profile)"
++        return key:sub(2) .. ns.T(" (profile)")
+     end
+     local entry = Store()[key]
+     if type(entry) == "table" and Readable(entry.class) then
+@@ -646,11 +646,11 @@ end
+ -- is DEFAULTS. Gives true and the titles that need a reload, or nil and why.
+ function Profile:Apply(sources)
+     if InCombat() then
+-        return nil, "Settings change out of combat."
++        return nil, ns.T("Settings change out of combat.")
+     end
+     local entry = Entry(ns.CharacterKey(), true)
+     if not entry then
+-        return nil, "Your character is not ready yet. Try again in a moment."
++        return nil, ns.T("Your character is not ready yet. Try again in a moment.")
+     end
+     local defaults = sources == DEFAULTS
+     -- First check every loaded part: all or nothing.
+@@ -660,7 +660,7 @@ function Profile:Apply(sources)
+         if settings ~= nil then
+             local fresh = Prepare(part, settings)
+             if not fresh then
+-                return nil, Title(part) .. " cannot take those settings. Nothing changed."
++                return nil, ns.T("%s cannot take those settings. Nothing changed."):format(Title(part))
+             end
+             prepared[#prepared + 1] = {part = part, settings = fresh}
+         end
+@@ -708,13 +708,13 @@ function Profile:CopyFrom(key)
+     if type(key) == "string" and key:sub(1, 1) == NAMED_KEY then
+         local profile = Named()[key:sub(2)]
+         if type(profile) ~= "table" or next(profile.parts) == nil then
+-            return nil, "That profile is empty or gone."
++            return nil, ns.T("That profile is empty or gone.")
+         end
+         return self:Apply(Copy(profile.parts))
+     end
+     local entry = key ~= ns.CharacterKey() and Entry(key) or nil
+     if not entry or next(entry.parts) == nil then
+-        return nil, "That character's settings are not saved."
++        return nil, ns.T("That character's settings are not saved.")
+     end
+     return self:Apply(Copy(entry.parts))
+ end
+@@ -847,7 +847,7 @@ end
+ -- or nil and why.
+ function Profile:ApplyLayout(sources)
+     if InCombat() then
+-        return nil, "Frames move out of combat."
++        return nil, ns.T("Frames move out of combat.")
+     end
+     local defaults = sources == DEFAULTS
+     local merged, any = {}, false
+@@ -882,9 +882,9 @@ function Profile:ApplyLayout(sources)
+         end
+     end
+     if not any then
+-        return nil, "There is no layout to copy from that choice."
++        return nil, ns.T("There is no layout to copy from that choice.")
+     end
+-    ns.lastLayoutChanges = #changed > 0 and table.concat(changed, ", ") or "nothing differed"
++    ns.lastLayoutChanges = #changed > 0 and table.concat(changed, ", ") or ns.T("nothing differed")
+     return self:Apply(merged)
+ end
+ 
+@@ -913,13 +913,13 @@ function Profile:CopyLayoutFrom(key)
+     if type(key) == "string" and key:sub(1, 1) == NAMED_KEY then
+         local profile = Named()[key:sub(2)]
+         if type(profile) ~= "table" or next(profile.parts) == nil then
+-            return nil, "That profile is empty or gone."
++            return nil, ns.T("That profile is empty or gone.")
+         end
+         return self:ApplyLayout(Copy(profile.parts))
+     end
+     local entry = key ~= ns.CharacterKey() and Entry(key) or nil
+     if not entry or next(entry.parts) == nil then
+-        return nil, "That character's settings are not saved."
++        return nil, ns.T("That character's settings are not saved.")
+     end
+     return self:ApplyLayout(Copy(entry.parts))
+ end
+@@ -927,17 +927,17 @@ end
+ -- A trimmed name for a new profile, or nil and why.
+ function Profile:CheckName(name)
+     if type(name) ~= "string" then
+-        return nil, "Type a name for the profile."
++        return nil, ns.T("Type a name for the profile.")
+     end
+     name = name:gsub("^%s+", ""):gsub("%s+$", "")
+     if name == "" then
+-        return nil, "Type a name for the profile."
++        return nil, ns.T("Type a name for the profile.")
+     end
+     if #name > NAME_MAX or not name:match("^[%w%s'%-_%.]+$") then
+-        return nil, "Use up to " .. NAME_MAX .. " letters, numbers, spaces, or ' - _ ."
++        return nil, ns.T("Use up to %d letters, numbers, spaces, or ' - _ ."):format(NAME_MAX)
+     end
+     if type(Named()[name]) == "table" then
+-        return nil, "A profile named " .. name .. " already exists."
++        return nil, ns.T("A profile named %s already exists."):format(name)
+     end
+     return name
+ end
+@@ -947,14 +947,14 @@ end
+ -- live. Gives true and the titles that need a reload, or nil and why.
+ function Profile:Use(name)
+     if InCombat() then
+-        return nil, "Settings change out of combat."
++        return nil, ns.T("Settings change out of combat.")
+     end
+     local entry = Entry(ns.CharacterKey(), true)
+     if not entry then
+-        return nil, "Your character is not ready yet. Try again in a moment."
++        return nil, ns.T("Your character is not ready yet. Try again in a moment.")
+     end
+     if name ~= nil and type(Named()[name]) ~= "table" then
+-        return nil, "That profile is gone."
++        return nil, ns.T("That profile is gone.")
+     end
+     local before = ActiveName(entry)
+     if before == name then
+@@ -979,7 +979,7 @@ function Profile:Create(name)
+     end
+     local entry = Entry(ns.CharacterKey(), true)
+     if not entry then
+-        return nil, "Your character is not ready yet. Try again in a moment."
++        return nil, ns.T("Your character is not ready yet. Try again in a moment.")
+     end
+     self:Snapshot()
+     Named()[checked] = {parts = Copy(ActiveParts(entry))}
+@@ -991,10 +991,10 @@ end
+ -- Deletes a named profile; this character goes back to its own profile.
+ function Profile:Delete(name)
+     if InCombat() then
+-        return nil, "Settings change out of combat."
++        return nil, ns.T("Settings change out of combat.")
+     end
+     if type(name) ~= "string" or type(Named()[name]) ~= "table" then
+-        return nil, "That profile is gone."
++        return nil, ns.T("That profile is gone.")
+     end
+     local reload = {}
+     if self:Active() == name then
+@@ -1029,7 +1029,7 @@ function Profile:Import(text)
+     end
+     for addon, settings in pairs(data) do
+         if not ValidAddOn(addon) or type(settings) ~= "table" then
+-            return nil, "That line is damaged or incomplete. Copy all of it again."
++            return nil, ns.T("That line is damaged or incomplete. Copy all of it again.")
+         end
+     end
+     return self:Apply(data)
+@@ -1097,7 +1097,7 @@ end)
+ 
+ -- The settings section ---------------------------------------------------------------
+ 
+-local WHAT = "this character's settings for every Dyre's AddOn (settings, places, sizes, and sounds)"
++local WHAT = ns.T("this character's settings for every Dyre's AddOn (settings, places, sizes, and sounds)")
+ 
+ local function Reload()
+     if type(ReloadUI) == "function" then
+@@ -1110,10 +1110,10 @@ local Show
+ -- After a copy or import: a reload only for the AddOns that cannot change live.
+ local function Done(what, reload)
+     if #reload == 0 then
+-        ns.Report(what .. ".")
++        ns.Report(ns.T("%s."):format(what))
+         return
+     end
+-    Show("DYRE_PROFILE_RELOAD", what .. ". Reload to finish " .. table.concat(reload, ", ") .. ".", {})
++    Show("DYRE_PROFILE_RELOAD", ns.T("%s. Reload to finish %s."):format(what, table.concat(reload, ", ")), {})
+ end
+ 
+ local function Popups()
+@@ -1122,12 +1122,12 @@ local function Popups()
+     end
+     StaticPopupDialogs.DYRE_PROFILE_COPY = {
+         text = "%s",
+-        button1 = "Copy",
+-        button2 = CANCEL or "Cancel",
++        button1 = ns.T("Copy"),
++        button2 = CANCEL or ns.T("Cancel"),
+         OnAccept = function(_, data)
+             local ok, why = Profile:CopyFrom(data.key)
+             if ok then
+-                Done("Profile copied", why)
++                Done(ns.T("Profile copied"), why)
+             else
+                 ns.Report(why)
+             end
+@@ -1139,13 +1139,14 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_COPY_LAYOUT = {
+         text = "%s",
+-        button1 = "Copy",
+-        button2 = CANCEL or "Cancel",
++        button1 = ns.T("Copy"),
++        button2 = CANCEL or ns.T("Cancel"),
+         OnAccept = function(_, data)
+             ns.lastLayoutChanges = nil
+             local ok, why = Profile:CopyLayoutFrom(data.key)
+             if ok then
+-                Done("Layout copied (changed: " .. (ns.lastLayoutChanges or "nothing differed") .. ")", why)
++                Done(ns.T("Layout copied (changed: %s)"):format(ns.lastLayoutChanges or ns.T("nothing differed")),
++                    why)
+             else
+                 ns.Report(why)
+             end
+@@ -1157,7 +1158,7 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_EXPORT = {
+         text = "%s",
+-        button1 = DONE or "Done",
++        button1 = DONE or ns.T("Done"),
+         hasEditBox = 1,
+         maxLetters = MAX_TEXT,
+         editBoxWidth = 350,
+@@ -1184,8 +1185,8 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_IMPORT = {
+         text = "%s",
+-        button1 = "Import",
+-        button2 = CANCEL or "Cancel",
++        button1 = ns.T("Import"),
++        button2 = CANCEL or ns.T("Cancel"),
+         hasEditBox = 1,
+         maxLetters = MAX_TEXT,
+         editBoxWidth = 350,
+@@ -1200,7 +1201,7 @@ local function Popups()
+             local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+             local ok, why = Profile:Import(box and box:GetText())
+             if ok then
+-                Done("Profile imported", why)
++                Done(ns.T("Profile imported"), why)
+                 return
+             end
+             ns.Report(why)
+@@ -1215,13 +1216,13 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_USE = {
+         text = "%s",
+-        button1 = "Use it",
++        button1 = ns.T("Use it"),
+         button2 = CANCEL or "Cancel",
+         OnAccept = function(_, data)
+             local ok, why = Profile:Use(data.name)
+             if ok then
+-                Done(data.name and ("This character now uses the profile " .. data.name)
+-                    or "This character now uses its own profile", why)
++                Done(data.name and ns.T("This character now uses the profile %s"):format(data.name)
++                    or ns.T("This character now uses its own profile"), why)
+             else
+                 ns.Report(why)
+             end
+@@ -1237,7 +1238,7 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_NEW = {
+         text = "%s",
+-        button1 = "Create",
++        button1 = ns.T("Create"),
+         button2 = CANCEL or "Cancel",
+         hasEditBox = 1,
+         maxLetters = NAME_MAX,
+@@ -1252,7 +1253,7 @@ local function Popups()
+             local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+             local name, why = Profile:Create(box and box:GetText())
+             if name then
+-                ns.Report("This character now uses the new profile " .. name .. ".")
++                ns.Report(ns.T("This character now uses the new profile %s."):format(name))
+                 ns.NotifyActive()
+                 return
+             end
+@@ -1268,12 +1269,12 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_DELETE = {
+         text = "%s",
+-        button1 = DELETE or "Delete",
++        button1 = DELETE or ns.T("Delete"),
+         button2 = CANCEL or "Cancel",
+         OnAccept = function(_, data)
+             local ok, why = Profile:Delete(data.name)
+             if ok then
+-                Done("Profile " .. data.name .. " deleted", why)
++                Done(ns.T("Profile %s deleted"):format(data.name), why)
+             else
+                 ns.Report(why)
+             end
+@@ -1286,8 +1287,8 @@ local function Popups()
+     }
+     StaticPopupDialogs.DYRE_PROFILE_RELOAD = {
+         text = "%s",
+-        button1 = "Reload now",
+-        button2 = "Later",
++        button1 = ns.T("Reload now"),
++        button2 = ns.T("Later"),
+         OnAccept = Reload,
+         timeout = 0,
+         whileDead = 1,
+@@ -1299,7 +1300,7 @@ end
+ 
+ Show = function(which, text, data)
+     if InCombat() then
+-        ns.Report("Settings change out of combat.")
++        ns.Report(ns.T("Settings change out of combat."))
+         return false
+     end
+     if not Popups() or type(StaticPopup_Show) ~= "function" then
+@@ -1329,9 +1330,9 @@ local function SetActive(value)
+     if name == Profile:Active() then
+         return
+     end
+-    local text = name and ("Use the profile " .. name .. " on this character?")
+-        or "Go back to this character's own profile?"
+-    if not Show("DYRE_PROFILE_USE", text .. "\n\nThis replaces " .. WHAT .. ".", {name = name}) then
++    local text = name and ns.T("Use the profile %s on this character?"):format(name)
++        or ns.T("Go back to this character's own profile?")
++    if not Show("DYRE_PROFILE_USE", text .. ns.T("\n\nThis replaces %s."):format(WHAT), {name = name}) then
+         ns.NotifyActive()
+     end
+ end
+@@ -1431,8 +1432,8 @@ function ns.AddProfileSettings(category, layout)
+     local key = ns.CharacterKey()
+     if type(CreateSettingsListSectionHeaderInitializer) == "function" then
+         layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(
+-            key and ("Profile: " .. Profile:Label(key)) or "Profile",
+-            "Each character has one profile, its own: its settings for every Dyre's AddOn."))
++            key and ns.T("Profile: %s"):format(Profile:Label(key)) or ns.T("Profile"),
++            ns.T("Each character has one profile, its own: its settings for every Dyre's AddOn.")))
+     end
+     -- This character's own profile is first in the list and chosen at first,
+     -- and Copy is grey while it is chosen (Dyre, 2026-11-15: "put my current
+@@ -1444,37 +1445,37 @@ function ns.AddProfileSettings(category, layout)
+     if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function"
+             and type(Settings.RegisterProxySetting) == "function" then
+         local active = Settings.RegisterProxySetting(category, ACTIVE_VARIABLE, Settings.VarType.String,
+-            "Profile in use", OWN,
++            ns.T("Profile in use"), OWN,
+             function() return Profile:Active() or OWN end,
+             function(value) SetActive(value) end)
+         local function Profiles()
+             local container = Settings.CreateControlTextContainer()
+-            container:Add(OWN, "This character's own")
++            container:Add(OWN, ns.T("This character's own"))
+             for _, name in ipairs(Profile:Names()) do
+                 container:Add(name, name)
+             end
+             return container:GetData()
+         end
+         rows.active = Settings.CreateDropdown(category, active, Profiles,
+-            "The profile this character uses; your other characters can use the same one.")
+-        rows.new = CreateSettingsButtonInitializer("New profile", "New", function()
+-            Show("DYRE_PROFILE_NEW", "Name the new profile.\n\nIt starts with the settings you use now, and "
+-                .. "this character uses it.", {})
+-        end, "Makes a named profile from the settings you use now, for any of your characters.", true)
++            ns.T("The profile this character uses; your other characters can use the same one."))
++        rows.new = CreateSettingsButtonInitializer(ns.T("New profile"), ns.T("New"), function()
++            Show("DYRE_PROFILE_NEW", ns.T("Name the new profile.\n\nIt starts with the settings you use now, and "
++                .. "this character uses it."), {})
++        end, ns.T("Makes a named profile from the settings you use now, for any of your characters."), true)
+         layout:AddInitializer(rows.new)
+         local function CanDelete()
+             return Profile:Active() ~= nil
+         end
+-        rows.delete = CreateSettingsButtonInitializer("Delete profile", "Delete", function()
++        rows.delete = CreateSettingsButtonInitializer(ns.T("Delete profile"), ns.T("Delete"), function()
+             local name = Profile:Active()
+             if not name then
+-                ns.Report("Pick a named profile in the list to delete it.")
++                ns.Report(ns.T("Pick a named profile in the list to delete it."))
+                 return
+             end
+-            Show("DYRE_PROFILE_DELETE", "Delete the profile " .. name .. "?\n\nThis character goes back to its "
+-                .. "own settings. Other characters that use it go back to theirs at their next login.",
++            Show("DYRE_PROFILE_DELETE", ns.T("Delete the profile %s?\n\nThis character goes back to its "
++                .. "own settings. Other characters that use it go back to theirs at their next login."):format(name),
+                 {name = name})
+-        end, "Deletes the named profile this character uses.", true)
++        end, ns.T("Deletes the named profile this character uses."), true)
+         if type(rows.delete) == "table" and type(rows.delete.AddModifyPredicate) == "function" then
+             rows.delete:AddModifyPredicate(CanDelete)
+         end
+@@ -1504,7 +1505,7 @@ function ns.AddProfileSettings(category, layout)
+         local container = Settings.CreateControlTextContainer()
+         local realm = type(key) == "string" and key:match(" %- (.+)$")
+         if key then
+-            container:Add(key, "This character")
++            container:Add(key, ns.T("This character"))
+         end
+         container:Add(DEFAULTS, Profile:Label(DEFAULTS))
+         for _, other in ipairs(Profile:Others()) do
+@@ -1520,7 +1521,7 @@ function ns.AddProfileSettings(category, layout)
+         end
+         for _, name in ipairs(Profile:Names()) do
+             if name ~= Profile:Active() then
+-                container:Add(NAMED_KEY .. name, name .. " (profile)")
++                container:Add(NAMED_KEY .. name, name .. ns.T(" (profile)"))
+             end
+         end
+         return container:GetData()
+@@ -1532,7 +1533,7 @@ function ns.AddProfileSettings(category, layout)
+             return source ~= own
+         end
+         local setting = Settings.RegisterProxySetting(category, "DYRE_PROFILE_SOURCE", Settings.VarType.String,
+-            "Copy settings from", own,
++            ns.T("Copy settings from"), own,
+             function() return source end,
+             function(value)
+                 if ValidSource(value) then
+@@ -1543,27 +1544,28 @@ function ns.AddProfileSettings(category, layout)
+                 end
+             end)
+         rows.source = Settings.CreateDropdown(category, setting, Options,
+-            "Pick another character's settings, or Defaults, then press Copy.")
++            ns.T("Pick another character's settings, or Defaults, then press Copy."))
+         local function CopyChoice()
+             if not CanCopy() then
+-                ns.Report("Pick another character's profile, or Defaults, to copy.")
++                ns.Report(ns.T("Pick another character's profile, or Defaults, to copy."))
+                 return
+             end
+-            Show("DYRE_PROFILE_COPY", "Copy " .. Profile:Label(source) .. " to " .. (key and Profile:Label(key)
+-                or "this character") .. "?\n\nThis replaces " .. WHAT .. ".", {key = source})
++            Show("DYRE_PROFILE_COPY", ns.T("Copy %s to %s?\n\nThis replaces %s."):format(
++                Profile:Label(source), key and Profile:Label(key) or ns.T("this character"), WHAT),
++                {key = source})
+         end
+         local function CopyTooltip()
+             if CanCopy() then
+-                return "Replaces " .. WHAT .. " with the choice."
++                return ns.T("Replaces %s with the choice."):format(WHAT)
+             end
+-            return "Pick another character's profile, or Defaults, to copy."
++            return ns.T("Pick another character's profile, or Defaults, to copy.")
+         end
+-        updateCopy = AttachRowButton(rows.source, "Copy", CopyChoice, CopyTooltip, CanCopy)
++        updateCopy = AttachRowButton(rows.source, ns.T("Copy"), CopyChoice, CopyTooltip, CanCopy)
+         if updateCopy then
+             rows.copyOnRow = true
+         else
+-            rows.copy = CreateSettingsButtonInitializer("Copy the choice above", "Copy", CopyChoice,
+-                "Replaces " .. WHAT .. " with the choice.", true)
++            rows.copy = CreateSettingsButtonInitializer(ns.T("Copy the choice above"), ns.T("Copy"), CopyChoice,
++                ns.T("Replaces %s with the choice."):format(WHAT), true)
+             if type(rows.copy) == "table" and type(rows.copy.AddModifyPredicate) == "function" then
+                 rows.copy:AddModifyPredicate(CanCopy)
+             end
+@@ -1580,7 +1582,7 @@ function ns.AddProfileSettings(category, layout)
+             return layoutSource ~= own
+         end
+         local setting = Settings.RegisterProxySetting(category, "DYRE_PROFILE_LAYOUT_SOURCE",
+-            Settings.VarType.String, "Copy layout from", own,
++            Settings.VarType.String, ns.T("Copy layout from"), own,
+             function() return layoutSource end,
+             function(value)
+                 if ValidSource(value) then
+@@ -1591,28 +1593,29 @@ function ns.AddProfileSettings(category, layout)
+                 end
+             end)
+         rows.layoutSource = Settings.CreateDropdown(category, setting, Options,
+-            "Copies only where your frames are and how big they are, and keeps the rest of your settings.")
++            ns.T("Copies only where your frames are and how big they are, and keeps the rest of your settings."))
+         local function CopyLayoutChoice()
+             if not CanCopyLayout() then
+-                ns.Report("Pick another character's profile, or Defaults, to copy its layout.")
++                ns.Report(ns.T("Pick another character's profile, or Defaults, to copy its layout."))
+                 return
+             end
+-            Show("DYRE_PROFILE_COPY_LAYOUT", "Copy the layout of " .. Profile:Label(layoutSource) .. " to "
+-                .. (key and Profile:Label(key) or "this character") .. "?\n\nThis moves and resizes your frames. "
+-                .. "Your other settings stay as they are.", {key = layoutSource})
++            Show("DYRE_PROFILE_COPY_LAYOUT", ns.T("Copy the layout of %s to %s?\n\nThis moves and resizes "
++                .. "your frames. Your other settings stay as they are."):format(
++                Profile:Label(layoutSource), key and Profile:Label(key) or ns.T("this character")),
++                {key = layoutSource})
+         end
+         local function LayoutTooltip()
+             if CanCopyLayout() then
+-                return "Moves and resizes your frames to match the choice."
++                return ns.T("Moves and resizes your frames to match the choice.")
+             end
+-            return "Pick another character's profile, or Defaults, to copy its layout."
++            return ns.T("Pick another character's profile, or Defaults, to copy its layout.")
+         end
+-        updateLayout = AttachRowButton(rows.layoutSource, "Copy", CopyLayoutChoice, LayoutTooltip, CanCopyLayout)
++        updateLayout = AttachRowButton(rows.layoutSource, ns.T("Copy"), CopyLayoutChoice, LayoutTooltip, CanCopyLayout)
+         if updateLayout then
+             rows.layoutCopyOnRow = true
+         else
+-            rows.layoutCopy = CreateSettingsButtonInitializer("Copy the layout above", "Copy", CopyLayoutChoice,
+-                "Moves and resizes your frames to match the choice.", true)
++            rows.layoutCopy = CreateSettingsButtonInitializer(ns.T("Copy the layout above"), ns.T("Copy"),
++                CopyLayoutChoice, ns.T("Moves and resizes your frames to match the choice."), true)
+             if type(rows.layoutCopy) == "table" and type(rows.layoutCopy.AddModifyPredicate) == "function" then
+                 rows.layoutCopy:AddModifyPredicate(CanCopyLayout)
+             end
+@@ -1620,14 +1623,14 @@ function ns.AddProfileSettings(category, layout)
+             layout:AddInitializer(rows.layoutCopy)
+         end
+     end
+-    rows.export =CreateSettingsButtonInitializer("Export profile", "Export", function()
+-        Show("DYRE_PROFILE_EXPORT", "Press Ctrl+C to copy " .. WHAT .. ".\nPaste it with Import on another "
+-            .. "character or account.", {text = Profile:Export()})
+-    end, "Shows " .. WHAT .. " as one line of text, to copy and keep or share.", true)
++    rows.export = CreateSettingsButtonInitializer(ns.T("Export profile"), ns.T("Export"), function()
++        Show("DYRE_PROFILE_EXPORT", ns.T("Press Ctrl+C to copy %s.\nPaste it with Import on another "
++            .. "character or account."):format(WHAT), {text = Profile:Export()})
++    end, ns.T("Shows %s as one line of text, to copy and keep or share."):format(WHAT), true)
+     layout:AddInitializer(rows.export)
+-    rows.import = CreateSettingsButtonInitializer("Import profile", "Import", function()
+-        Show("DYRE_PROFILE_IMPORT", "Paste an export line (Ctrl+V).\n\nThis replaces " .. WHAT .. ".", {})
+-    end, "Replaces " .. WHAT .. " with a pasted export line.", true)
++    rows.import = CreateSettingsButtonInitializer(ns.T("Import profile"), ns.T("Import"), function()
++        Show("DYRE_PROFILE_IMPORT", ns.T("Paste an export line (Ctrl+V).\n\nThis replaces %s."):format(WHAT), {})
++    end, ns.T("Replaces %s with a pasted export line."):format(WHAT), true)
+     layout:AddInitializer(rows.import)
+     return rows
+ end
+diff --git a/upstream/DyresToolkit/Settings.lua b/DyresToolkit/Settings.lua
+index 53d1231..5f6b144 100644
+--- a/upstream/DyresToolkit/Settings.lua
++++ b/DyresToolkit/Settings.lua
+@@ -509,9 +509,9 @@ function DyresToolkit.SetFarNameplates(on)
+     end
+ end
+ 
+-ns.PLATE_RANGE_NAME = "Show nameplates farther away"
+-ns.PLATE_RANGE_TOOLTIP = "Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so Dyre's AddOns "
+-    .. "see mobs from farther away."
++ns.PLATE_RANGE_NAME = ns.T("Show nameplates farther away")
++ns.PLATE_RANGE_TOOLTIP = ns.T("Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so Dyre's AddOns "
++    .. "see mobs from farther away.")
+ 
+ local function PlateRangeCheckbox(category, variable, tooltip)
+     local setting = Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, ns.PLATE_RANGE_NAME,
+@@ -535,21 +535,21 @@ function ns.InitializeSettings()
+     if not Home() then
+         return
+     end
+-    Flag("DYRE_UNLOCKED", "Unlock frames", function() return not ns.db.locked end,
++    Flag("DYRE_UNLOCKED", ns.T("Unlock frames"), function() return not ns.db.locked end,
+         function(value) DyresToolkit.SetLocked(value ~= true) end,
+-        "Shows every Dyre's AddOn frame so you can drag it.")
+-    Flag("DYRE_GRID", "Show the grid", function() return ns.db.grid end, ns.SetGrid,
+-        "Shows a grid across the screen while frames are unlocked.")
+-    Flag("DYRE_SNAP_GRID", "Snap to the grid", function() return ns.db.snapToGrid end, ns.SetSnapToGrid,
+-        "Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly.")
+-    local size = Settings.RegisterProxySetting(home, "DYRE_GRID_SIZE", Settings.VarType.Number, "Grid size",
+-        ns.DEFAULT_GRID, function() return ns.db.gridSize end, ns.SetGridSize)
++        ns.T("Shows every Dyre's AddOn frame so you can drag it."))
++    Flag("DYRE_GRID", ns.T("Show the grid"), function() return ns.db.grid end, ns.SetGrid,
++        ns.T("Shows a grid across the screen while frames are unlocked."))
++    Flag("DYRE_SNAP_GRID", ns.T("Snap to the grid"), function() return ns.db.snapToGrid end, ns.SetSnapToGrid,
++        ns.T("Frames you drop line up with the grid; hold Ctrl as you drop to place one exactly."))
++    local size = Settings.RegisterProxySetting(home, "DYRE_GRID_SIZE", Settings.VarType.Number,
++        ns.T("Grid size"), ns.DEFAULT_GRID, function() return ns.db.gridSize end, ns.SetGridSize)
+     local options = Settings.CreateSliderOptions(ns.GRID_MIN, ns.GRID_MAX, ns.GRID_STEP)
+     if type(options.SetLabelFormatter) == "function" and type(MinimalSliderWithSteppersMixin) == "table"
+             and MinimalSliderWithSteppersMixin.Label then
+         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+     end
+-    ns.AddDefaultTick(Settings.CreateSlider(home, size, options, "The space between grid lines."),
++    ns.AddDefaultTick(Settings.CreateSlider(home, size, options, ns.T("The space between grid lines.")),
+         {min = ns.GRID_MIN, max = ns.GRID_MAX, default = ns.DEFAULT_GRID})
+     -- The arc ring's size (2.30.0; Dyre, 2026-12-17: "Add it"), here too, next
+     -- to layout mode: one place for it, also for a player whose arcs come
+@@ -557,10 +557,10 @@ function ns.InitializeSettings()
+     if type(DyresToolkit.AddArcRingHomeSettings) == "function" then
+         DyresToolkit.AddArcRingHomeSettings(home)
+     end
+-    Flag("DYRE_MINIMAP", "Minimap button", function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
+-        "Shows the Dyre's AddOns button on the minimap.")
+-    Flag("DYRE_WELCOME", "Welcome messages at login", function() return ns.db.welcome end, ns.SetWelcome,
+-        "Each Dyre's AddOn says its name and version in chat at login.")
++    Flag("DYRE_MINIMAP", ns.T("Minimap button"), function() return not ns.db.minimap.hide end, ns.SetMinimapShown,
++        ns.T("Shows the Dyre's AddOns button on the minimap."))
++    Flag("DYRE_WELCOME", ns.T("Welcome messages at login"), function() return ns.db.welcome end, ns.SetWelcome,
++        ns.T("Each Dyre's AddOn says its name and version in chat at login."))
+     PlateRangeCheckbox(home, "DYRE_FAR_PLATES")
+     -- The Text to Speech voice (Core.lua SpeechVoice). Only where the client
+     -- has the voice list and a dropdown; "" is the game's own voice. The list
+@@ -571,7 +571,7 @@ function ns.InitializeSettings()
+             and Settings.VarType.String and type(C_VoiceChat) == "table"
+             and type(C_VoiceChat.GetTtsVoices) == "function" then
+         local voice = Settings.RegisterProxySetting(home, "DYRE_SPEECH_VOICE", Settings.VarType.String,
+-            "Text to Speech voice", "",
++            ns.T("Text to Speech voice"), "",
+             function()
+                 local id = DyresToolkit.SpeechVoice()
+                 return id and tostring(id) or ""
+@@ -579,12 +579,12 @@ function ns.InitializeSettings()
+             function(value) ns.SetSpeechVoice(value ~= "" and value or nil) end)
+         local function Voices()
+             local container = Settings.CreateControlTextContainer()
+-            container:Add("", "The game's voice")
++            container:Add("", ns.T("The game's voice"))
+             for _, entry in ipairs(DyresToolkit.SpeechVoices()) do
+                 container:Add(tostring(entry.voiceID), entry.name)
+             end
+             return container:GetData()
+         end
+-        Settings.CreateDropdown(home, voice, Voices, "The voice Dyre's AddOns use when they speak.")
++        Settings.CreateDropdown(home, voice, Voices, ns.T("The voice Dyre's AddOns use when they speak."))
+     end
+ end
+diff --git a/upstream/DyresToolkit/StackCounter.lua b/DyresToolkit/StackCounter.lua
+index 5ffe4eb..c23d80a 100644
+--- a/upstream/DyresToolkit/StackCounter.lua
++++ b/DyresToolkit/StackCounter.lua
+@@ -42,14 +42,14 @@ local DyresToolkit = ns.toolkit
+ 
+ DyresToolkit.STACK_COUNTER_VERSION = 1
+ DyresToolkit.STACK_COUNTER_THEMES = {
+-    {key = "bar", label = "Bar"},
+-    {key = "arcUp", label = "Arc, fills bottom up"},
+-    {key = "arcDown", label = "Arc, fills top down"},
++    {key = "bar", label = ns.T("Bar")},
++    {key = "arcUp", label = ns.T("Arc, fills bottom up")},
++    {key = "arcDown", label = ns.T("Arc, fills top down")},
+ }
+ DyresToolkit.STACK_COUNTER_SIDES = {
+-    {key = "left", label = "Left"},
+-    {key = "right", label = "Right"},
+-    {key = "both", label = "Both"},
++    {key = "left", label = ns.T("Left")},
++    {key = "right", label = ns.T("Right")},
++    {key = "both", label = ns.T("Both")},
+ }
+ DyresToolkit.STACK_COUNTER_COLORS = {
+     under = {0.22, 0.54, 0.87},
+diff --git a/upstream/DyresToolkit/Units.lua b/DyresToolkit/Units.lua
+index 2693e04..77cf24e 100644
+--- a/upstream/DyresToolkit/Units.lua
++++ b/DyresToolkit/Units.lua
+@@ -435,7 +435,7 @@ function DyresToolkit.NoteFocusWorks()
+ end
+ 
+ -- For an AddOn's reset command: one reset is for every Dyre's AddOn.
+-DyresToolkit.FOCUS_RESET_TEXT = "Focus detection reset for every Dyre's AddOn: it is learned again the first time you set a focus."
++DyresToolkit.FOCUS_RESET_TEXT = ns.T("Focus detection reset for every Dyre's AddOn: it is learned again the first time you set a focus.")
+ 
+ function DyresToolkit.ResetFocusWorks()
+     ns.db.focusWorks = nil
+diff --git a/upstream/DyresToolkit/Widgets.lua b/DyresToolkit/Widgets.lua
+index 1ab8390..f84b6d6 100644
+--- a/upstream/DyresToolkit/Widgets.lua
++++ b/DyresToolkit/Widgets.lua
+@@ -22,7 +22,7 @@ local DyresToolkit = ns.toolkit
+ 
+ local DEFAULT_KEYS = {position = "position", scale = "scale", width = "width", height = "height",
+     opacity = "opacity"}
+-local LABELS = {scale = "Size", width = "Width", height = "Height", opacity = "Opacity"}
++local LABELS = {scale = ns.T("Size"), width = ns.T("Width"), height = ns.T("Height"), opacity = ns.T("Opacity")}
+ local PERCENT = {scale = true, opacity = true}
+ local DEFAULT_SCALE = {min = 50, max = 150, step = 5, default = 100}
+ local DEFAULT_OPACITY = {min = 10, max = 100, step = 5, default = 100}
+@@ -352,7 +352,7 @@ local FLIP_SIZE = 24
+ -- The instructions, the hint's other parts and the default ones, are a
+ -- tooltip while frames are unlocked. A label near a screen edge is anchored
+ -- to the outline's inner corner, so it stays on screen.
+-local DEFAULT_TIPS = {"Drag to move.", "Type /dyre lock when done."}
++local DEFAULT_TIPS = {ns.T("Drag to move."), ns.T("Type /dyre lock when done.")}
+ 
+ local function Trim(text)
+     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+@@ -372,11 +372,11 @@ local function LabelParts(widget)
+     local tips, seen = {}, {}
+     for _, part in ipairs(parts) do
+         local line = part:sub(1, 1):upper() .. part:sub(2)
+-        if not line:find("[%.!?]$") then
++        if not line:find("[%.!?。！？]$") then
+             line = line .. "."
+         end
+         local key = line:lower()
+-        if key ~= "drag to move." and key ~= "/dyre lock when done." and not seen[key] then
++        if key ~= DEFAULT_TIPS[1]:lower() and key ~= DEFAULT_TIPS[2]:lower() and not seen[key] then
+             seen[key] = true
+             tips[#tips + 1] = line
+         end
+@@ -573,7 +573,7 @@ local function CreateMover(widget)
+     flip:SetScript("OnEnter", function(self)
+         if GameTooltip then
+             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+-            GameTooltip:SetText("Switch between a row and a column.")
++            GameTooltip:SetText(ns.T("Switch between a row and a column."))
+             GameTooltip:Show()
+         end
+     end)
+@@ -762,25 +762,25 @@ function DyresToolkit.AddBarLayoutSetting(category, layout, widget, opts)
+     if type(opts.variable) == "function" then
+         name = opts.variable(name)
+     end
+-    local tooltip = opts.tooltip or "Lay the buttons out in a row or a column."
++    local tooltip = opts.tooltip or ns.T("Lay the buttons out in a row or a column.")
+     widget.dyre.layoutVariables = widget.dyre.layoutVariables or {}
+     table.insert(widget.dyre.layoutVariables, name)
+     local initializer
+     if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function"
+             and Settings.VarType.String then
+-        local setting = Settings.RegisterProxySetting(category, name, Settings.VarType.String, opts.label or "Layout",
+-            "horizontal", function() return widget:GetOrientation() end,
++        local setting = Settings.RegisterProxySetting(category, name, Settings.VarType.String,
++            opts.label or ns.T("Layout"), "horizontal", function() return widget:GetOrientation() end,
+             function(value) widget:SetOrientation(value) end)
+         local function Options()
+             local container = Settings.CreateControlTextContainer()
+-            container:Add("horizontal", "Horizontal")
+-            container:Add("vertical", "Vertical")
++            container:Add("horizontal", ns.T("Horizontal"))
++            container:Add("vertical", ns.T("Vertical"))
+             return container:GetData()
+         end
+         initializer = Settings.CreateDropdown(category, setting, Options, tooltip)
+     elseif type(Settings.CreateCheckbox) == "function" then
+-        local setting = Settings.RegisterProxySetting(category, name, Settings.VarType.Boolean, "Vertical", false,
+-            function() return widget:GetOrientation() == "vertical" end,
++        local setting = Settings.RegisterProxySetting(category, name, Settings.VarType.Boolean,
++            ns.T("Vertical"), false, function() return widget:GetOrientation() == "vertical" end,
+             function(value) widget:SetOrientation(value and "vertical" or "horizontal") end)
+         initializer = Settings.CreateCheckbox(category, setting, tooltip)
+     end
+@@ -1078,10 +1078,10 @@ function DyresToolkit.AddBarOpacitySettings(category, widget, opts)
+     opts = type(opts) == "table" and opts or {}
+     local rows = {}
+     local specs = {
+-        {which = "out", suffix = "OPACITY_OUT", label = "Opacity out of combat",
+-            tooltip = "How solid the bar is out of combat."},
+-        {which = "in", suffix = "OPACITY_IN", label = "Opacity in combat",
+-            tooltip = "How solid the bar is in combat. It shows at 80% or more while your mouse is over it."},
++        {which = "out", suffix = "OPACITY_OUT", label = ns.T("Opacity out of combat"),
++            tooltip = ns.T("How solid the bar is out of combat.")},
++        {which = "in", suffix = "OPACITY_IN", label = ns.T("Opacity in combat"),
++            tooltip = ns.T("How solid the bar is in combat. It shows at 80% or more while your mouse is over it.")},
+     }
+     for _, spec in ipairs(specs) do
+         local name = ("DYRE_" .. widget.dyre.addon .. "_" .. widget.dyre.widgetKey .. "_" .. spec.suffix):upper()
+@@ -1148,8 +1148,8 @@ function DyresToolkit.AddWidgetSettings(category, layout, widget, opts)
+                 range.default, function() return widget:GetSetting(name) end,
+                 function(value) widget:SetSetting(name, value) end)
+             local tooltip = tooltips[name] or (name == "opacity"
+-                and "How solid it is."
+-                or ("Its " .. label:lower():gsub(" %(%%%)", "") .. "."))
++                and ns.T("How solid it is.")
++                or ns.T("Its %s."):format(label:lower():gsub(" %(%%%)", "")))
+             local slider = Settings.CreateSlider(category, setting, SliderOptions(name, range), tooltip)
+             if type(opts.modify) == "function" and type(slider) == "table"
+                     and type(slider.AddModifyPredicate) == "function" then
+@@ -1166,13 +1166,13 @@ function DyresToolkit.AddWidgetSettings(category, layout, widget, opts)
+             and type(layout.AddInitializer) == "function" then
+         local resetName = type(opts.resetName) == "string" and opts.resetName ~= "" and opts.resetName
+             or widget.dyre.title
+-        local reset = CreateSettingsButtonInitializer(resetName, opts.resetLabel or "Reset size",
++        local reset = CreateSettingsButtonInitializer(resetName, opts.resetLabel or ns.T("Reset size"),
+             function()
+                 widget:ResetSize()
+                 for _, variable in ipairs(variables) do
+                     Settings.NotifyUpdate(variable)
+                 end
+-            end, opts.resetTooltip or "Puts it back to its normal size.", true)
++            end, opts.resetTooltip or ns.T("Puts it back to its normal size."), true)
+         if type(opts.modify) == "function" and type(reset.AddModifyPredicate) == "function" then
+             reset:AddModifyPredicate(opts.modify)
+         end
+--- a/upstream/DyresToolkit/DotPredict.lua
++++ b/DyresToolkit/DotPredict.lua
+@@ -997,6 +997,9 @@
+         predict.avoided[key] = nil
+         if mob and mob.dots[dot.family] == dot then
+             mob.dots[dot.family] = dot.previous
++            if type(DyresToolkit.CastCNAvoid) == "function" then
++                pcall(DyresToolkit.CastCNAvoid, key, dot.rank, dot.applied)
++            end
+             if not dot.previous then
+                 Forget(key, dot.family)
+             end

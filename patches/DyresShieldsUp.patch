@@ -1,0 +1,22 @@
+diff --git a/upstream/DyresShieldsUp/Shield.lua b/DyresShieldsUp/Shield.lua
+index db63986..ca15e79 100755
+--- a/upstream/DyresShieldsUp/Shield.lua
++++ b/DyresShieldsUp/Shield.lua
+@@ -1043,7 +1043,7 @@ local function RefreshLockouts()
+             if shield.lockouts[lockout.key].known then
+                 local texture = type(C_Spell.GetSpellTexture) == "function" and C_Spell.GetSpellTexture(lockout.spell)
+                 for _, icon in ipairs(box.sampleIcons) do
+-                    icon:SetTexture(texture or "Interface\Icons\INV_Misc_QuestionMark")
++                    icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+                 end
+                 break
+             end
+diff --git a/upstream/DyresShieldsUp/Textures/ShieldArc.tga b/DyresShieldsUp/Textures/ShieldArc.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresShieldsUp/Textures/ShieldArcInner.tga b/DyresShieldsUp/Textures/ShieldArcInner.tga
+old mode 100755
+new mode 100644
+diff --git a/upstream/DyresShieldsUp/Textures/ShieldArcInnermost.tga b/DyresShieldsUp/Textures/ShieldArcInnermost.tga
+old mode 100755
+new mode 100644

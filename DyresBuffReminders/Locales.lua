@@ -7,6 +7,63 @@ local _, DBR = ...
 -- stay as they are.
 
 local zhText = {
+    [" is up: wait for the countdown."] = "仍在生效，请等待倒计时结束。",
+    [" on your "] = "用于",
+    ["A debuff"] = "减益效果",
+    ["Click: "] = "点击将",
+    ["Power Word: Shield"] = "真言术：盾",
+    ["Show an icon when your group's tank, or you with no tank, can get a new Power Word: Shield; click it to cast it."] = "坦克可以重新施加真言术：盾时显示图标，点击施放。没有坦克时监控自己。",
+    ["Show an icon while your weapon has no oil and you carry a wizard or mana oil; click it to put one on."] = "武器未涂油且携带巫师之油或法力之油时显示图标，点击涂油。",
+    ["Show an icon while your weapon has no sharpening stone or weightstone and you carry or can make one; click it to put one on."] = "武器未使用磨刀石或平衡石且携带或能制作时显示图标，点击使用。",
+    ["main hand."] = "主手。",
+    ["off hand."] = "副手。",
+    ["Which side of your character the arc sits on."] = "选择弧线显示在角色哪一侧。",
+    ["A bar you can snap to other frames, or an arc beside your character."] = "选择可吸附到其他框体的条形，或角色身旁的弧形。",
+    ["Pet Taunt Warning"] = "宠物嘲讽提醒",
+    ["The notes played for each stack."] = "选择每层播放的音阶。",
+    ["Play a rising note each time you gain an Arcane Blast stack."] = "奥术冲击每增加一层，音调升高一级。",
+    ["The count that turns the cells green; past it they turn red."] = "达到此数值时变绿，超过时变红。",
+    ["How solid it is."] = "调整不透明度。",
+    ["Its size as a bar; an arc uses Arc size."] = "调整条形大小，弧形请调整弧线大小。",
+    ["Show your combo points as a row of cells: blue under your target, green at it, red above it."] = "用色块显示连击点，低于目标为蓝色，达到为绿色，超过为红色。",
+    ["Show your Arcane Blast stacks as a row of cells: blue under your target, green at it, red above it."] = "用色块显示奥术冲击层数，低于目标为蓝色，达到为绿色，超过为红色。",
+    ["The sound to play; Text to Speech says \"Soulstone ending\"."] = "选择提醒音效。文字转语音会读出“灵魂石即将失效”。",
+    ["Show an icon while your weapon has no sharpening stone or weightstone and you carry one or can make one."] = "武器未使用磨刀石或平衡石，且你携带或可以制作时显示图标。",
+    ["Show the ammo and reagents you have left, and the food, oil, and stones you're missing."] = "显示剩余弹药和施法材料，并提示缺少的食物增益、武器油和磨石。",
+    ["Show the bar all the time, or only while no aspect is up; a fight that starts with Cheetah or Pack up shows it too."] = "始终显示，或仅在缺少守护时显示。开启猎豹或豹群守护进入战斗时也会显示。",
+    ["Your weapon has no stone on it, and you can make one."] = "武器尚未使用磨石，你可以制作一个。",
+    ["Your weapon has no stone on it, and you carry some."] = "武器尚未使用磨石，背包中已有磨石。",
+    ["Running out."] = "即将耗尽。",
+    ["Well Fed"] = "进食充分",
+    ["Weapon oil"] = "武器油",
+    ["Weapon stone"] = "武器磨石",
+    ["Soulstone ending"] = "灵魂石即将失效",
+    ["1 minute left on your healer."] = "治疗者身上的灵魂石还剩 1 分钟。",
+    ["Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe [watch]."] = "使用 /dbr 打开设置，或输入 /dbr unlock、/dbr lock、/dbr reset、/dbr show <触发名>、/dbr debug、/dbr probe on|off、/dbr sprobe [watch]。",
+    ["Arcane Blast counter"] = "奥术冲击计数器",
+    ["Combo point counter"] = "连击点计数器",
+    ["Low mana warning"] = "低法力值警告",
+    ["Low health warning"] = "低生命值警告",
+    ["Show it on screen"] = "在屏幕上显示",
+    ["Sound when a fight starts"] = "进入战斗时播放声音",
+    ["Warn you while your mana is low, so you can drink before the next fight."] = "法力值过低时提醒你在下次战斗前喝水。",
+    ["How low your mana gets before you are warned."] = "法力值降到此比例时提醒。",
+    ["Warn you while your health is low, so you can heal up before the next fight."] = "生命值过低时提醒你在下次战斗前恢复。",
+    ["Health at or below"] = "生命值不高于",
+    ["How low your health gets before you are warned."] = "生命值降到此比例时提醒。",
+    ["Show an icon while you have no food buff."] = "缺少食物增益时显示图标。",
+    ["Show an icon while your weapon has no oil and you carry a wizard or mana oil."] = "携带巫师之油或法力之油且武器未涂油时显示图标。",
+    ["Warn on screen when your Soulstone on someone has 1 minute left."] = "你给他人绑定的灵魂石还剩 1 分钟时，在屏幕上提醒。",
+    ["Play a sound with the Soulstone warning."] = "灵魂石即将失效时播放声音。",
+    ["Smart group buff"] = "智能团队增益",
+    ["Only with a tank"] = "仅有坦克时",
+    ["Stack target"] = "目标层数",
+    ["Theme"] = "样式",
+    ["Side"] = "位置",
+    ["Sound for each stack"] = "每层播放声音",
+    ["Warn: Soulstone ending"] = "提醒：灵魂石即将失效",
+    ["Low mana"] = "法力值过低",
+    ["Low health"] = "生命值过低",
     -- Buff labels and their own tooltips (Buffs.lua).
     ["Arcane Intellect"] = "奥术智慧",
     ["Armor (Frost, Ice, or Mage Armor)"] = "护甲（霜甲术、冰甲术或法师护甲）",
@@ -451,7 +508,9 @@ local zhText = {
     ["Fire Shield"] = "火焰之盾",
 }
 
+local chinese = GetLocale() == "zhCN"
 function DBR.T(text, context)
+    if not chinese then return text end
     if type(text) ~= "string" or text == "" then
         return text
     end

@@ -65,7 +65,7 @@ local addonName, ns = ...
 -- other copy says which AddOn shows it. Version 1 copies elect among every
 -- registered copy, so a version 1 copy stands down for any newer one.
 
-local VERSION = 16
+local VERSION = 19
 local REGISTRY_NAME = "ShieldForeverRegistry"
 
 local ARC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ShieldArc"
@@ -73,6 +73,10 @@ local ARC_TEXTURE = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ShieldArc
 local INNER_ARC_TEXTURE = ARC_TEXTURE .. "Inner"
 -- The innermost crescent, for bubbles.
 local INNERMOST_ARC_TEXTURE = ARC_TEXTURE .. "Innermost"
+-- Each crescent's mirror image, curving like "(", for the left side. A file
+-- of its own: a StatusBar sets its texture's coordinates itself as it fills,
+-- so coordinates of ours would not hold.
+local LEFT_SUFFIX = "Left"
 local ARC_SIZE = 160
 -- Each crescent's height as a fraction of the square (span in
 -- scripts/build_arc.py). Its texture is stretched to fill that height, so a
@@ -82,9 +86,29 @@ local ARC_SIZE = 160
 local OUTER_SPAN = 118 / 128
 local INNER_SPAN = 94 / 128
 local INNERMOST_SPAN = 70 / 128
--- The crescent sits in the right part of the square texture, so the frame
--- centered a little right of your character puts it beside you.
-local DEFAULT_POINT = {"CENTER", "CENTER", 20, -20}
+-- Right of and below your character (v17; Dyre, 2026-12-08, his own place on
+-- his Priest: "make these the defaults for new players"). DSU's Core.lua
+-- keeps the old place (20, -20) for a save made before it.
+local DEFAULT_POINT = {"CENTER", "CENTER", 129, -196}
+-- Where the crescents are (settings.side): the right, the left, or both.
+local SIDES = {"right", "left", "both"}
+local DEFAULT_SIDE = "right"
+-- On both sides, how far each side's square is from the middle, in the
+-- screen's units at any size: each keeps its center, as alone, so the two
+-- never close in. The two default places at once.
+local PAIR_OFFSET = DEFAULT_POINT[3]
+-- In Dyre's Toolkit's arc ring (Toolkit 2.30.0; Dyre, 2026-12-17: DSU's
+-- shields in their own lane), the crescents' ring center is the ring's center,
+-- your character. scripts/build_arc.py draws each crescent on a ring whose
+-- center is CENTER_X texels from the square's left edge, so each half's
+-- square sits this far from the lane's center, out to its side. The radii
+-- the crescents reach from there (innermost's inside, outer's outside, in
+-- texels of 128), for the lane's numbers.
+local ARC_TEXELS = 128
+local RING_CENTER_X = 8
+local LANE_OFFSET = ARC_SIZE * (0.5 - RING_CENTER_X / ARC_TEXELS)
+local LANE_INNER_TEXELS = 71
+local LANE_OUTER_TEXELS = 112
 -- Scale changes smaller than this are none (the client returns floats).
 local SCALE_EPSILON = 0.01
 -- Classic Era and Anniversary (AuraEngine "lua": no engine, nothing secret):
@@ -110,14 +134,15 @@ local BASE_ABSORB = {
     [6229] = 290, [11739] = 470, [11740] = 675, [28610] = 875,
     [7812] = 305, [19438] = 510, [19440] = 770, [19441] = 1095, [19442] = 1470, [19443] = 1905,
 }
--- Where the number goes: under the crescent's foot, in texture fractions.
+-- Where the number goes: under the crescent's foot, in texture fractions
+-- (on the left, the same distance from the other edge; on both sides, in the
+-- middle between the two feet).
 local TEXT_X = 0.8
 local TEXT_Y = 0.02
 local BACKGROUND_ALPHA = 0.35
--- The smallest absorb the ring shows: this many points, or this share of your
--- health when the client lets AddOn code read it, whichever is larger. Below
--- every real shield (rank 1 Power Word: Shield absorbs 44).
-local MIN_ABSORB = 25
+-- The smallest absorb the ring shows while Seal of Fury is up: the player's
+-- Seal of Fury minimum (furyMinimum, 25 points by default), or this share of
+-- your health when the client lets AddOn code read it, whichever is larger.
 local MIN_ABSORB_SHARE = 0.05
 -- The minimum holds only while Seal of Fury is up (Dyre, 2026-12-04: gate on
 -- the seal that makes the tiny absorbs, not on the class). Every rank, matched
@@ -194,8 +219,9 @@ local LOCKOUT_ROWS = 5
 local LOCKOUT_GAP = 4
 local LOCKOUT_WIDTH = 170
 local LOCKOUT_HEIGHT = LOCKOUT_ICON + LOCKOUT_ROWS * (LOCKOUT_ROW_ICON + LOCKOUT_GAP)
--- Left of your character, across from the ring.
-local LOCKOUT_PLACE = {point = "CENTER", relativePoint = "CENTER", x = -200, y = -20}
+-- Right of your character, on the screen's center line (v17, Dyre's place;
+-- DSU's Core.lua keeps the old place, -200, -20, for an older save).
+local LOCKOUT_PLACE = {point = "CENTER", relativePoint = "CENTER", x = 245, y = 0}
 local LOCKOUT_SELF = "You"
 local LOCKOUT_BIG_FONT = "GameFontNormalHuge"
 local LOCKOUT_LABEL_FONT = "GameFontHighlight"
@@ -333,9 +359,40 @@ ShieldDisplay.SCALE_MIN = 50
 ShieldDisplay.SCALE_MAX = 150
 ShieldDisplay.SCALE_STEP = 5
 ShieldDisplay.DEFAULT_SCALE = 100
+-- The Seal of Fury minimum's points (Dyre, 2026-12-18: "give him the slider
+-- option to adjust the 25-point bottom threshold"; a player's seal shield
+-- flickered). 5 to 200 in steps of 5, 25 by default.
+ShieldDisplay.FURY_MINIMUM_MIN = 5
+ShieldDisplay.FURY_MINIMUM_MAX = 200
+ShieldDisplay.FURY_MINIMUM_STEP = 5
+ShieldDisplay.DEFAULT_FURY_MINIMUM = 25
+
+function ShieldDisplay.SanitizeFuryMinimum(value)
+    if type(value) ~= "number" or value ~= value then
+        return ShieldDisplay.DEFAULT_FURY_MINIMUM
+    end
+    local step = ShieldDisplay.FURY_MINIMUM_STEP
+    local stepped = math.floor(value / step + 0.5) * step
+    return math.max(ShieldDisplay.FURY_MINIMUM_MIN, math.min(ShieldDisplay.FURY_MINIMUM_MAX, stepped))
+end
 -- The ring's size at 100% and its default place, for a host that makes it a
 -- widget (layout.adopt).
 ShieldDisplay.SIZE = ARC_SIZE
+ShieldDisplay.SIDES = SIDES
+ShieldDisplay.DEFAULT_SIDE = DEFAULT_SIDE
+ShieldDisplay.PAIR_OFFSET = PAIR_OFFSET
+ShieldDisplay.LANE_OFFSET = LANE_OFFSET
+-- The crescents' reach from your character in the arc ring, in the ring's
+-- units at 100% (the toolkit's shields lane).
+ShieldDisplay.LANE_INNER = LANE_INNER_TEXELS * ARC_SIZE / ARC_TEXELS
+ShieldDisplay.LANE_OUTER = LANE_OUTER_TEXELS * ARC_SIZE / ARC_TEXELS
+-- The ring's width in its own units: wider with a side on each end.
+function ShieldDisplay.FrameWidth(settings)
+    if settings.side ~= "both" then
+        return ARC_SIZE
+    end
+    return ARC_SIZE + 2 * PAIR_OFFSET / (settings.scale / 100)
+end
 ShieldDisplay.DEFAULT_PLACE = {point = DEFAULT_POINT[1], relativePoint = DEFAULT_POINT[2], x = DEFAULT_POINT[3],
     y = DEFAULT_POINT[4]}
 -- The break sound a player starts with, a Dyre's Sounds key.
@@ -414,6 +471,32 @@ local function SanitizePosition(position)
     return {point = position.point, relativePoint = position.relativePoint, x = position.x, y = position.y}
 end
 
+-- mirror and otherPlace: a test build's switch (never released), read once as
+-- the left side and the other side's place.
+local function SanitizeSide(settings)
+    for _, side in ipairs(SIDES) do
+        if settings.side == side then
+            return side
+        end
+    end
+    return settings.mirror == true and "left" or DEFAULT_SIDE
+end
+
+local function SanitizePlaces(settings)
+    local saved = settings.places
+    if type(saved) ~= "table" then
+        saved = {[settings.mirror == true and "right" or "left"] = settings.otherPlace}
+    end
+    local places = {}
+    for _, side in ipairs(SIDES) do
+        local place = saved[side]
+        if type(place) == "table" and type(place.x) == "number" and type(place.y) == "number" then
+            places[side] = {x = place.x, y = place.y}
+        end
+    end
+    return next(places) and places or nil
+end
+
 function ShieldDisplay.Sanitize(settings)
     settings = type(settings) == "table" and settings or {}
     return {
@@ -422,6 +505,11 @@ function ShieldDisplay.Sanitize(settings)
         position = SanitizePosition(settings.position),
         number = settings.number ~= false,
         icons = settings.icons ~= false,
+        -- The host moves the ring when the side changes, and keeps the places
+        -- of the sides not shown (places: the ring's center from the
+        -- screen's, in UIParent units, by side).
+        side = SanitizeSide(settings),
+        places = SanitizePlaces(settings),
         lockout = settings.lockout ~= false,
         lockoutTarget = settings.lockoutTarget ~= false,
         lockoutGroup = settings.lockoutGroup ~= false,
@@ -429,6 +517,7 @@ function ShieldDisplay.Sanitize(settings)
         lockoutPosition = SanitizePosition(settings.lockoutPosition),
         lockoutScale = ShieldDisplay.SanitizeScale(settings.lockoutScale),
         breakSound = settings.breakSound == true,
+        furyMinimum = ShieldDisplay.SanitizeFuryMinimum(settings.furyMinimum),
         breakSoundKey = ShieldDisplay.SanitizeBreakSound(settings.breakSoundKey),
         scale = ShieldDisplay.SanitizeScale(settings.scale),
         textScale = ShieldDisplay.SanitizeScale(settings.textScale),
@@ -478,13 +567,14 @@ local function HasAbsorbAPI()
 end
 
 -- Your health may be secret (SecretWhenUnitHealthMaxRestricted); then only
--- the fixed minimum counts.
+-- the player's minimum counts.
 local function MinimumAbsorb()
+    local points = ShieldDisplay.SanitizeFuryMinimum(Config().furyMinimum)
     local maxHealth = UnitHealthMax("player")
     if IsSecret(maxHealth) or type(maxHealth) ~= "number" then
-        return MIN_ABSORB
+        return points
     end
-    return math.max(MIN_ABSORB, math.floor(maxHealth * MIN_ABSORB_SHARE))
+    return math.max(points, math.floor(maxHealth * MIN_ABSORB_SHARE))
 end
 
 -- Classic: plain aura reads, and an absorb total that stays 0.
@@ -561,6 +651,15 @@ local function LatestAbsorbShield()
     return best, best and shield.ends[best.key]
 end
 
+-- The same call on both halves' region of that name (the hidden half's too,
+-- so it is right the moment it shows). Values pass through unread.
+local function Halves(name, method, ...)
+    for _, half in ipairs(frame.halves) do
+        local region = half[name]
+        region[method](region, ...)
+    end
+end
+
 -- Classic without an amount: the crescent full, draining with the shield's
 -- time left (the client's timer bar, no OnUpdate), and no number.
 local function FillByTime()
@@ -571,30 +670,30 @@ local function FillByTime()
     frame.textGate:SetMinMaxValues(0, 1)
     frame.textGate:SetValue(0)
     frame.text:SetText("")
-    frame.bar:Hide()
-    frame.timeBar:Show()
+    Halves("bar", "Hide")
+    Halves("timeBar", "Show")
     if not entry then
         -- Only an inner crescent's shield is up: nothing to fill.
         frame.visible:SetAlpha(0)
-        frame.timeBar.timeKey = nil
+        frame.timeKey = nil
         return
     end
     local key = entry.key .. ":" .. ends
-    if frame.timeBar.timeKey == key then
+    if frame.timeKey == key then
         return
     end
-    frame.timeBar.timeKey = key
+    frame.timeKey = key
     local direction = type(Enum) == "table" and Enum.StatusBarTimerDirection
         and Enum.StatusBarTimerDirection.RemainingTime
-    if type(frame.timeBar.SetTimerDuration) == "function" and direction and type(C_DurationUtil) == "table"
+    if type(frame.halves[1].timeBar.SetTimerDuration) == "function" and direction and type(C_DurationUtil) == "table"
             and type(C_DurationUtil.CreateDuration) == "function" then
         local duration = C_DurationUtil.CreateDuration()
         duration:SetTimeFromEnd(ends, entry.seconds)
         local immediate = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate or 0
-        frame.timeBar:SetTimerDuration(duration, immediate, direction)
+        Halves("timeBar", "SetTimerDuration", duration, immediate, direction)
     else
-        frame.timeBar:SetMinMaxValues(0, entry.seconds)
-        frame.timeBar:SetValue(math.max(0, ends - GetTime()))
+        Halves("timeBar", "SetMinMaxValues", 0, entry.seconds)
+        Halves("timeBar", "SetValue", math.max(0, ends - GetTime()))
     end
 end
 
@@ -609,11 +708,11 @@ local function UpdateFill()
         frame.gate:SetValue(1)
         frame.textGate:SetMinMaxValues(0, 1)
         frame.textGate:SetValue(1)
-        frame.timeBar:Hide()
-        frame.timeBar.timeKey = nil
-        frame.bar:Show()
-        frame.bar:SetMinMaxValues(0, 1)
-        frame.bar:SetValue(SAMPLE_FILL)
+        Halves("timeBar", "Hide")
+        frame.timeKey = nil
+        Halves("bar", "Show")
+        Halves("bar", "SetMinMaxValues", 0, 1)
+        Halves("bar", "SetValue", SAMPLE_FILL)
         frame.text:SetText(Config().number and SAMPLE_AMOUNT or "")
         return
     end
@@ -628,9 +727,9 @@ local function UpdateFill()
         -- Its size: the most seen since the shield landed.
         shield.size = math.max(shield.size or 0, amount)
     end
-    frame.timeBar:Hide()
-    frame.timeBar.timeKey = nil
-    frame.bar:Show()
+    Halves("timeBar", "Hide")
+    frame.timeKey = nil
+    Halves("bar", "Show")
     frame.visible:SetAlpha(absorb)
     -- Without Seal of Fury any point left fills the gate.
     local minimum = shield.fury and MinimumAbsorb() or 1
@@ -639,8 +738,8 @@ local function UpdateFill()
     frame.textGate:SetMinMaxValues(minimum - 1, minimum)
     frame.textGate:SetValue(absorb)
     -- Against the shield's size when it landed; your health until one is known.
-    frame.bar:SetMinMaxValues(0, shield.size or UnitHealthMax("player"))
-    frame.bar:SetValue(absorb)
+    Halves("bar", "SetMinMaxValues", 0, shield.size or UnitHealthMax("player"))
+    Halves("bar", "SetValue", absorb)
     if Config().number then
         frame.text:SetText(type(AbbreviateNumbers) == "function" and AbbreviateNumbers(absorb) or absorb)
     else
@@ -748,6 +847,69 @@ local function UnitKey(unit)
     return name, name
 end
 
+-- Version 17 (Dyre, 2026-12-08: his own Priest showed as a group row, "you
+-- shouldn't be in the 'others' list"). On Forever UnitName's second value is
+-- the character's surname, not a realm (Dyre's Toolkit, "Profiles"), so a
+-- unit's key is "First-Last", while UNIT_SPELLCAST_SENT names the same
+-- character "First Last" (the probe below). Names are compared with spaces
+-- and hyphens taken out, and the rules for you are those of Warlock Tools
+-- Forever's whisper check: "First", "First Last", or "First-Last", the first
+-- name UnitName("player")'s; a last name must match UnitName's or
+-- UnitFullName's second value, unless neither gives one. Callers pass only
+-- readable strings: secret names are never compared.
+local function Squash(text)
+    return (text:gsub("[%s%-]", ""))
+end
+
+local function SplitName(name)
+    return name:match("^([^%s%-]+)[%s%-]*(.*)$")
+end
+
+local function IsSelfName(name)
+    if type(name) ~= "string" then
+        return false
+    end
+    local first, rest = SplitName(name)
+    if not first then
+        return false
+    end
+    local mine, surnames, lastName = nil, {}, false
+    for index, read in ipairs({UnitName, UnitFullName}) do
+        if type(read) == "function" then
+            local own, second = read("player")
+            if not IsSecret(own) and type(own) == "string" and own ~= "" then
+                mine = mine or own
+                if not IsSecret(second) and type(second) == "string" and second ~= "" then
+                    surnames[#surnames + 1] = Squash(second)
+                    -- Only on Forever does UnitName("player") give a second
+                    -- value: your last name.
+                    lastName = lastName or index == 1
+                end
+            end
+        end
+    end
+    if first ~= mine then
+        return false
+    end
+    -- A first name alone is you only where names have no last name (Classic
+    -- Era). On Forever another character can share it (Dyre, 2026-12-09:
+    -- "Every character has 2 names"), so CastTarget matches it to one group
+    -- member or your target instead.
+    if rest == "" then
+        return not lastName
+    end
+    if #surnames == 0 then
+        return true
+    end
+    local squashed = Squash(rest)
+    for _, surname in ipairs(surnames) do
+        if squashed == surname then
+            return true
+        end
+    end
+    return false
+end
+
 -- You, then your raid or your party.
 local function GroupUnits()
     local units = {"player"}
@@ -768,9 +930,32 @@ local function GroupUnits()
     return units
 end
 
--- The timers still running, shortest first; ended ones are dropped.
+-- The timers still running, shortest first; ended ones are dropped. A timer
+-- kept under a name a cast gave that turns out to be you (your name was not
+-- readable at the cast) joins yours, the later end kept.
 local function LiveTimers()
     local now, list = GetTime(), {}
+    local mine, short = UnitKey("player")
+    if mine then
+        -- Collected first: a table must not gain keys while pairs walks it.
+        local strays = {}
+        for key, timer in pairs(shield.timers) do
+            if timer.named and timer.person ~= mine and IsSelfName(timer.person) then
+                strays[key] = timer
+            end
+        end
+        for key, timer in pairs(strays) do
+            shield.timers[key] = nil
+            do
+                local ownKey = mine .. ":" .. timer.lockout.key
+                local own = shield.timers[ownKey]
+                if not own or own.ends < timer.ends then
+                    timer.person, timer.short, timer.named = mine, short, nil
+                    shield.timers[ownKey] = timer
+                end
+            end
+        end
+    end
     for key, timer in pairs(shield.timers) do
         if timer.ends > now then
             list[#list + 1] = timer
@@ -858,7 +1043,7 @@ local function RefreshLockouts()
             if shield.lockouts[lockout.key].known then
                 local texture = type(C_Spell.GetSpellTexture) == "function" and C_Spell.GetSpellTexture(lockout.spell)
                 for _, icon in ipairs(box.sampleIcons) do
-                    icon:SetTexture(texture or "Interface\Icons\INV_Misc_QuestionMark")
+                    icon:SetTexture(texture or "Interface\\Icons\\INV_Misc_QuestionMark")
                 end
                 break
             end
@@ -894,6 +1079,39 @@ local function ScaleFromCenter(scale)
     Config().position = position
 end
 
+-- The half or halves shown, where each sits, and the foot the number and the
+-- icon row hang from: both show once, in the middle when both sides show.
+-- Plain frames of ours, so it applies in combat too. A hidden half's timed
+-- slots stop in the engine and are read again as it shows (Blizzard's
+-- AuraContainer, OnShow and OnHide). In the arc ring each half sits on its
+-- own side of your character, whichever shows.
+local function ApplySide()
+    local side = Config().side
+    local offset
+    if frame.inLane then
+        offset = LANE_OFFSET
+    else
+        offset = side == "both" and PAIR_OFFSET / frame:GetScale() or 0
+    end
+    if frame.side == side and frame.offset == offset then
+        return
+    end
+    frame.side, frame.offset = side, offset
+    local foot = 0
+    for _, half in ipairs(frame.halves) do
+        local shown = side == "both" or side == half.side
+        half.anchor:SetShown(shown)
+        half.outer:SetShown(shown)
+        half.anchor:ClearAllPoints()
+        half.anchor:SetPoint("CENTER", frame, "CENTER", half.sign * offset, 0)
+        if side == half.side then
+            foot = half.sign * (offset + ARC_SIZE * (TEXT_X - 0.5))
+        end
+    end
+    frame.foot:ClearAllPoints()
+    frame.foot:SetPoint("CENTER", frame, "BOTTOM", foot, ARC_SIZE * TEXT_Y)
+end
+
 function ShieldDisplay.Refresh()
     if not frame then
         return
@@ -901,14 +1119,15 @@ function ShieldDisplay.Refresh()
     local settings = Config()
     local up, color = ActiveShields()
     local shown = color or SHIELDS[1].color
-    frame.bar:SetStatusBarColor(shown[1], shown[2], shown[3])
-    frame.timeBar:SetStatusBarColor(shown[1], shown[2], shown[3])
+    Halves("bar", "SetStatusBarColor", shown[1], shown[2], shown[3])
+    Halves("timeBar", "SetStatusBarColor", shown[1], shown[2], shown[3])
     -- An adopted ring is the host's to place, size, and outline.
     if not frame.adopted then
         ScaleFromCenter(settings.scale / 100)
         frame:EnableMouse(not settings.locked)
         frame.mover:SetShown(not settings.locked)
     end
+    ApplySide()
     -- The number and the icon row keep their own sizes, whatever the crescents'.
     local arcs = frame:GetScale()
     frame.textHolder:SetScale(settings.textScale / 100 / arcs)
@@ -917,8 +1136,8 @@ function ShieldDisplay.Refresh()
     -- sits under it, so no gap is left. A plain frame, changed in combat as
     -- its scale is (the engine still shows and hides the slots inside it).
     frame.iconHolder:SetShown(settings.icons)
-    if frame.sample then
-        frame.sample:SetShown(not settings.locked)
+    if frame.sampleIcons then
+        Halves("sample", "SetShown", not settings.locked)
         frame.sampleIcons:SetShown(not settings.locked)
     end
     -- In combat, buffs others cast on you cannot be read (Blessing of
@@ -1023,13 +1242,14 @@ local function TimerKey(person, lockout)
     return person .. ":" .. lockout.key
 end
 
-local function SetTimer(person, short, lockout, ends, duration)
+-- named: the person is a name a cast gave, matched to no unit.
+local function SetTimer(person, short, lockout, ends, duration, named)
     local timer = shield.timers[TimerKey(person, lockout)]
     if timer and timer.ends == ends and timer.duration == duration then
         return
     end
     shield.timers[TimerKey(person, lockout)] = {person = person, short = short, lockout = lockout, ends = ends,
-        duration = duration}
+        duration = duration, named = named or nil}
     ScheduleRefresh(ends - GetTime())
 end
 
@@ -1157,22 +1377,37 @@ local function OnCastSent(target, castGUID, spellID)
     shield.pendingBySpell[spellID] = kept
 end
 
--- The person a cast went to: no name is you. A name matches your group's
--- members and your target by their full name or their short one; anyone else
--- keeps the name as the client gave it.
+-- The person a cast went to: no name, or any name that means you (see
+-- IsSelfName), is you. A full name matches your group's members and your
+-- target by their key, spaces and hyphens aside; a first name alone matches
+-- only when one person has it, so two people never share a timer. Anyone
+-- else keeps the name as the client gave it (the third value says so).
 local function CastTarget(name)
-    if name == "" then
+    if name == "" or IsSelfName(name) then
         return UnitKey("player")
+    end
+    local first, rest = SplitName(name)
+    if not first then
+        return name, name, true
     end
     local units = GroupUnits()
     units[#units + 1] = "target"
+    local found, foundShort, count = nil, nil, 0
     for _, unit in ipairs(units) do
         local key, short = UnitKey(unit)
-        if key and (key == name or short == name) then
-            return key, short
+        if key then
+            if key == name or rest ~= "" and Squash(key) == Squash(name) then
+                return key, short
+            end
+            if rest == "" and short == name and key ~= found then
+                found, foundShort, count = key, short, count + 1
+            end
         end
     end
-    return name, name:match("^[^%-]+") or name
+    if count == 1 then
+        return found, foundShort
+    end
+    return name, first, true
 end
 
 -- A cast that put a lockout on someone (UNIT_SPELLCAST_SUCCEEDED, the same
@@ -1201,7 +1436,7 @@ local function OnLockoutCast(castGUID, spellID)
     if target == nil or target == UNKNOWN_TARGET then
         return
     end
-    local person, short = CastTarget(target)
+    local person, short, named = CastTarget(target)
     if not person then
         return
     end
@@ -1209,7 +1444,7 @@ local function OnLockoutCast(castGUID, spellID)
     local ends = GetTime() + length
     local kept = shield.timers[TimerKey(person, lockout)]
     if not (kept and kept.ends >= ends - CAST_SLACK) then
-        SetTimer(person, short, lockout, ends, length)
+        SetTimer(person, short, lockout, ends, length, named)
     end
     RefreshLockouts()
 end
@@ -1413,14 +1648,21 @@ local function PlaceIcon(button, spot)
     button:SetPoint("TOPLEFT", frame.text, "BOTTOM", -width / 2 + (spot - 1) * (ICON_SIZE + ICON_GAP), ICON_Y)
 end
 
--- A crescent's texture or bar, centered on the display at the crescent's own
--- height. Anchored to the display, not the parent: the outer crescent's
--- parent is the minimum-absorb clipping frame, which reaches below the
--- display for the number (in client, v5 drew the outer crescent off-center).
-local function FitCrescent(region, span)
+-- A crescent's texture or bar, centered on its half of the display at the
+-- crescent's own height, with that side's file. Anchored to the half, not the
+-- parent: the outer crescent's parent is in the minimum-absorb clipping frame
+-- (in client, v5 drew the outer crescent off-center). The bars on both sides
+-- fill from the bottom.
+local function FitCrescent(region, texture, span, half, bar)
     local inset = ARC_SIZE * (1 - span) / 2
-    region:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -inset)
-    region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, inset)
+    region:SetPoint("TOPLEFT", half.anchor, "TOPLEFT", 0, -inset)
+    region:SetPoint("BOTTOMRIGHT", half.anchor, "BOTTOMRIGHT", 0, inset)
+    if bar then
+        region:SetStatusBarTexture(texture .. half.suffix)
+        region:SetOrientation("VERTICAL")
+    else
+        region:SetTexture(texture .. half.suffix)
+    end
 end
 
 local function NoMouse(region)
@@ -1454,23 +1696,20 @@ local function IconInitializer(entry)
     end
 end
 
--- A timed shield's slot covers the whole display and holds the inner
+-- A timed shield's slot covers its half of the display and holds the inner
 -- crescent, which the engine drains with the buff's time left.
-local function CrescentInitializer(entry)
+local function CrescentInitializer(entry, half)
     return function(button)
         NoMouse(button)
         local texture = entry.innermost and INNERMOST_ARC_TEXTURE or INNER_ARC_TEXTURE
         local span = entry.innermost and INNERMOST_SPAN or INNER_SPAN
-        button:SetAllPoints(frame)
+        button:SetAllPoints(half.anchor)
         local track = button:CreateTexture(nil, "BACKGROUND")
-        FitCrescent(track, span)
-        track:SetTexture(texture)
+        FitCrescent(track, texture, span, half)
         track:SetVertexColor(0, 0, 0)
         track:SetAlpha(BACKGROUND_ALPHA)
         local bar = CreateFrame("StatusBar", nil, button)
-        FitCrescent(bar, span)
-        bar:SetStatusBarTexture(texture)
-        bar:SetOrientation("VERTICAL")
+        FitCrescent(bar, texture, span, half, true)
         bar:SetStatusBarColor(entry.color[1], entry.color[2], entry.color[3])
         local direction = Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime
         button:SetDurationBar(bar, {direction = direction})
@@ -1497,33 +1736,39 @@ end
 
 -- Outside the opacity frame, so a shield the absorb total leaves out still
 -- shows its icon: the icons under the icon row's frame, the timed crescents
--- in the ring itself, so they grow with the outer one.
+-- in each half of the ring, so they grow with the outer one. A slot's button
+-- keeps one duration bar (Blizzard_CustomAuraButton.lua SetDurationBar: a second
+-- call replaces the first), so each half has a container and slots of its own.
 local function CreateIcons()
     frame.iconButtons = {}
     if not HasAuraContainer() then
         return
     end
     local icons = NewContainer(frame.iconHolder)
-    local crescents = NewContainer(frame)
+    local containers = {icons}
+    for _, half in ipairs(frame.halves) do
+        half.crescents = NewContainer(half.anchor)
+        containers[#containers + 1] = half.crescents
+    end
     for _, entry in ipairs(SHIELDS) do
         if shield.spots[entry.key] then
             icons:AddAuraSlot(entry.key, AURA_FILTER, {
                 candidateFilters = {includeSpellIDs = SpellSet(entry)},
                 initializeFrame = IconInitializer(entry),
             })
-            if entry.timed then
-                crescents:AddAuraSlot(entry.key, AURA_FILTER, {
+            for _, half in ipairs(entry.timed and frame.halves or {}) do
+                half.crescents:AddAuraSlot(entry.key, AURA_FILTER, {
                     candidateFilters = {includeSpellIDs = SpellSet(entry)},
-                    initializeFrame = CrescentInitializer(entry),
+                    initializeFrame = CrescentInitializer(entry, half),
                 })
             end
         end
     end
-    for _, container in ipairs({icons, crescents}) do
+    for _, container in ipairs(containers) do
         container:SetUnit("player")
         container:UpdateAllAuras()
     end
-    frame.icons, frame.crescents = icons, crescents
+    frame.icons = icons
 end
 
 -- Whether you know each lockout's spells (at login, or when your spells
@@ -1615,18 +1860,18 @@ end
 -- While unlocked, a sample of every part: the inner crescent and an icon in
 -- each spot, so the whole display can be lined up (author-approved).
 local function CreateSample()
-    frame.sample = CreateFrame("Frame", nil, frame)
-    frame.sample:SetAllPoints()
-    local inner = frame.sample:CreateTexture(nil, "ARTWORK")
-    FitCrescent(inner, INNER_SPAN)
-    inner:SetTexture(INNER_ARC_TEXTURE)
-    local purple = SHIELDS[2].color
-    inner:SetVertexColor(purple[1], purple[2], purple[3])
-    local innermost = frame.sample:CreateTexture(nil, "ARTWORK")
-    FitCrescent(innermost, INNERMOST_SPAN)
-    innermost:SetTexture(INNERMOST_ARC_TEXTURE)
-    local gold = SHIELDS[#SHIELDS].color
-    innermost:SetVertexColor(gold[1], gold[2], gold[3])
+    local purple, gold = SHIELDS[2].color, SHIELDS[#SHIELDS].color
+    for _, half in ipairs(frame.halves) do
+        half.sample = CreateFrame("Frame", nil, half.anchor)
+        half.sample:SetAllPoints()
+        local inner = half.sample:CreateTexture(nil, "ARTWORK")
+        FitCrescent(inner, INNER_ARC_TEXTURE, INNER_SPAN, half)
+        inner:SetVertexColor(purple[1], purple[2], purple[3])
+        local innermost = half.sample:CreateTexture(nil, "ARTWORK")
+        FitCrescent(innermost, INNERMOST_ARC_TEXTURE, INNERMOST_SPAN, half)
+        innermost:SetVertexColor(gold[1], gold[2], gold[3])
+        half.sample:Hide()
+    end
     -- The sample's icons are the icon row's size.
     frame.sampleIcons = CreateFrame("Frame", nil, frame.iconHolder)
     frame.sampleIcons:SetAllPoints(frame.iconHolder)
@@ -1641,60 +1886,75 @@ local function CreateSample()
             PlaceIcon(icon, spot)
         end
     end
-    frame.sample:Hide()
     frame.sampleIcons:Hide()
 end
 
 -- A plain frame, not a secure one, so it updates and moves in combat. It takes
 -- the mouse only while unlocked, so it never blocks clicks on the world.
 local function CreateRing()
-    frame = CreateFrame("Frame", nil, UIParent)
+    local layout = host.layout
+    -- A lane of Dyre's Toolkit's arc ring (layout.lane): the ring places,
+    -- drags, sizes, and outlines it; the ring is drawn centered on the lane.
+    local lane = layout and type(layout.lane) == "function" and layout.lane()
+    frame = CreateFrame("Frame", nil, lane or UIParent)
     ShieldDisplay.frame = frame
     frame:SetSize(ARC_SIZE, ARC_SIZE)
-    local layout = host.layout
+    if lane then
+        frame.inLane = true
+        frame:SetPoint("CENTER", lane, "CENTER", 0, 0)
+    end
     -- A widget host (Dyre's Toolkit) adopts the ring once it is built: it
     -- places, drags, sizes, outlines, and saves it.
-    local adopting = layout and type(layout.adopt) == "function"
+    local adopting = lane or (layout and type(layout.adopt) == "function")
     if not adopting then
         frame:SetClampedToScreen(true)
         frame:SetMovable(true)
         frame:RegisterForDrag("LeftButton")
     end
+    -- The right and the left half: one square each, in the same place when
+    -- one side shows and apart when both do (ApplySide).
+    frame.halves = {{side = "right", sign = 1, suffix = ""}, {side = "left", sign = -1, suffix = LEFT_SUFFIX}}
+    for _, half in ipairs(frame.halves) do
+        half.anchor = CreateFrame("Frame", nil, frame)
+        half.anchor:SetSize(ARC_SIZE, ARC_SIZE)
+    end
+    local right, left = frame.halves[1].anchor, frame.halves[2].anchor
     -- Everything visible sits in one frame whose opacity follows the absorb.
     frame.visible = CreateFrame("Frame", nil, frame)
     frame.visible:SetAllPoints()
-    -- The gate: never seen, its fill only sizes the clipping frame.
+    -- The gate: never seen, its fill only sizes the clipping frame, over both
+    -- halves.
     frame.gate = CreateFrame("StatusBar", nil, frame)
-    frame.gate:SetAllPoints()
+    frame.gate:SetPoint("TOPLEFT", left, "TOPLEFT")
+    frame.gate:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT")
     frame.gate:SetStatusBarTexture(GATE_TEXTURE)
     frame.gate:SetOrientation("HORIZONTAL")
     frame.gate:SetAlpha(0)
     frame.gated = CreateFrame("Frame", nil, frame.visible)
     frame.gated:SetClipsChildren(true)
-    frame.gated:SetPoint("TOPLEFT", frame, "TOPLEFT")
+    frame.gated:SetPoint("TOPLEFT", left, "TOPLEFT")
     frame.gated:SetPoint("BOTTOMRIGHT", frame.gate:GetStatusBarTexture(), "BOTTOMRIGHT")
-    frame.background = frame.gated:CreateTexture(nil, "BACKGROUND")
-    FitCrescent(frame.background, OUTER_SPAN)
-    frame.background:SetTexture(ARC_TEXTURE)
-    frame.background:SetVertexColor(0, 0, 0)
-    frame.background:SetAlpha(BACKGROUND_ALPHA)
-    frame.bar = CreateFrame("StatusBar", nil, frame.gated)
-    FitCrescent(frame.bar, OUTER_SPAN)
-    frame.bar:SetStatusBarTexture(ARC_TEXTURE)
-    frame.bar:SetOrientation("VERTICAL")
-    -- Classic without an amount: the same crescent, drained by the shield's time.
-    frame.timeBar = CreateFrame("StatusBar", nil, frame.gated)
-    FitCrescent(frame.timeBar, OUTER_SPAN)
-    frame.timeBar:SetStatusBarTexture(ARC_TEXTURE)
-    frame.timeBar:SetOrientation("VERTICAL")
-    frame.timeBar:Hide()
+    for _, half in ipairs(frame.halves) do
+        half.outer = CreateFrame("Frame", nil, frame.gated)
+        half.outer:SetAllPoints(half.anchor)
+        half.background = half.outer:CreateTexture(nil, "BACKGROUND")
+        FitCrescent(half.background, ARC_TEXTURE, OUTER_SPAN, half)
+        half.background:SetVertexColor(0, 0, 0)
+        half.background:SetAlpha(BACKGROUND_ALPHA)
+        half.bar = CreateFrame("StatusBar", nil, half.outer)
+        FitCrescent(half.bar, ARC_TEXTURE, OUTER_SPAN, half, true)
+        -- Classic without an amount: the same crescent, drained by the shield's time.
+        half.timeBar = CreateFrame("StatusBar", nil, half.outer)
+        FitCrescent(half.timeBar, ARC_TEXTURE, OUTER_SPAN, half, true)
+        half.timeBar:Hide()
+    end
     -- The number: under the crescent's foot, in the opacity frame, at its own
     -- size, behind a gate of its own. The anchor point is in the ring, so the
     -- number follows the foot as the crescents grow; no offsets, since they
     -- would be in the number's units.
     frame.foot = frame:CreateTexture(nil, "ARTWORK")
     frame.foot:SetSize(1, 1)
-    frame.foot:SetPoint("CENTER", frame, "BOTTOMLEFT", ARC_SIZE * TEXT_X, ARC_SIZE * TEXT_Y)
+    ApplySide()
     frame.textHolder = CreateFrame("Frame", nil, frame.visible)
     frame.textHolder:SetSize(TEXT_BOX_WIDTH, TEXT_BOX_HEIGHT)
     frame.textHolder:SetPoint("TOP", frame.foot, "CENTER")
@@ -1868,7 +2128,7 @@ local function Start()
     CreateRing()
     CreateIcons()
     CreateSample()
-    if frame.adopted then
+    if frame.adopted and not frame.inLane then
         host.layout.adopt(frame)
     end
     CreateLockoutFrame()
@@ -1905,6 +2165,10 @@ local function Stop()
     groupEvents:UnregisterAllEvents()
     if frame then
         frame:Hide()
+        -- The lane takes no room in the arc ring any more.
+        if frame.inLane and type(host.layout.release) == "function" then
+            host.layout.release()
+        end
     end
     if shield.lockFrame then
         shield.lockFrame:Hide()
@@ -1953,6 +2217,11 @@ end
 -- settings table as its store), and the display then never places, drags,
 -- scales, outlines, or saves it, nor changes its mouse; it still fills it,
 -- shows or hides it, and shows the sample while the settings say unlocked.
+-- Or (version 19) layout.lane() gives a frame of Dyre's Toolkit's arc ring
+-- (the shields lane's frame, centered on your character); the display draws
+-- in it at its own size, centered, each half on its own side, and calls
+-- layout.release() when it stands down. The ring places, sizes, and outlines
+-- it; resetPosition, adoptLockouts, and resetLockouts as above.
 -- An AddOn calls this only when it runs, so only running AddOns take part.
 function ShieldDisplay.Initialize(options)
     host = options
@@ -2004,7 +2273,7 @@ local function ReportLockouts(Report)
         Describe(x), Describe(y), topShown and Describe(topLabel) or "none", rows))
     local now = GetTime()
     for _, timer in ipairs(LiveTimers()) do
-        Report(string.format("lockout timer %s %s left=%.1fs of %ss", timer.short, timer.lockout.key,
+        Report(string.format("lockout timer %s %s left=%.1fs of %ss", timer.person, timer.lockout.key,
             timer.ends - now, tostring(timer.duration)))
     end
 end
@@ -2110,7 +2379,8 @@ function ShieldDisplay.ReportDebug(report)
         Report(string.format("%s name=%s left=%s", entry.key, tostring(name),
             ends and string.format("%.1fs", ends - now) or "none"))
     end
-    Report(string.format("other=%s ring=%s shown=%s breakSounds=%d",
+    Report(string.format("other=%s ring=%s shown=%s side=%s lane=%s breakSounds=%d",
         shield.otherEnds and string.format("%.1fs", shield.otherEnds - now) or "none",
-        tostring(frame ~= nil), tostring(frame ~= nil and frame:IsShown()), #shield.soundIDs))
+        tostring(frame ~= nil), tostring(frame ~= nil and frame:IsShown()), tostring(Config().side),
+        tostring(frame ~= nil and frame.inLane == true), #shield.soundIDs))
 end

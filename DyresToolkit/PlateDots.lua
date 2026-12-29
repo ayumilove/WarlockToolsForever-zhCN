@@ -10,20 +10,89 @@ local DyresToolkit = ns.toolkit
 -- AuraContainer bound to the plate's unit decides which colored dots show;
 -- nothing here reads the auras.
 
-local DOT_SIZE = 8
+local CIRCLE_SIZE = 8
 local DOT_GAP = 3
 local PADDING = 3
 local GREY = {0.35, 0.35, 0.35}
 local CIRCLE_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local AURA_FILTER = "HARMFUL|PLAYER"
 local MAX_NAMEPLATE_UNITS = 40
+local currentPlan
+local listeners = setmetatable({}, {__mode="k"})
+
+-- ForeverCastCN passes immutable profiles; no work on normal guide ticks.
+function DyresToolkit.SetCastCNPlatePlan(plan)
+    if plan == currentPlan then return end
+    currentPlan = plan
+    for dots in pairs(listeners) do dots:Refresh(true) end
+end
+
+-- Independent borders around the native aura slots. Never inspect the
+-- engine's visibility, timers or protected aura values.
+local shades = {
+    soon={1,.82,.19}, urgent={1,.4,.08}, overdue={1,.17,.14}, pick={1,.87,.25},
+}
+local function Paint(bubble, marks)
+    if type(bubble.edges)~="table" then return end
+    for key, edge in pairs(bubble.edges) do
+        local state=marks and marks[key]
+        if edge.state~=state then
+            edge.state=state
+            if state then
+                edge:SetBackdropBorderColor(unpack(shades[state]))
+                edge:Show()
+            else edge:Hide() end
+        end
+        if state=="urgent" then
+            edge:SetAlpha(.68+.32*math.sin(GetTime()*5))
+        elseif state then edge:SetAlpha(1) end
+    end
+    local label=marks and marks.label
+    if label~=bubble.markLabel then
+        bubble.markLabel=label
+        bubble.marker:SetText(label or "")
+        bubble.marker:SetShown(label~=nil)
+    end
+end
+
+function DyresToolkit.SetCastCNPlateHints(hints)
+    for dots in pairs(listeners) do
+        for unit,bubble in pairs(dots.byUnit) do
+            Paint(bubble,hints and hints[unit])
+        end
+    end
+end
+
+function DyresToolkit.CastCNSlots()
+    for dots in pairs(listeners) do
+        if dots.owner:IsOwner() and dots.store.enabled~=false and dots.store.plateDots and dots.store.plateIcons then
+            local slots={}
+            for _,slot in ipairs(dots.known) do slots[slot.key]=true end
+            return slots
+        end
+    end
+    return {}
+end
+
+local function AgonyFilter(tracker)
+    local ids = {[980]=true, [1014]=true, [6217]=true, [11711]=true, [11712]=true, [11713]=true}
+    local filters = tracker:CandidateFilters("bane")
+    local name = C_Spell.GetSpellName(980)
+    if name then
+        for id in pairs(filters and filters.includeSpellIDs or {}) do
+            if C_Spell.GetSpellName(id)==name then ids[id]=true end
+        end
+    end
+    return {includeSpellIDs=ids}
+end
 
 -- spec (required: tracker, store):
 --   tracker   a DotTracker: its slots' filters and which you know; the dots
 --             show only while it owns its class's DoTs
 --   store     the owner's saved table, read live: enabled, plateDots (on),
 --             plateDotsOffset (height above the plate), plateDotsOpacity
---             (percent), onPlates ({[key] = true})
+--             (percent), onPlates ({[key] = true}), track ({[key] = false}:
+--             no dot, DotTracker's TRACKER_TRACK)
 --   slots     function() -> the slots in display order (default the
 --             tracker's class slots, in store.order)
 --   color     function(key) -> r, g, b (default the slot's color)
@@ -36,27 +105,71 @@ function DyresToolkit.CreatePlateDots(spec)
         return nil, "C_NamePlate.GetNamePlateForUnit"
     end
     local tracker, store = spec.tracker, spec.store
-    local dots = {free = {}, byUnit = {}, all = {}, known = {}, inCombat = false, generation = 0}
+    local dots = {owner=tracker, store=store, free = {}, byUnit = {}, all = {}, known = {}, inCombat = false, generation = 0}
     local events = CreateFrame("Frame")
     local Slots = spec.slots or function() return tracker:OrderedSlots() end
     local Color = spec.color or function(key) return tracker:SlotColor(key) end
 
     -- The dots shown, in order: slots whose spells you know and that you
-    -- chose for nameplates.
+    -- chose for nameplates, without those you do not track (TRACKER_TRACK).
     local function KnownDots()
         local known = {}
         local onPlates = type(store.onPlates) == "table" and store.onPlates or {}
         for _, slot in ipairs(Slots()) do
-            if tracker:KnowsSlot(slot.key) and onPlates[slot.key] then
+            if tracker:KnowsSlot(slot.key) and onPlates[slot.key]
+                    and not (type(store.track) == "table" and store.track[slot.key] == false) then
                 known[#known + 1] = slot
             end
         end
-        return known
+        if not currentPlan then return known end
+        local selected = {}
+        for _, key in ipairs(currentPlan) do
+            for _, slot in ipairs(known) do
+                if slot.key == key then selected[#selected+1] = slot end
+            end
+        end
+        return selected
+    end
+
+    local size = CIRCLE_SIZE
+    local function Scale()
+        return store.plateIcons and (store.plateIconSize or 22) / 22 or 1
+    end
+    local function Icon(parent, layer)
+        local icon = parent:CreateTexture(nil, layer)
+        icon:SetSize(size, size)
+        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        return icon
+    end
+
+    -- Only the native aura slot decides visibility and remaining time.
+    -- The grey texture stays on the parent even when its slot is hidden.
+    local function ActiveIcon(button)
+        local icon = Icon(button, "ARTWORK")
+        icon:SetPoint("CENTER")
+        local sweep = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+        sweep:SetAllPoints(button)
+        sweep:SetHideCountdownNumbers(true)
+        sweep:SetDrawEdge(false)
+        sweep:SetSwipeColor(0, 0, 0, 0.36)
+        sweep:EnableMouse(false)
+        local overlay = CreateFrame("Frame", nil, button)
+        overlay:SetAllPoints(button)
+        overlay:EnableMouse(false)
+        overlay:SetFrameLevel(sweep:GetFrameLevel() + 1)
+        local text = overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+        local font = text:GetFont()
+        if font then text:SetFont(font, math.max(10, math.floor(size * 0.50)), "OUTLINE") end
+        text:SetTextColor(1, 1, 1)
+        text:SetPoint("CENTER")
+        button:SetIcon(icon)
+        button:SetDurationCooldown(sweep)
+        button:SetDurationText(text, {})
     end
 
     local function Circle(parent, layer, r, g, b)
         local texture = parent:CreateTexture(nil, layer)
-        texture:SetSize(DOT_SIZE, DOT_SIZE)
+        texture:SetSize(size, size)
         texture:SetColorTexture(r, g, b)
         local mask = parent:CreateMaskTexture()
         mask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -66,7 +179,7 @@ function DyresToolkit.CreatePlateDots(spec)
     end
 
     local function DotOffset(index)
-        return PADDING + (index - 1) * (DOT_SIZE + DOT_GAP)
+        return PADDING + (index - 1) * (size + DOT_GAP)
     end
 
     -- Places the engine's dot button; the only time it may be touched.
@@ -74,9 +187,13 @@ function DyresToolkit.CreatePlateDots(spec)
         return function(button)
             button:ClearAllPoints()
             button:SetPoint("LEFT", bubble, "LEFT", DotOffset(index), 0)
-            button:SetSize(DOT_SIZE, DOT_SIZE)
+            button:SetSize(size, size)
             button:SetMouseClickEnabled(false)
             button:SetMouseMotionEnabled(false)
+            if bubble.icons then
+                ActiveIcon(button)
+                return
+            end
             local dot = Circle(button, "ARTWORK", Color(key))
             dot:SetPoint("CENTER")
             bubble.colored[key] = dot
@@ -85,7 +202,7 @@ function DyresToolkit.CreatePlateDots(spec)
 
     local function CreateBubble()
         local bubble = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        bubble:SetSize(PADDING * 2 + #dots.known * DOT_SIZE + (#dots.known - 1) * DOT_GAP, DOT_SIZE + PADDING * 2)
+        bubble:SetSize(PADDING * 2 + #dots.known * size + (#dots.known - 1) * DOT_GAP, size + PADDING * 2)
         bubble:SetBackdrop({bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
             edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 8,
             insets = {left = 2, right = 2, top = 2, bottom = 2}})
@@ -93,13 +210,40 @@ function DyresToolkit.CreatePlateDots(spec)
         bubble:SetBackdropBorderColor(0.6, 0.5, 0.3)
         bubble:EnableMouse(false)
         bubble.colored = {}
+        bubble.icons = store.plateIcons == true
+        if bubble.icons then
+            bubble.edges={}
+            bubble.marker=bubble:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
+            bubble.marker:SetPoint("BOTTOM",bubble,"TOP",0,2)
+            bubble.marker:SetTextColor(1,.85,.24)
+            bubble.marker:SetShadowOffset(1,-1)
+            bubble.marker:Hide()
+        end
         local container = DyresToolkit.CreateAuraContainer(bubble)
         container:SetPoint("TOPLEFT")
         container:SetSize(1, 1)
         for index, slot in ipairs(dots.known) do
-            Circle(bubble, "BORDER", GREY[1], GREY[2], GREY[3]):SetPoint("LEFT", DotOffset(index), 0)
+            local missing
+            if bubble.icons then
+                local edge=CreateFrame("Frame",nil,bubble,"BackdropTemplate")
+                edge:SetSize(size+3,size+3)
+                edge:SetPoint("LEFT",bubble,"LEFT",DotOffset(index)-1.5,0)
+                edge:SetFrameLevel(bubble:GetFrameLevel()+8)
+                edge:EnableMouse(false)
+                edge:SetBackdrop({edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=2})
+                edge:Hide()
+                bubble.edges[slot.key]=edge
+                missing = Icon(bubble, "BORDER")
+                missing:SetTexture(tracker:SlotIcon(slot.key) or 134400)
+                missing:SetDesaturated(true)
+                missing:SetVertexColor(0.58, 0.58, 0.58)
+            else
+                missing = Circle(bubble, "BORDER", GREY[1], GREY[2], GREY[3])
+            end
+            missing:SetPoint("LEFT", DotOffset(index), 0)
             container:AddAuraSlot(slot.key, AURA_FILTER, {
-                candidateFilters = tracker:CandidateFilters(slot.key),
+                candidateFilters = slot.key == "bane" and currentPlan and currentPlan.agonyOnly
+                    and AgonyFilter(tracker) or tracker:CandidateFilters(slot.key),
                 initializeFrame = DotInitializer(bubble, index, slot.key),
             })
         end
@@ -131,6 +275,7 @@ function DyresToolkit.CreatePlateDots(spec)
             return
         end
         dots.byUnit[unit] = nil
+        Paint(bubble,nil)
         bubble.container:SetUnit("none")
         bubble.unit = nil
         bubble:Hide()
@@ -153,8 +298,9 @@ function DyresToolkit.CreatePlateDots(spec)
         local bubble = table.remove(dots.free) or CreateBubble()
         bubble:SetParent(plate)
         bubble:ClearAllPoints()
-        bubble:SetPoint("BOTTOM", plate, "TOP", 0, type(store.plateDotsOffset) == "number" and store.plateDotsOffset or 50)
+        bubble:SetPoint("BOTTOM", plate, "TOP", 0, (store.plateDotsOffset or 50) / Scale())
         bubble.unit = unit
+        bubble:SetScale(Scale())
         bubble:SetAlpha(Opacity())
         dots.byUnit[unit] = bubble
         bubble.container:SetUnit(unit)
@@ -163,17 +309,41 @@ function DyresToolkit.CreatePlateDots(spec)
     end
 
     -- Settings changed, new spells learned, or another owner: rebuild the bubbles.
-    function dots:Refresh()
+    -- Reuse each form's frames across shapeshifts. Normal tracker refreshes
+    -- invalidate every cached layout because the spell filters may change.
+    local pools, previous = {}, currentPlan or false
+    function dots:Refresh(planChanged)
         for unit in pairs(self.byUnit) do
             Detach(unit)
         end
         self.known = KnownDots()
+        size = store.plateIcons and 22 or CIRCLE_SIZE
         self.generation = self.generation + 1
-        self.free, self.all = {}, {}
+        if planChanged then
+            pools[previous] = self.free
+        else
+            pools = {}
+            self.all = {}
+        end
+        previous = currentPlan or false
+        self.free = pools[previous] or {}
+        for _, bubble in ipairs(self.free) do bubble.generation = self.generation end
         for index = 1, MAX_NAMEPLATE_UNITS do
             local unit = "nameplate" .. index
             if UnitExists(unit) then
                 Attach(unit)
+            end
+        end
+    end
+
+    -- Resizing and moving do not allocate new aura slots on every slider tick.
+    function dots:ApplyLayout()
+        for unit, bubble in pairs(self.byUnit) do
+            local plate = C_NamePlate.GetNamePlateForUnit(unit)
+            if plate and not plate:IsForbidden() then
+                bubble:SetScale(Scale())
+                bubble:ClearAllPoints()
+                bubble:SetPoint("BOTTOM", plate, "TOP", 0, (store.plateDotsOffset or 50) / Scale())
             end
         end
     end
@@ -225,6 +395,7 @@ function DyresToolkit.CreatePlateDots(spec)
     DyresToolkit.OnOwnerChanged(tracker.ownerKind, function()
         dots:Refresh()
     end)
+    listeners[dots] = true
     dots:Refresh()
     return dots
 end

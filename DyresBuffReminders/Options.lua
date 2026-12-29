@@ -6,7 +6,7 @@ local addonName, DBR = ...
 -- opacity (the toolkit's sliders), then the cooldown chimes (author-approved:
 -- Dyre's Cooldown Chimes merged into DBR, with its own switch) and the proc
 -- sounds. Only your class's buffs and spells show.
-local TITLE = "Dyre's Buff Reminders"
+local TITLE = DBR.T("Dyre's Buff Reminders")
 local UNAVAILABLE = DBR.T("The AddOn settings page is unavailable on this client. Use /dbr unlock, /dbr lock, "
     .. "and /dbr reset.")
 
@@ -162,8 +162,13 @@ end
 
 -- predicate checks the whole chain above the row (every switch, the
 -- section's Enable included). Without the parent on this page (part "rest",
--- or a size row), the predicate alone greys it, re-checked live as watch
--- (a list of setting names) changes.
+-- or a size row), the predicate alone greys it. Either way it is re-checked
+-- live as watch (a list of setting names) changes: Blizzard re-checks a row
+-- only when its direct parent's setting changes (Blizzard_SettingControls.lua,
+-- OnParentSettingValueChanged), so a predicate that reads another setting
+-- (Side reads Theme) needs the watch too (Dyre, 2026-12-17: "The 'side'
+-- doesn't unlock when you pick arc"). SetParentInitializer already adds the
+-- predicate as a modify predicate (Blizzard_SettingControls.lua 139-150).
 local function Nest(child, parent, predicate, watch)
     if type(child) ~= "table" then
         return
@@ -175,6 +180,16 @@ local function Nest(child, parent, predicate, watch)
         local variable = RowVariable(parent)
         if variable then
             parentRows[variable] = parent
+        end
+        -- The parent's own switch needs no watch: Blizzard re-checks for it.
+        local others = {}
+        for _, name in ipairs(watch or {}) do
+            if Var(name) ~= variable then
+                others[#others + 1] = name
+            end
+        end
+        if #others > 0 then
+            Watch(child, others)
         end
     elseif predicate and type(child.AddModifyPredicate) == "function" then
         child:AddModifyPredicate(predicate)
@@ -523,7 +538,7 @@ end
 -- older Dyre's Sounds or client (as a chime).
 local function AddComboSound(which, label, tooltip, default, comboSwitch)
     local saved = DBR.db.combo
-    local soundKey = which .. "Sound"
+    local soundKey = which .. DBR.T("Sound")
     local variable = "DBR_COMBO_" .. which:upper()
     local library = DBR.SoundLibrary()
     local setting = Register(variable, Settings.VarType.Boolean, label, true,
@@ -661,8 +676,8 @@ local function SpeechPanel()
     local frame = CreateFrame("Frame", "DyresBuffRemindersSpokenText", UIParent, "BackdropTemplate")
     frame:SetFrameStrata("DIALOG")
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    frame:SetBackdrop({bgFile = "Interface\Tooltips\UI-Tooltip-Background",
-        edgeFile = "Interface\Tooltips\UI-Tooltip-Border", edgeSize = 16,
+    frame:SetBackdrop({bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16,
         insets = {left = 4, right = 4, top = 4, bottom = 4}})
     frame:SetBackdropColor(0, 0, 0, 0.9)
     frame:EnableMouse(true)
@@ -970,7 +985,7 @@ end
 -- The aspect bar's Show (Dyre, 2026-12-04, from Neoila on CurseForge):
 -- "Always" (nil, the default) or "When missing" (hidden while an aspect is
 -- up, out of combat). A checkbox where the client has no dropdown.
-local ASPECT_BAR_SHOW_TOOLTIP = DBR.T("Show the bar all the time, or only while no aspect is up. In combat it always shows.")
+local ASPECT_BAR_SHOW_TOOLTIP = DBR.T("Show the bar all the time, or only while no aspect is up; a fight that starts with Cheetah or Pack up shows it too.")
 
 local function AddAspectBarShow(saved, master, Enabled)
     local function Set(value)
@@ -994,26 +1009,41 @@ local function AddAspectBarShow(saved, master, Enabled)
         end
         row = Settings.CreateDropdown(category, setting, Choices, ASPECT_BAR_SHOW_TOOLTIP)
     end
-    Nest(row, master, Enabled)
+    Nest(row, master, Enabled, {"DBR_ASPECT_BAR"})
 end
+
+local ASPECT_BAR_TITLE = DBR.T("Aspect bar")
 
 local function AddAspectBarSection()
     local widget = DBR.AspectBarWidget()
-    if not widget then
-        return
+    -- On a host page only with sections version 2, which maps the size rows'
+    -- variables, so none is registered twice.
+    if not widget or not Own() and (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then
+        return false
     end
-    Heading(DBR.T("Aspect bar"))
+    if Own() then
+        Heading(ASPECT_BAR_TITLE)
+    end
     local saved = DBR.db.aspectBar
-    local master = Flag("DBR_ASPECT_BAR", DBR.T("Enable"), "aspectBar", "enabled", true,
-            DBR.T("Show a bar with a button for each aspect you know; click one to swap to it."),
-            DBR.RefreshAspectBar)
+    local watched = {"DBR_ASPECT_BAR"}
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(ASPECT_BAR_TITLE,
+            DBR.T("Show a bar with a button for each aspect you know; click one to swap to it."))
+        master = Flag("DBR_ASPECT_BAR", label, "aspectBar", "enabled", true, text, DBR.RefreshAspectBar)
+        if Part() == "master" then
+            return true
+        end
+    end
     local function Enabled() return saved.enabled end
     local skip
     if DBR.AspectBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
         local row = DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
             {variable = Var, tooltip = DBR.T("Lay the aspect buttons out in a row or a column."), modify = Enabled,
                 watch = {Var("DBR_ASPECT_BAR")}})
-        Nest(row, master, Enabled)
+        if master then
+            Nest(row, master, Enabled)
+        end
         if type(DBR.toolkit.BAR_OPACITY_VERSION) == "number" then
             skip = {"opacity"}
         end
@@ -1026,11 +1056,12 @@ local function AddAspectBarSection()
             end)
         local row = Settings.CreateCheckbox(category, vertical,
             DBR.T("Stack the buttons top to bottom instead of left to right."))
-        Nest(row, master, Enabled)
+        Nest(row, master, Enabled, watched)
     end
     AddAspectBarShow(saved, master, Enabled)
     WidgetSettings(widget, {scale = DBR.T("Aspect bar: size"), opacity = DBR.T("Aspect bar: opacity")},
-        function() return saved.enabled end, {"DBR_ASPECT_BAR"}, skip)
+        function() return saved.enabled end, watched, skip)
+    return true
 end
 
 -- The demon bar (Dyre, 2026-11-29), for a Warlock: the Pet reminder's
@@ -1138,6 +1169,109 @@ local function AddDrainLifeSection()
     return true
 end
 
+-- The low mana and low health warnings (Dyre, 2026-12-16; low mana from
+-- FreedomIsntFree on CurseForge): its switch, the level, the warning and the
+-- sound each with a switch, then its size. Both are off by default. Greyed,
+-- never hidden, where it does not apply (low mana for a class without mana);
+-- no size rows there, as there is no widget. Where the game hides the value
+-- (Forever) the sound is always the game's voice (LowWarnings.lua), so no
+-- choice.
+local LOW_MANA_TITLE = DBR.T("Low mana warning")
+local LOW_HEALTH_TITLE = DBR.T("Low health warning")
+
+local function AddLowWarningSection(spec)
+    local sections = tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0
+    if not Own() and sections < 2 then
+        return false
+    end
+    local saved = DBR.db[spec.key]
+    local function On() return saved.enabled and spec.applies() end
+    local prefix = spec.prefix
+    local watch = {prefix}
+    if Own() and Part() == "all" then
+        Heading(spec.title)
+    end
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(spec.title, spec.tooltip)
+        master = Flag(prefix, label, spec.key, "enabled", false, text, spec.refresh)
+        if type(master) == "table" and type(master.AddModifyPredicate) == "function" then
+            master:AddModifyPredicate(spec.applies)
+        end
+        if Part() == "master" then
+            return true
+        end
+    end
+    local level = Register(prefix .. "_LEVEL", Settings.VarType.Number, spec.levelLabel, spec.default,
+        function() return saved.level end,
+        function(value)
+            saved.level = spec.sanitizeLevel(value)
+            spec.refresh()
+        end)
+    local slider = Settings.CreateSlider(category, level, SliderOptions(spec.min, spec.max, spec.step, true),
+        spec.levelTooltip)
+    if type(DBR.toolkit.AddDefaultTick) == "function" then
+        DBR.toolkit.AddDefaultTick(slider, {min = spec.min, max = spec.max, default = spec.default})
+    end
+    Nest(slider, master, On, watch)
+    Nest(Flag(prefix .. "_WARNING", DBR.T("Show it on screen"), spec.key, "warning", true,
+        "Show \"" .. spec.text .. "\" on screen while your " .. spec.noun .. " is that low.", spec.refresh),
+        master, On, watch)
+    local label = DBR.T("Sound when a fight starts")
+    local library = DBR.SoundLibrary()
+    if not library or not spec.readable() or not HasCheckboxDropdown(library) then
+        Nest(Flag(prefix .. "_SOUND", label, spec.key, "sound", true,
+            "Hear \"" .. spec.text .. "\" when a fight starts while your " .. spec.noun .. " is that low.",
+            function() end), master, On, watch)
+    else
+        local switch = Register(prefix .. "_SOUND", Settings.VarType.Boolean, label, true,
+            function() return saved.sound end,
+            function(value) saved.sound = value == true end)
+        local sound = Register(prefix .. "_SOUND_KEY", Settings.VarType.String, DBR.T("Sound"), spec.defaultSound,
+            function() return saved.soundKey end,
+            function(value)
+                local key = library.Resolve(value)
+                if key then
+                    saved.soundKey = key
+                    spec.preview()
+                end
+            end)
+        local row = CreateSettingsCheckboxDropdownInitializer(switch, label,
+            "Play a sound when a fight starts while your " .. spec.noun .. " is that low.", sound, library.Choices(),
+            DBR.T("Sound"), "The sound to play; Text to Speech says \"" .. spec.text .. "\".")
+        layout:AddInitializer(row)
+        library.SetupCheckboxMenu(row)
+        Nest(row, master, On, watch)
+    end
+    if spec.widget() then
+        WidgetSettings(spec.widget(), {scale = spec.title .. ": size", opacity = spec.title .. ": opacity"}, On, watch)
+    end
+    return true
+end
+
+local function AddLowManaSection()
+    return AddLowWarningSection({key = "lowMana", prefix = "DBR_LOW_MANA", title = LOW_MANA_TITLE,
+        tooltip = DBR.T("Warn you while your mana is low, so you can drink before the next fight."),
+        text = DBR.LOW_MANA_TEXT, noun = "mana", levelLabel = DBR.T("Mana at or below"),
+        levelTooltip = DBR.T("How low your mana gets before you are warned."),
+        min = DBR.LOW_MANA_MIN, max = DBR.LOW_MANA_MAX, step = DBR.LOW_MANA_STEP, default = DBR.DEFAULT_LOW_MANA,
+        defaultSound = DBR.DEFAULT_LOW_MANA_SOUND, sanitizeLevel = DBR.SanitizeLowManaLevel,
+        applies = DBR.HasMana, readable = DBR.LowManaReadable, refresh = DBR.RefreshLowMana,
+        preview = DBR.PreviewLowMana, widget = DBR.LowManaWidget})
+end
+
+local function AddLowHealthSection()
+    return AddLowWarningSection({key = "lowHealth", prefix = "DBR_LOW_HEALTH", title = LOW_HEALTH_TITLE,
+        tooltip = DBR.T("Warn you while your health is low, so you can heal up before the next fight."),
+        text = DBR.LOW_HEALTH_TEXT, noun = "health", levelLabel = DBR.T("Health at or below"),
+        levelTooltip = DBR.T("How low your health gets before you are warned."),
+        min = DBR.LOW_HEALTH_MIN, max = DBR.LOW_HEALTH_MAX, step = DBR.LOW_HEALTH_STEP,
+        default = DBR.DEFAULT_LOW_HEALTH, defaultSound = DBR.DEFAULT_LOW_HEALTH_SOUND,
+        sanitizeLevel = DBR.SanitizeLowHealthLevel, applies = function() return true end,
+        readable = DBR.LowHealthReadable, refresh = DBR.RefreshLowHealth, preview = DBR.PreviewLowHealth,
+        widget = DBR.LowHealthWidget})
+end
+
 -- Consumables (Part B), for a class with any (DBR.CONSUMABLES): Enable, then
 -- Ammo and its Warn at (bow, gun, and crossbow classes), then each reagent
 -- whose spell you know at login, with its own Warn at.
@@ -1155,8 +1289,12 @@ local function AddReagent(reagent, master)
             saved.reagents[key].on = value == true
             DBR.RefreshConsumables()
         end)
-    local switch = Settings.CreateCheckbox(category, on,
-            DBR.T("Show how many of %s's reagent you carry (%s)."):format(label, table.concat(items, ", ")))
+    local plain = "Show how many of " .. reagent.label .. "'s reagent you carry (" .. table.concat(items, ", ") .. ")."
+    local switch = Settings.CreateCheckbox(category, on, function()
+        return DBR.ReagentsFree() and plain .. "\n\nGreyed out: Reagent Economy makes this spell free." or plain
+    end)
+    -- Greyed, never hidden, while Reagent Economy makes the spell free.
+    local function Needed() return saved.enabled and not DBR.ReagentsFree() end
     local range = reagent.warn
     local warn = Register("DBR_REAGENT_WARN_" .. key:upper(), Settings.VarType.Number,
         DBR.T("Warn at"), range.default, function() return saved.reagents[key].warn end,
@@ -1169,9 +1307,11 @@ local function AddReagent(reagent, master)
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(slider, range)
     end
-    Nest(switch, master, function() return saved.enabled end)
-    Nest(slider, switch, function() return saved.enabled and saved.reagents[key].on end)
+    Nest(switch, master, Needed, {"DBR_CONSUMABLES_ENABLED"})
+    Nest(slider, switch, function() return Needed() and saved.reagents[key].on end)
 end
+
+local CONSUMABLES_TITLE = DBR.T("Consumables")
 
 local function AddConsumablesSection()
     local list = DBR.ClassConsumables()
@@ -1181,42 +1321,68 @@ local function AddConsumablesSection()
             known[#known + 1] = reagent
         end
     end
-    -- Nothing to count yet (a Mage before Arcane Brilliance): no section.
-    if not list or (not list.ammo and #known == 0) then
-        return
+    if not list then
+        return false
     end
-    Heading(DBR.T("Consumables"))
     local saved = DBR.db.consumables
-    local master = Flag("DBR_CONSUMABLES_ENABLED", DBR.T("Enable"), "consumables", "enabled", true,
-            DBR.T("Show how much ammo or reagents you have left."), DBR.RefreshConsumables)
-    local onlyLow = Flag("DBR_CONSUMABLES_ONLY_LOW", DBR.T("Only when low"), "consumables", "onlyLow", false,
+    local watch = {"DBR_CONSUMABLES_ENABLED"}
+    local function On() return saved.enabled end
+    if Own() then
+        Heading(CONSUMABLES_TITLE)
+    end
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(CONSUMABLES_TITLE, DBR.T("Show the ammo and reagents you have left, and the food, oil, and stones you're missing."))
+        master = Flag("DBR_CONSUMABLES_ENABLED", label, "consumables", "enabled", true, text, DBR.RefreshConsumables)
+        if Part() == "master" then
+            return true
+        end
+    end
+    -- Food is for every class; oil for one with mana, greyed for the others.
+    Nest(Flag("DBR_CONSUMABLE_WELL_FED", DBR.T("Well Fed"), "consumables", "wellFed", false,
+        DBR.T("Show an icon while you have no food buff."), DBR.RefreshConsumables), master, On, watch)
+    Nest(Flag("DBR_CONSUMABLE_OIL", DBR.T("Weapon oil"), "consumables", "weaponOil", true,
+        DBR.T("Show an icon while your weapon has no oil and you carry a wizard or mana oil; click it to put one on."), DBR.RefreshConsumables),
+        master, function() return saved.enabled and DBR.OilApplies() end, watch)
+    Nest(Flag("DBR_CONSUMABLE_STONE", DBR.T("Weapon stone"), "consumables", "weaponStone", true,
+        DBR.T("Show an icon while your weapon has no sharpening stone or weightstone and you carry or can make one; click it to put one on."),
+        DBR.RefreshConsumables), master, function() return saved.enabled and DBR.StoneApplies() end, watch)
+    local onlyLow = (list.ammo or #known > 0) and Flag("DBR_CONSUMABLES_ONLY_LOW", DBR.T("Only when low"), "consumables", "onlyLow", false,
             DBR.T("Show an icon only when you are down to its Warn at or fewer."), DBR.RefreshConsumables)
-    Nest(onlyLow, master, function() return saved.enabled end)
+    if onlyLow then
+        Nest(onlyLow, master, On, watch)
+    end
+    local function WarnAt(variable, key, range, sanitize, tooltip, switch, predicate)
+        local warn = Register(variable, Settings.VarType.Number, DBR.T("Warn at"), range.default,
+            function() return saved[key] end,
+            function(value)
+                saved[key] = sanitize(value)
+                DBR.RefreshConsumables()
+            end)
+        local slider = Settings.CreateSlider(category, warn, SliderOptions(range.min, range.max, range.step), tooltip)
+        if type(DBR.toolkit.AddDefaultTick) == "function" then
+            DBR.toolkit.AddDefaultTick(slider, range)
+        end
+        Nest(slider, switch, predicate)
+    end
     if list.ammo then
         local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", DBR.T("Ammo"), "consumables", "ammo", true,
                     DBR.T("Show your equipped arrows or bullets and how many are left."), DBR.RefreshConsumables)
-        Nest(ammoSwitch, master, function() return saved.enabled end)
-        local warn = Register("DBR_AMMO_WARN", Settings.VarType.Number, DBR.T("Warn at"),
-            DBR.DEFAULT_AMMO_WARN, function() return saved.ammoWarn end,
-            function(value)
-                saved.ammoWarn = DBR.SanitizeAmmoWarn(value)
-                DBR.RefreshConsumables()
-            end)
-        local slider = Settings.CreateSlider(category, warn,
-            SliderOptions(DBR.AMMO_WARN_MIN, DBR.AMMO_WARN_MAX, DBR.AMMO_WARN_STEP),
-            DBR.T("The ammo count that turns red and pulses."))
-        if type(DBR.toolkit.AddDefaultTick) == "function" then
-            DBR.toolkit.AddDefaultTick(slider, {min = DBR.AMMO_WARN_MIN, max = DBR.AMMO_WARN_MAX,
-                default = DBR.DEFAULT_AMMO_WARN})
-        end
-        Nest(slider, ammoSwitch, function() return saved.enabled and saved.ammo end)
+        Nest(ammoSwitch, master, On, watch)
+        WarnAt("DBR_AMMO_WARN", "ammoWarn", {min = DBR.AMMO_WARN_MIN, max = DBR.AMMO_WARN_MAX,
+            step = DBR.AMMO_WARN_STEP, default = DBR.DEFAULT_AMMO_WARN}, DBR.SanitizeAmmoWarn,
+            DBR.T("The ammo count that turns red and pulses."), ammoSwitch, function() return saved.enabled and saved.ammo end)
     end
     for _, reagent in ipairs(known) do
         AddReagent(reagent, master)
     end
-    -- Its own Size and Opacity here, where you look for them (author).
-    WidgetSettings(DBR.ConsumablesWidget(), {scale = DBR.T("Consumables: size"), opacity = DBR.T("Consumables: opacity")},
-        function() return saved.enabled end, {"DBR_CONSUMABLES_ENABLED"})
+    -- Its own Size and Opacity here, where you look for them (author). On a host
+    -- page only with sections version 2, which maps their variables.
+    if Own() or (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) >= 2 then
+        WidgetSettings(DBR.ConsumablesWidget(), {scale = DBR.T("Consumables: size"), opacity = DBR.T("Consumables: opacity")},
+            On, watch)
+    end
+    return true
 end
 
 -- A buff's own "remind before it runs out" (Buffs.lua's lead), under its
@@ -1247,6 +1413,7 @@ local function AddSharedLead(master, Enabled)
         function(value)
             DBR.db.leadPercent = DBR.SanitizeLead(value)
             DBR.RefreshReminders()
+            DBR.RefreshConsumables()
         end)
     local leadSlider = Settings.CreateSlider(category, lead, SliderOptions(DBR.LEAD_MIN, DBR.LEAD_MAX, 1, true),
             DBR.T("Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes)."))
@@ -1318,6 +1485,125 @@ local function GroupTooltip(reminder)
     return DBR.T("Also remind you when a %s lacks %s."):format(who, DBR.T(reminder.label))
 end
 
+-- The Soulstone warning's switch and its sound, on one row where the client
+-- and Dyre's Sounds allow it; else the sound's switch alone under it.
+local function AddSoulstoneWarning(warning, master, Enabled)
+    local variable = "DBR_WARN_" .. warning.key:upper()
+    local saved = DBR.db.soulstone
+    local switch = Flag(variable, warning.label, "warnings", warning.key, true,
+        DBR.T("Warn on screen when your Soulstone on someone has 1 minute left."), DBR.RefreshReminders)
+    Nest(switch, master, Enabled, {"DBR_ENABLED"})
+    local function On() return Enabled() and DBR.db.warnings[warning.key] end
+    local label, text = DBR.T("Sound"), DBR.T("Play a sound with the Soulstone warning.")
+    local library = DBR.SoundLibrary()
+    if not library or not HasCheckboxDropdown(library) then
+        Nest(Flag(variable .. "_SOUND", label, "soulstone", "sound", true, text, function() end), switch, On,
+            {"DBR_ENABLED"})
+        return
+    end
+    local on = Register(variable .. "_SOUND", Settings.VarType.Boolean, label, true,
+        function() return saved.sound end,
+        function(value) saved.sound = value == true end)
+    local sound = Register(variable .. "_SOUND_KEY", Settings.VarType.String, DBR.T("Sound"), DBR.DEFAULT_SOULSTONE_SOUND,
+        function() return saved.soundKey end,
+        function(value)
+            local key = library.Resolve(value)
+            if key then
+                saved.soundKey = key
+                DBR.PreviewSoulstone()
+            end
+        end)
+    local row = CreateSettingsCheckboxDropdownInitializer(on, label, text, sound, library.Choices(), DBR.T("Sound"),
+        DBR.T("The sound to play; Text to Speech says \"Soulstone ending\"."))
+    layout:AddInitializer(row)
+    library.SetupCheckboxMenu(row)
+    Nest(row, switch, On, {"DBR_ENABLED"})
+end
+
+-- One class warning's switch, under `master` (nil without it on the page).
+local function AddWarning(warning, master, Enabled)
+    if warning.kind == "soulstone" then
+        return AddSoulstoneWarning(warning, master, Enabled)
+    end
+    local text = warning.kind == "fury"
+        and DBR.T("Warn on screen while Righteous Fury is on in a group where you are not the tank.")
+        or DBR.T("Warn on screen while your pet's taunt is on autocast in a group where you are not the tank.")
+    if warning.kind == "petTaunt" then
+        local plain = text
+        text = function()
+            local owner = DBR.PetTauntOwner()
+            if not owner then
+                return plain
+            end
+            local title = DBR.PetTauntOwnerTitle(owner)
+            local setting, live = DBR.PetTauntOwnerSetting()
+            if not setting then
+                return plain .. "\n\nGreyed out: " .. title .. " gives this warning now."
+            elseif not live then
+                return plain .. "\n\nIt won't warn you while Group Warnings is off in " .. title .. "."
+            end
+            return plain .. "\n\nThis is the same switch as in " .. title .. "."
+        end
+    end
+    local switch
+    if warning.kind == "petTaunt" then
+        -- While another AddOn gives the warning, the row is that AddOn's
+        -- switch. DBR's own value is set too, for when DBR warns again.
+        local setting = Register("DBR_WARN_" .. warning.key:upper(), Settings.VarType.Boolean, warning.label, true,
+            function()
+                local shared = DBR.PetTauntOwnerSetting()
+                if shared then
+                    return shared:GetValue()
+                end
+                return DBR.db.warnings[warning.key]
+            end,
+            function(value)
+                DBR.db.warnings[warning.key] = value == true
+                local shared = DBR.PetTauntOwnerSetting()
+                if shared then
+                    shared:SetValue(value == true)
+                end
+                DBR.RefreshReminders()
+            end)
+        switch = Settings.CreateCheckbox(category, setting, text)
+    else
+        switch = Flag("DBR_WARN_" .. warning.key:upper(), warning.label, "warnings", warning.key, true, text,
+            DBR.RefreshReminders)
+    end
+    -- Another AddOn's switch is never greyed by a switch here or there
+    -- (Dyre, 2026-12-16: "The only time a setting like that should be
+    -- grayed out is if the addon that implements the behavior being
+    -- controlled is disabled/removed"); only DBR's own warning follows
+    -- DBR's Enable. Checked each time the page draws: an owner can claim it
+    -- later.
+    local petTaunt = warning.kind == "petTaunt"
+    Nest(switch, master, petTaunt and function() return DBR.ToolkitOwnsPetTaunt() or Enabled() end or Enabled,
+        {"DBR_ENABLED"})
+    if petTaunt and type(switch.AddModifyPredicate) == "function" then
+        switch:AddModifyPredicate(function()
+            return not DBR.ToolkitOwnsPetTaunt() or DBR.PetTauntOwnerSetting() ~= nil
+        end)
+    end
+end
+
+-- The pet taunt warning's switch alone, for a page without DBR's Reminders. A
+-- host also reads from this key that the row in "reminders" works while another
+-- AddOn gives the warning, so it does not show that AddOn's switch as well
+-- (Dyre, 2026-12-16: one switch per page).
+local function AddPetTauntSection()
+    -- DBR's own page has it under Reminders; no top switch.
+    if Own() or Part() == "master" then
+        return false
+    end
+    for _, warning in ipairs(DBR.ClassWarnings()) do
+        if warning.kind == "petTaunt" then
+            AddWarning(warning, nil, function() return DBR.db.enabled end)
+            return true
+        end
+    end
+    return false
+end
+
 -- The buff reminders (section "reminders"): Enable, then each of your
 -- class's buffs (a filter lists reminder keys; "seal" and the warnings' keys
 -- too), then the shared rows those buffs use. On a host's page with nothing
@@ -1356,7 +1642,7 @@ local function AddRemindersSection(filter)
                 BuffTooltip(reminder), DBR.RefreshReminders)
             -- A talent's reminder (Demonic Sacrifice, Soul Link) is listed
             -- greyed until you learn it; its saved choice stays.
-            if (reminder.sacrificeCast or reminder.linkCast) and type(buff) == "table" and type(buff.AddModifyPredicate) == "function" then
+            if (reminder.sacrificeCast or reminder.linkCast or reminder.item) and type(buff) == "table" and type(buff.AddModifyPredicate) == "function" then
                 buff:AddModifyPredicate(function() return DBR.ReminderKnown(reminder) end)
             end
         end
@@ -1366,6 +1652,35 @@ local function AddRemindersSection(filter)
                 DBR.T("%s: also your group"):format(DBR.T(reminder.label)), "groups", key,
                 true, GroupTooltip(reminder), DBR.RefreshReminders)
             Nest(group, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+            local groupName = C_Spell.GetSpellName(reminder.group.spells[1].spell) or "the group version"
+            local function GroupOn()
+                return DBR.db.enabled and DBR.db.spells[key] and DBR.db.groups[key]
+            end
+            -- Smart group buff (meitran on CurseForge; Dyre, 2026-12-22: on by
+            -- default, greyed until you know the group version).
+            local smart = Flag("DBR_GROUP_SMART_" .. key:upper(), DBR.T("Smart group buff"), "smartGroup", key, true,
+                "Left-click picks " .. reminder.label .. " or " .. groupName .. " by how many people lack it.",
+                DBR.RefreshReminders)
+            Nest(smart, group, function() return GroupOn() and DBR.KnowsGroupSpell(reminder) end)
+            -- How many must lack it before a click casts the group version (Dyre, 2026-12-18).
+            local at = Register("DBR_GROUP_AT_" .. key:upper(), Settings.VarType.Number,
+                groupName .. " at", DBR.DEFAULT_GROUP_AT,
+                function() return DBR.db.groupAt[key] end,
+                function(value)
+                    DBR.db.groupAt[key] = DBR.SanitizeGroupAt(value)
+                    DBR.RefreshReminders()
+                end)
+            local atSlider = Settings.CreateSlider(category, at,
+                SliderOptions(DBR.GROUP_AT_MIN, DBR.GROUP_AT_MAX, 1),
+                "A left-click casts " .. groupName .. " once this many people, you included, lack "
+                    .. reminder.label .. ".")
+            if type(DBR.toolkit.AddDefaultTick) == "function" then
+                DBR.toolkit.AddDefaultTick(atSlider, {min = DBR.GROUP_AT_MIN, max = DBR.GROUP_AT_MAX,
+                    default = DBR.DEFAULT_GROUP_AT})
+            end
+            Nest(atSlider, smart, function()
+                return GroupOn() and DBR.KnowsGroupSpell(reminder) and DBR.db.smartGroup[key]
+            end, {"DBR_GROUP_" .. key:upper()})
         end
         if reminder.lead then
             AddBuffLead(reminder, buff)
@@ -1392,6 +1707,12 @@ local function AddRemindersSection(filter)
                 DBR.RefreshReminders)
             Nest(always, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
         end
+        if reminder.tank then
+            -- Only with a tank (odintge on CurseForge; Dyre, 2026-12-23: off by default).
+            local withTank = Flag("DBR_WITH_TANK_" .. key:upper(), DBR.T("Only with a tank"), "withTank", key, false,
+                "Shows " .. reminder.label .. " only while your group has a tank.", DBR.RefreshReminders)
+            Nest(withTank, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+        end
         if reminder.combatAspect then
             AddCombatAspect(buff)
         end
@@ -1404,27 +1725,7 @@ local function AddRemindersSection(filter)
     end
     -- The warnings (on-screen messages), each its own switch.
     for _, warning in ipairs(warnings) do
-        local text = warning.kind == "fury"
-            and DBR.T("Warn on screen while Righteous Fury is on in a group where you are not the tank.")
-            or DBR.T("Warn on screen while your pet's taunt is on autocast in a group where you are not the tank.")
-        if warning.kind == "petTaunt" then
-            local plain = text
-            text = function()
-                local owner = DBR.PetTauntOwner()
-                if owner then
-                    return plain .. "\n\n" .. DBR.T("Greyed out: %s gives this warning now.")
-                        :format(DBR.PetTauntOwnerTitle(owner))
-                end
-                return plain
-            end
-        end
-        local switch = Flag("DBR_WARN_" .. warning.key:upper(), DBR.T(warning.label), "warnings", warning.key, true,
-            text, DBR.RefreshReminders)
-        Nest(switch, master, Enabled, {"DBR_ENABLED"})
-        -- Checked each time the page draws: the toolkit can claim it later.
-        if warning.kind == "petTaunt" and type(switch.AddModifyPredicate) == "function" then
-            switch:AddModifyPredicate(function() return not DBR.ToolkitOwnsPetTaunt() end)
-        end
+        AddWarning(warning, master, Enabled)
     end
     -- The shared lead only where a buff uses it (author: a Warrior's Battle
     -- Shout has its own, so a second slider would do nothing); db.leadPercent stays.
@@ -1443,11 +1744,176 @@ local function AddRemindersSection(filter)
     return true
 end
 
+-- The stack counters (Dyre, 2026-12-17; StackCounters.lua): the Arcane Blast
+-- counter for a Mage on Forever, the combo point counter for a Rogue or a
+-- Druid. Enable, Stack target, Theme, Side (arcs only), Arcane Blast's sound,
+-- then the size rows. Greyed, never hidden, until Dyre's Toolkit can draw
+-- them, and the Arcane Blast rows until you know the spell.
+-- The same names as StackCounters.lua's titles; here too, so a mixed install
+-- without that file still loads this one.
+local ARCANE_BLAST_COUNTER_TITLE = DBR.T("Arcane Blast counter")
+local COMBO_COUNTER_TITLE = DBR.T("Combo point counter")
+local NEEDS_TOOLKIT = "\n\nNeeds a newer Dyre's Toolkit."
+local STACK_COUNTER_TOOLTIPS = {
+    arcaneBlastCounter = DBR.T("Show your Arcane Blast stacks as a row of cells: blue under your target, green at it, red above it."),
+    comboCounter = DBR.T("Show your combo points as a row of cells: blue under your target, green at it, red above it."),
+}
+local FALLBACK_THEMES = {{key = "bar", label = "Bar"}, {key = "arcUp", label = "Arc, fills bottom up"},
+    {key = "arcDown", label = "Arc, fills top down"}}
+local FALLBACK_SIDES = {{key = "left", label = "Left"}, {key = "right", label = "Right"}}
+
+local function ListChoices(list)
+    return function()
+        local container = Settings.CreateControlTextContainer()
+        for _, entry in ipairs(list) do
+            container:Add(entry.key, entry.label)
+        end
+        return container:GetData()
+    end
+end
+
+-- A counter's size rows (Toolkit 2.30.0's arc ring; Dyre, 2026-12-17, vmem
+-- #39312): its own Size for the bar, greyed for an arc theme, whose size is
+-- the arc ring's "Arc size" (shown here too, greyed for the bar); Opacity for
+-- both. Own sliders, not AddWidgetSettings, which greys all its rows with one
+-- rule; the same variable names it would give, and no Reset row (the default
+-- tick is there). Each row watches Enable and Theme.
+local function AddCounterSizes(widget, key, title, On, watch)
+    local sizes = widget.dyre and widget.dyre.sizes or {}
+    local function Bar() return On() and DBR.db[key].theme == "bar" end
+    local function Arc() return On() and DBR.db[key].theme ~= "bar" end
+    local tooltips = {scale = DBR.T("Its size as a bar; an arc uses Arc size."), opacity = DBR.T("How solid it is.")}
+    local labels = {scale = title .. ": size", opacity = title .. ": opacity"}
+    local rules = {scale = Bar, opacity = On}
+    for _, name in ipairs({"scale", "opacity"}) do
+        local range = sizes[name]
+        if range then
+            local variable = ("DYRE_" .. addonName .. "_" .. key .. "_" .. name):upper()
+            local setting = Register(variable, Settings.VarType.Number, labels[name], range.default,
+                function() return widget:GetSetting(name) end,
+                function(value) widget:SetSetting(name, value) end)
+            local slider = Settings.CreateSlider(category, setting,
+                SliderOptions(range.min, range.max, range.step, true), tooltips[name])
+            if type(DBR.toolkit.AddDefaultTick) == "function" then
+                DBR.toolkit.AddDefaultTick(slider, range)
+            end
+            Nest(slider, nil, rules[name], watch)
+        end
+    end
+    if type(DBR.toolkit.AddArcRingSettings) == "function" then
+        local variables = {}
+        for _, name in ipairs(watch) do
+            variables[#variables + 1] = Var(name)
+        end
+        DBR.toolkit.AddArcRingSettings(category, layout, {owner = "DBR_" .. key, variable = Var, modify = Arc,
+            watch = variables})
+    end
+end
+
+local function AddStackCounterSection(key)
+    if not DBR.StackCounterApplies(key) then
+        return false
+    end
+    if not Own() and (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then
+        return false
+    end
+    local spec = DBR.STACK_COUNTERS[key]
+    local saved = DBR.db[key]
+    local prefix = "DBR_" .. key:upper()
+    local function Usable() return DBR.StackCounterUsable(key) end
+    local function On() return saved.enabled and Usable() end
+    local watch = {prefix}
+    if Own() and Part() == "all" then
+        Heading(spec.title)
+    end
+    local master
+    if Part() ~= "rest" then
+        local tooltip = STACK_COUNTER_TOOLTIPS[key] .. (DBR.StackCountersSupported() and "" or NEEDS_TOOLKIT)
+        local label, text = MasterLabel(spec.title, tooltip)
+        master = Flag(prefix, label, key, "enabled", true, text, DBR.RefreshStackCounters)
+        if type(master) == "table" and type(master.AddModifyPredicate) == "function" then
+            master:AddModifyPredicate(Usable)
+        end
+        if Part() == "master" then
+            return true
+        end
+    end
+    local target = Register(prefix .. "_TARGET", Settings.VarType.Number, DBR.T("Stack target"), spec.target,
+        function() return saved.target end,
+        function(value)
+            if type(value) == "number" then
+                saved.target = math.max(1, math.min(spec.cells, math.floor(value + 0.5)))
+                DBR.RefreshStackCounters()
+            end
+        end)
+    local slider = Settings.CreateSlider(category, target, SliderOptions(1, spec.cells, 1),
+        DBR.T("The count that turns the cells green; past it they turn red."))
+    if type(DBR.toolkit.AddDefaultTick) == "function" then
+        DBR.toolkit.AddDefaultTick(slider, {min = 1, max = spec.cells, default = spec.target})
+    end
+    Nest(slider, master, On, watch)
+    if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function" then
+        local theme = Register(prefix .. "_THEME", Settings.VarType.String, DBR.T("Theme"), "bar",
+            function() return saved.theme end,
+            function(value)
+                saved.theme = value
+                DBR.RefreshStackCounters()
+                Settings.NotifyUpdate(Var(prefix .. "_SIDE"))
+            end)
+        Nest(Settings.CreateDropdown(category, theme, ListChoices(DBR.toolkit.STACK_COUNTER_THEMES or FALLBACK_THEMES),
+            DBR.T("A bar you can snap to other frames, or an arc beside your character.")), master, On, watch)
+        local side = Register(prefix .. "_SIDE", Settings.VarType.String, DBR.T("Side"), "left",
+            function() return saved.side end,
+            function(value)
+                saved.side = value
+                DBR.RefreshStackCounters()
+            end)
+        local function IsArc() return On() and saved.theme ~= "bar" end
+        Nest(Settings.CreateDropdown(category, side, ListChoices(DBR.toolkit.STACK_COUNTER_SIDES or FALLBACK_SIDES),
+            DBR.T("Which side of your character the arc sits on.")), master, IsArc, {prefix, prefix .. "_THEME"})
+    end
+    if spec.sound then
+        -- A rising note per stack, from the combo chimes' note sets.
+        local sound = Flag(prefix .. "_SOUND", DBR.T("Sound for each stack"), key, "sound", true,
+            DBR.T("Play a rising note each time you gain an Arcane Blast stack."), function() end)
+        Nest(sound, master, On, watch)
+        if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function" then
+            local notes = Register(prefix .. "_NOTESET", Settings.VarType.String, DBR.T("Note set"),
+                DBR.DEFAULT_ARCANE_BLAST_NOTES, function() return saved.noteSet end,
+                function(value)
+                    if DBR.COMBO_SETS[value] and DBR.COMBO_SETS[value].full then
+                        saved.noteSet = value
+                        DBR.PreviewArcaneBlastNotes()
+                    end
+                end)
+            local choices = {}
+            for _, set in ipairs(DBR.ARCANE_BLAST_NOTE_SETS) do
+                choices[#choices + 1] = {key = set, label = DBR.COMBO_SETS[set].label}
+            end
+            Nest(Settings.CreateDropdown(category, notes, ListChoices(choices), DBR.T("The notes played for each stack.")),
+                sound, function() return On() and saved.sound end)
+        end
+    end
+    local widget = DBR.StackCounterWidget(key)
+    if widget then
+        AddCounterSizes(widget, key, spec.title, On, {prefix, prefix .. "_THEME"})
+    end
+    return true
+end
+
+local function AddArcaneBlastCounterSection()
+    return AddStackCounterSection("arcaneBlastCounter")
+end
+
+local function AddComboCounterSection()
+    return AddStackCounterSection("comboCounter")
+end
+
 -- The sections other Dyre's AddOns can show on their own page (Dyre's Toolkit
 -- 2.17.0; Dyre, 2026-11-26: a class AddOn "should surface every setting in
 -- the wrapped addon's settings, and just pass-through the setting"). Each
 -- row reads and writes DBR's own settings, so a change on one page is the
--- change on the other. Sizes, the aspect bar, consumables, and the cast and
+-- change on the other. The reminder sizes and the cast and
 -- combo chimes stay on DBR's page only; the Drain Life flash brings its own
 -- size rows.
 local SECTIONS = {
@@ -1459,6 +1925,16 @@ local SECTIONS = {
     {key = "procs", title = DBR.T("Procs"), build = AddProcsSection},
     -- For a Warlock (Dyre, 2026-12-06: Warlock Tools Forever shows it).
     {key = "drainLife", title = DRAIN_LIFE_TITLE, build = AddDrainLifeSection},
+    -- For a Hunter (Dyre, 2026-12-16: Hunter Tools Forever shows it).
+    {key = "consumables", title = CONSUMABLES_TITLE, build = AddConsumablesSection},
+    {key = "aspectBar", title = ASPECT_BAR_TITLE, build = AddAspectBarSection},
+    {key = "lowMana", title = LOW_MANA_TITLE, build = AddLowManaSection},
+    {key = "lowHealth", title = LOW_HEALTH_TITLE, build = AddLowHealthSection},
+    -- For a Mage (MTF shows it) and for a Rogue or a Druid (Dyre, 2026-12-17).
+    {key = "arcaneBlastCounter", title = ARCANE_BLAST_COUNTER_TITLE, build = AddArcaneBlastCounterSection},
+    {key = "comboCounter", title = COMBO_COUNTER_TITLE, build = AddComboCounterSection},
+    -- Last: DBR's own page picks its sections by place, and has no use for this.
+    {key = "petTaunt", title = DBR.T("Pet Taunt Warning"), build = AddPetTauntSection},
 }
 
 -- Builds one section on a page. Every DBR state a row reads exists only
@@ -1526,6 +2002,10 @@ function DBR.InitializeOptions()
     AddAspectBarSection()
     AddDemonBarSection()
     Section(4)
+    Section(7)
+    Section(8)
+    Section(9)
+    Section(10)
     AddConsumablesSection()
     Section(2)
     Section(3)

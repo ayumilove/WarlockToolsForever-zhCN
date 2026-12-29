@@ -113,6 +113,13 @@ local REQUIRED_NAMESPACE = {
     "ReportConsumablesDebug", "SanitizeAspectBar", "InitializeAspectBar", "RefreshAspectBar", "AspectBarWidget",
     "ReportAspectBarDebug", "SanitizeDrainLife", "InitializeDrainLife", "RefreshDrainLife", "DrainLifeWidget",
     "DrainLifeKnown", "ReportDrainLifeDebug",
+    "ManaCurve", "PlainManaAlpha", "SanitizeLowMana", "HasMana", "LowManaReadable", "InitializeLowMana",
+    "RefreshLowMana", "PreviewLowMana", "LowManaWidget", "ReportLowManaDebug",
+    "LowHealthCurve", "PlainLowHealthAlpha", "SanitizeLowHealth", "LowHealthReadable", "InitializeLowHealth",
+    "RefreshLowHealth", "PreviewLowHealth", "LowHealthWidget", "ReportLowHealthDebug",
+    "SanitizeSoulstone", "SanitizeSoulstoneUp", "InitializeSoulstone", "PreviewSoulstone", "SoulstoneSample",
+    "ReportSoulstoneDebug", "ShowWarning", "KnowsTalent", "ReagentsFree",
+    "SanitizeFoodIDs", "OilApplies", "StoneApplies",
     "ClassChimes", "SoundLibrary", "ReportMissingSounds", "SanitizeChimes", "ImportChimes", "ReportOtherChimes",
     "InitializeChimes", "PreviewChime", "ReportChimesDebug",
     "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc", "ShowProc",
@@ -121,7 +128,11 @@ local REQUIRED_NAMESPACE = {
     "InitializeCombo", "PreviewCombo", "ReportComboDebug",
     "ReportCastsDebug", "ReportProcsDebug", "OtherProcs", "ReportOtherProcs", "AddOnLoaded",
     "StandsAside", "SetProbe", "ProbeOn", "ProbeOff", "InitializeProbe", "ReportProbeDebug",
+    "StackProbe", "StackProbeWatch", "StackProbeReport", "SetStackProbeWatch", "StackProbeWatching",
     "InitializeOptions", "OpenSettings", "RegisterSettingsSections",
+    "SanitizeStackCounters", "InitializeStackCounters", "RefreshStackCounters", "StackCounterWidget",
+    "StackCountersSupported", "StackCounterApplies", "StackCounterUsable", "ArcaneBlastKnown",
+    "ArcaneBlastNote", "PreviewArcaneBlastNotes", "PlayComboNote", "ReportStackCountersDebug", "ComboStacks", "ComboCounts",
 }
 -- Client APIs the reminders cannot work without. Range checks and reagent
 -- counts are optional: without them, DBR assumes in range and no reagent.
@@ -259,6 +270,20 @@ function DBR.SanitizeDB(db)
     if DBR.SanitizeDrainLife then
         db.drainLife = DBR.SanitizeDrainLife(db.drainLife, SanitizePosition)
     end
+    if DBR.SanitizeLowMana and DBR.SanitizeChimeSound then
+        db.lowMana = DBR.SanitizeLowMana(db.lowMana, SanitizePosition)
+        db.lowHealth = DBR.SanitizeLowHealth(db.lowHealth, SanitizePosition)
+    end
+    if DBR.SanitizeFoodIDs then
+        db.foodIDs = DBR.SanitizeFoodIDs(db.foodIDs)
+    end
+    if DBR.SanitizeSoulstone and DBR.SanitizeChimeSound then
+        db.soulstone = DBR.SanitizeSoulstone(db.soulstone)
+        db.soulstoneUp = DBR.SanitizeSoulstoneUp(db.soulstoneUp)
+    end
+    if DBR.SanitizeStackCounters and DBR.SanitizeChimeSound then
+        DBR.SanitizeStackCounters(db, SanitizePosition)
+    end
     if DBR.SanitizeChimes and type(DBR.CHIME_SPELLS) == "table" then
         db.chimes = DBR.SanitizeChimes(db.chimes)
     end
@@ -288,7 +313,8 @@ end
 -- seed the icons), procIDs (the proc cues' buff IDs read in client, 1.13.0),
 -- wintersChill (the removed chime's settings, kept as saved for Dyre's Debuff
 -- Tracker to import; 1.13.3).
-local PROFILE_CHARACTER_KEYS = {"locked", "probe", "last", "bars", "procIDs", "wintersChill"}
+local PROFILE_CHARACTER_KEYS = {"locked", "probe", "last", "bars", "procIDs", "wintersChill", "soulstoneUp",
+    "foodIDs"}
 -- Read in client on this character, nested in settings tables (characterKeys
 -- are top-level only): the cooldown lengths (chimes.learned) and the real
 -- buff IDs (procs.learned). A copy, import, or the Defaults keeps this
@@ -353,6 +379,9 @@ function DBR.ApplyProfile()
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
     DBR.RefreshDrainLife()
+    DBR.RefreshLowMana()
+    DBR.RefreshLowHealth()
+    DBR.RefreshStackCounters()
     -- The copy wins over a later first-run import from Dyre's Shields Up.
     DBR.db.procCuesImported = true
     DBR.ApplyProcs()
@@ -445,6 +474,8 @@ function DBR.ApplyLocked(locked)
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
     DBR.RefreshDrainLife()
+    DBR.RefreshLowMana()
+    DBR.RefreshLowHealth()
 end
 
 -- /dbr unlock and /dbr lock: one layout mode for every Dyre's AddOn.
@@ -487,6 +518,9 @@ function DBR.ReportDebug()
     DBR.ReportConsumablesDebug()
     DBR.ReportAspectBarDebug()
     DBR.ReportDrainLifeDebug()
+    DBR.ReportLowManaDebug()
+    DBR.ReportLowHealthDebug()
+    DBR.ReportStackCountersDebug()
     DBR.ReportChimesDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportProcsDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportCastsDebug(not DBR.IsSecret(class) and class or nil)
@@ -563,6 +597,9 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.InitializeConsumables(class)
     DBR.InitializeAspectBar(class)
     DBR.InitializeDrainLife(class)
+    DBR.InitializeLowMana()
+    DBR.InitializeLowHealth()
+    DBR.InitializeSoulstone(class)
     if #DBR.ClassReminders() == 0 then
         DBR.Report(DBR.T("There are no buff reminders for your class yet."))
     end
@@ -583,6 +620,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.ReportOtherProcs(class)
     DBR.InitializeCasts(class)
     DBR.InitializeCombo(class)
+    DBR.InitializeStackCounters()
     DBR.InitializeProbe()
     DBR.InitializeOptions()
     DBR.toolkit.RegisterAddOn({addon = addonName, title = DEFAULT_TITLE, setLocked = DBR.ApplyLocked,

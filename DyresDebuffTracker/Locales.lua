@@ -8,10 +8,12 @@ local _, DDT = ...
 -- item names never come through here: the Toolkit takes them from the client,
 -- so they match its language exactly.
 
+-- `%T` and `%M` are placeholders for the Toolkit's announce, not for
+-- string.format: `%%T` keeps format from taking `%T` as a specifier.
 local enUS = {
     announce = {
         untargeted = "%s!",
-        targeted = "%s on >> %T <<%s",
+        targeted = "%s on >> %%T <<%s",
     },
 }
 
@@ -21,7 +23,7 @@ local enUS = {
 local zhCN = {
     announce = {
         untargeted = "%s！",
-        targeted = "%s：>> %T <<%s",
+        targeted = "%s：>> %%T <<%s",
     },
 }
 
@@ -31,6 +33,11 @@ DDT.L = DDT.LOCALES[type(GetLocale) == "function" and GetLocale() or "enUS"] or 
 -- English UI text -> zhCN, keyed by the English line; a second argument picks
 -- a context where one English word needs two Chinese ones.
 local zhText = {
+    ["Grey when missing. Your active effects show their icon and remaining time. Turn off for dots."] = "未施放时显示灰色图标，生效后显示彩色图标与剩余时间。关闭后恢复圆点。",
+    ["Nameplate icon size"] = "姓名板技能图标大小",
+    ["Size of the spell icons above enemy nameplates."] = "调整敌方姓名板上方的技能图标大小。",
+    ["Spell icons and timers"] = "技能图标与倒计时",
+    ["Judgement"] = "审判",
     -- Shared
     ["Enable"] = "启用",
     ["Show"] = "显示",
@@ -46,7 +53,9 @@ local zhText = {
     ["Down"] = "向下",
     ["Up"] = "向上",
     ["Compact"] = "紧凑",
+    ["Compact "] = "紧凑 ",
     ["Bars"] = "条形",
+    ["Bar "] = "条形 ",
     ["Stripes"] = "条纹",
     ["Solid"] = "实心",
     ["fill|Solid"] = "实心",
@@ -76,10 +85,16 @@ local zhText = {
     ["Outline width"] = "边框宽度",
     ["Panel color"] = "框体颜色",
     ["Panel opacity"] = "框体不透明度",
-    ["Show DoT dots on nameplates"] = "在姓名板上显示持续伤害圆点",
+    ["Show DoT dots on nameplates"] = "在敌方姓名板上显示持续效果",
     ["Hide empty DoT slots"] = "隐藏空的持续伤害栏位",
-    ["Dot height above nameplates"] = "姓名板上方圆点高度",
-    ["Nameplate dot opacity"] = "姓名板圆点不透明度",
+    ["Dot height above nameplates"] = "姓名板上方高度",
+    ["Nameplate dot opacity"] = "姓名板标记不透明度",
+    ["Hide nameplates"] = "隐藏姓名板",
+    ["Hide all"] = "全部隐藏",
+    ["Hide enemy"] = "隐藏敌人",
+    ["Don't hide"] = "不隐藏",
+    ["Makes the chosen nameplates invisible, but your DoT dots and timers on them still show."] =
+        "隐藏所选姓名板，但上面的持续伤害圆点和计时仍会显示。",
     ["Damage to come"] = "预计伤害",
     ["Show Predictive DoT Damage"] = "显示持续伤害预测",
     ["Also on nameplates"] = "也显示在姓名板上",
@@ -126,24 +141,27 @@ local zhText = {
         "已复制你的 %s 设置（来自 %s）。请在这里的 Dyre's Debuff Tracker 下修改。",
     ["Your Smart curse key (%s) now casts Dyre's Debuff Tracker's smart curse."] =
         "你的智能诅咒按键（%s）现在施放 Dyre's Debuff Tracker 的智能诅咒。",
-    ["/ddt opens the settings; /ddt reset puts the frames back; /ddt reset_focus checks the focus again; "
-        .. "/ddt debug shows what the trackers see; /ddt preview brand shows the Demonic Brand pentagram on your "
-        .. "target (Warlocks, WoW: Forever); /ddt preview chill shows the Winter's Chill arc on your target (Mages)."] =
+    ["/ddt opens the settings; /ddt reset puts the frames back; "
+        .. "/ddt reset_focus checks the focus again; /ddt debug shows what the trackers see; "
+        .. "/ddt show brand shows the Demonic Brand pentagram on your target (Warlocks, WoW: Forever); "
+        .. "/ddt show chill shows the Winter's Chill arc on your target (Mages)."] =
         "/ddt 打开设置；/ddt reset 恢复框体默认位置；/ddt reset_focus 重新检测焦点；/ddt debug 显示追踪器当前状态；"
-            .. "/ddt preview brand 在目标姓名板上预览 Demonic Brand 五角星（术士，魔兽世界：无限）；"
-            .. "/ddt preview chill 在目标姓名板上预览深冬之寒冰弧（法师）。",
+            .. "/ddt show brand 在目标姓名板上显示 Demonic Brand 五角星（术士，魔兽世界：无限）；"
+            .. "/ddt show chill 在目标姓名板上显示深冬之寒冰弧（法师）。",
     ["Focus check reset for every Dyre's AddOn. The macros try your focus, then the mob under the "
         .. "mouse, then your target, until a focus is seen to work."] =
         "已为所有 Dyre 插件重置焦点检测。宏会依次尝试你的焦点、鼠标指向的怪物、当前目标，直到检测到可用的焦点。",
-    ["Demonic Brand preview: on your target's nameplate. Change Size and Height to see them. Press "
-        .. "Preview again, or change target, to end it."] =
-        "Demonic Brand 预览：已显示在目标姓名板上。调整“大小”和“高度”可实时查看。再次按“预览”或切换目标即可结束。",
-    ["Demonic Brand preview: off."] = "Demonic Brand 预览：已关闭。",
-    ["Demonic Brand preview: target a mob with its nameplate showing first."] =
-        "Demonic Brand 预览：请先选中一个姓名板正在显示的怪物。",
-    ["Demonic Brand preview: this client has no Demonic Brand (%s)."] =
-        "Demonic Brand 预览：此客户端没有 Demonic Brand（%s）。",
-    ["Demonic Brand preview: Warlocks only."] = "Demonic Brand 预览：仅限术士。",
+    ["The Demonic Brand pentagram is on your target's nameplate, and Size and Height change it "
+        .. "at once. Press Show or type /ddt show brand to hide it; a new target or its nameplate going away "
+        .. "hides it too."] =
+        "恶魔烙印五芒星已显示在目标姓名板上，调整“大小”和“高度”会立即生效。再次点击“显示”或输入 "
+            .. "/ddt show brand 可隐藏；切换目标或姓名板消失时也会隐藏。",
+    ["The Demonic Brand pentagram is hidden."] = "恶魔烙印五芒星已隐藏。",
+    ["To show the Demonic Brand pentagram, target a mob with its nameplate showing first."] =
+        "要显示恶魔烙印五芒星，请先选中一个姓名板正在显示的怪物。",
+    ["Can't show the Demonic Brand pentagram: this client has no Demonic Brand (%s)."] =
+        "无法显示恶魔烙印五芒星：此客户端没有恶魔烙印（%s）。",
+    ["The Demonic Brand pentagram is for Warlocks only."] = "恶魔烙印五芒星仅限术士。",
 
     -- Engines
     ["Smart curse (Warlock)"] = "智能诅咒（术士）",
@@ -258,14 +276,16 @@ local zhText = {
         .. "Debuff Tracker, Winter's Chill."] =
         "已从 Dyre's Buff Reminders 复制你的深冬之寒音阶设置。请在这里的 Dyre's Debuff Tracker → 深冬之寒 下修改。",
     ["The Winter's Chill arc stays off: this client lacks %s."] = "深冬之寒冰弧保持关闭：此客户端缺少 %s。",
-    ["Winter's Chill preview: on your target's nameplate. Change Size and Height to see them. Press "
-        .. "Preview again, or change target, to end it."] =
-        "深冬之寒预览：已显示在目标姓名板上。调整“大小”和“高度”可实时查看。再次按“预览”或切换目标即可结束。",
-    ["Winter's Chill preview: off."] = "深冬之寒预览：已关闭。",
-    ["Winter's Chill preview: target a mob with its nameplate showing first."] =
-        "深冬之寒预览：请先选中一个姓名板正在显示的怪物。",
-    ["Winter's Chill preview: this client lacks %s."] = "深冬之寒预览：此客户端缺少 %s。",
-    ["Winter's Chill preview: Mages only."] = "深冬之寒预览：仅限法师。",
+    ["The Winter's Chill arc is on your target's nameplate, and Size and Height change it at "
+        .. "once. Press Show or type /ddt show chill to hide it; a new target or its nameplate going away hides "
+        .. "it too."] =
+        "深冬之寒冰弧已显示在目标姓名板上，调整“大小”和“高度”会立即生效。再次点击“显示”或输入 "
+            .. "/ddt show chill 可隐藏；切换目标或姓名板消失时也会隐藏。",
+    ["The Winter's Chill arc is hidden."] = "深冬之寒冰弧已隐藏。",
+    ["To show the Winter's Chill arc, target a mob with its nameplate showing first."] =
+        "要显示深冬之寒冰弧，请先选中一个姓名板正在显示的怪物。",
+    ["Can't show the Winter's Chill arc: this client lacks %s."] = "无法显示深冬之寒冰弧：此客户端缺少 %s。",
+    ["The Winter's Chill arc is for Mages only."] = "深冬之寒冰弧仅限法师。",
     ["Winter's Chill chime: install Dyre's Sounds to hear it."] = "深冬之寒音阶：安装 Dyre's Sounds 后才能听到。",
     ["The Winter's Chill chime waits: %s %s still plays its own. Update it to %s or later to hear this one."] =
         "深冬之寒音阶暂不启用：%s %s 仍在播放它自己的音阶。把它更新到 %s 或更高版本，就能听到这里的音阶。",
@@ -365,10 +385,14 @@ local zhText = {
         "每一行第 %d 格的持续伤害。选择另一个会与之互换位置。"
             .. "战斗中的修改会在战斗结束后生效。",
     ["%s color"] = "%s颜色",
+    ["Track %s"] = "追踪%s",
+    ["Shows %s on the DoT tracker and on nameplates."] = "在持续伤害追踪和姓名板上显示%s。",
+    [" Greyed out: Side-effect DoTs is off."] = " 已置灰：附带效果持续伤害已关闭。",
+    [" Greyed out until you learn it."] = " 已置灰：学会该法术后可用。",
     ["The color of %s on the tracker's bars and on nameplate dots. A change in combat reaches the bars when "
         .. "combat ends."] =
         "%s在追踪器条形和姓名板圆点上的颜色。战斗中的修改会在战斗结束后应用到条形。",
-    ["%s dot on nameplates"] = "%s的姓名板圆点",
+    ["%s dot on nameplates"] = "姓名板显示%s",
     ["Show a %s dot in the nameplate bubble."] = "在姓名板气泡中显示%s圆点。",
     ["Reset order and colors"] = "重置顺序与颜色",
     ["Back to the DoTs' own order and colors."] = "恢复持续伤害自带的顺序和颜色。",
@@ -410,6 +434,10 @@ local zhText = {
     ["%s marker"] = "%s标记",
     ["The raid marker the macro puts on your %s target, so your group leaves it alone."] =
         "宏会放在你%s目标上的团队标记，让队友别去碰它。",
+    ["%s sticky focus"] = "%s粘滞焦点",
+    ["When on, the %s macro keeps casting on the same mob until it dies; when off, each press casts on "
+        .. "your target and makes it the new focus."] =
+        "开启时，%s宏会一直对同一只怪物施放，直到它死亡；关闭时，每次按下都对目标施放，并把目标设为新的焦点。",
     ["Tell your party or raid as you cast it: %s"] = "施放时通知小队或团队：%s",
     ["Messages go to Say, also when you are alone."] = "消息发送到“说”频道，单人时也发送。",
 
@@ -475,6 +503,7 @@ local zhText = {
     ["The size of the arc."] = "冰弧的大小。",
     ["How far above the nameplate the arc sits."] = "冰弧位于姓名板上方的高度。",
     ["Preview Winter's Chill"] = "预览深冬之寒",
+    ["Show on your target"] = "在目标上显示",
     ["Shows the arc on your target's nameplate so you can set its size and height. Press again to hide it."] =
         "在目标姓名板上显示冰弧，方便调整大小和高度。再次按下即可隐藏。",
     ["Plays a note when Winter's Chill goes on your target and as each stack is added. Needs Dyre's Sounds."] =
@@ -546,13 +575,13 @@ local zhText = {
     ["Moves DIES left or right on %s."] = "以像素为单位左右移动%s上的“死亡”。",
     ["Moves DIES down or up on %s."] = "以像素为单位上下移动%s上的“死亡”。",
     ["Shows a dot above each enemy nameplate for each of your DoTs, lit while it is up."] =
-        "在每个敌对姓名板上方为你施加的每个持续伤害显示一个圆点，存在时点亮。",
-    ["How far above the nameplate the dots sit."] = "圆点位于姓名板上方的高度。",
-    ["How solid the nameplate dots are."] = "姓名板上方圆点的不透明度。",
+        "战斗中在每个敌方姓名板上方显示你选中的持续效果。",
+    ["How far above the nameplate the dots sit."] = "调整标记与姓名板的距离。",
+    ["How solid the nameplate dots are."] = "调整姓名板标记的不透明度。",
     ["The DoT in place %d on each row; picking another swaps the two."] =
         "每一行第 %d 格的持续伤害；选择另一个会互换位置。",
     ["The color of %s on the tracker's bars and nameplate dots."] = "%s在追踪器条形和姓名板圆点上的颜色。",
-    ["Shows a %s dot above nameplates."] = "在姓名板上方显示%s圆点。",
+    ["Shows a %s dot above nameplates."] = "在姓名板上方显示%s。",
     ["Puts the DoTs' order and colors back to their defaults."] = "将持续伤害的顺序和颜色恢复默认。",
     [" Off also stops the group messages and removes the \"!\" macros from your action bars."] =
         " 关闭后还会停止团队通报，并从动作条移除“!”宏。",
@@ -577,6 +606,9 @@ local zhText = {
         "点击诅咒栏位时施放：上次施放的诅咒，或元素诅咒；Ctrl 为语言诅咒，Shift 为鲁莽诅咒，Ctrl+Shift 为虚弱诅咒。",
     ["What a click on the Curse slot casts: the curse you cast last, or the best curse for that mob. Shift casts Weakness, Ctrl Tongues, Alt Recklessness."] =
         "点击诅咒栏位时施放：上次施放的诅咒，或对该怪物最合适的诅咒。Shift 施放虚弱诅咒，Ctrl 语言诅咒，Alt 鲁莽诅咒。",
+    ["Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so the nameplate "
+        .. "DoT dots show on mobs farther away."] =
+        "将姓名板显示距离扩大到 80 码（游戏通常为 41 或 45 码），让更远处怪物姓名板上的持续伤害圆点也能显示。",
 }
 
 function DDT.T(text, context)

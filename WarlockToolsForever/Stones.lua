@@ -1100,6 +1100,7 @@ local function DisplayName(castName)
     return (castName:gsub("%-", " "))
 end
 
+-- Your whole name, never the first name alone (Announce.lua's check).
 local function IsYou(castName)
     return WTF.IsPlayerName(castName)
 end

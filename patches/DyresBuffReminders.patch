@@ -1,0 +1,3171 @@
+diff --git a/upstream/DyresBuffReminders/AspectBar.lua b/DyresBuffReminders/AspectBar.lua
+index cd3be67..1ccb176 100644
+--- a/upstream/DyresBuffReminders/AspectBar.lua
++++ b/DyresBuffReminders/AspectBar.lua
+@@ -282,15 +282,15 @@ end
+ local function ShowTooltip(button)
+     GameTooltip:SetOwner(button, "ANCHOR_TOP")
+     local name = button.spell or C_Spell.GetSpellName(button.aspect.spells[1])
+-    GameTooltip:SetText(Plain(name) or "Aspect", GOLD[1], GOLD[2], GOLD[3])
++    GameTooltip:SetText(Plain(name) or DBR.T("Aspect"), GOLD[1], GOLD[2], GOLD[3])
+     if not DBR.db.locked then
+-        GameTooltip:AddLine("Drag to move the aspect bar.", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("Drag to move the aspect bar."), 1, 1, 1, true)
+     elseif button.spell then
+         if bar.active == button.aspect.key then
+-            GameTooltip:AddLine("It is up now.", 1, 1, 1, true)
++            GameTooltip:AddLine(DBR.T("It is up now."), 1, 1, 1, true)
+         end
+-        GameTooltip:AddLine("Click: cast " .. button.spell .. ". A click never turns an aspect off.", 0.7, 0.7, 0.7,
+-            true)
++        GameTooltip:AddLine(DBR.T("Click: cast %s. A click never turns an aspect off."):format(button.spell),
++            0.7, 0.7, 0.7, true)
+     end
+     GameTooltip:Show()
+ end
+@@ -382,7 +382,8 @@ function SetUp()
+     -- After the secure buttons exist, so the toolkit treats the bar as
+     -- protected: it moves and resizes only out of combat.
+     DBR.toolkit.CreateWidget({
+-        addon = addonName, key = "aspectBar", title = "Aspect bar", frame = bar.frame, store = DBR.db.aspectBar,
++        addon = addonName, key = "aspectBar", title = DBR.T("Aspect bar"), frame = bar.frame,
++        store = DBR.db.aspectBar,
+         width = BUTTON_SIZE, height = BUTTON_SIZE, point = DEFAULT_POINT, sizes = DBR.WIDGET_SIZES,
+     })
+     -- The buttons cover the bar: a drag that starts on one moves it (Ctrl
+diff --git a/upstream/DyresBuffReminders/Buffs.lua b/DyresBuffReminders/Buffs.lua
+index 9083153..4cd3d12 100644
+--- a/upstream/DyresBuffReminders/Buffs.lua
++++ b/DyresBuffReminders/Buffs.lua
+@@ -80,10 +80,10 @@ local SOUL_LINK, SOUL_LINK_BUFF = 19028, 25228
+ 
+ DBR.BUFFS = {
+     MAGE = {
+-        {key = "arcaneIntellect", label = "Arcane Intellect", on = true,
++        {key = "arcaneIntellect", label = DBR.T("Arcane Intellect"), on = true,
+             spells = {1459, 1460, 1461, 10156, 10157},
+             group = {mana = true, spells = {{spell = 23028, reagent = 17020}}}},
+-        {key = "mageArmor", label = "Armor (Frost, Ice, or Mage Armor)", on = true,
++        {key = "mageArmor", label = DBR.T("Armor (Frost, Ice, or Mage Armor)"), on = true,
+             spells = {168, 7300, 7301, 7302, 7320, 10219, 10220, 6117, 22782, 22783, 27124, 27125, 30482},
+             -- Ice, then Frost, then Mage Armor (Dyre, 2026-11-30: "Mage Armor is
+             -- notably weaker than Ice/Frost"), so a Mage new to DBR gets the stronger one.
+@@ -95,7 +95,7 @@ DBR.BUFFS = {
+         -- used last (an MTF player on CurseForge, 2026-12-01; Dyre: "let's
+         -- add a clear tooltip"). Not on Demon Armor (Dyre: "once you get it,
+         -- you never go back to Demon Skin").
+-        {key = "dampen", label = "Dampen or Amplify Magic", on = false,
++        {key = "dampen", label = DBR.T("Dampen or Amplify Magic"), on = false,
+             spells = {604, 8450, 8451, 10173, 10174, 1008, 8455, 10169, 10170}, prefer = {604, 1008},
+             recasts = "spell"},
+     },
+@@ -106,28 +106,28 @@ DBR.BUFFS = {
+     -- with its own size (Reminders.lua). TBC's Hawk 27044, Viper 34074, and
+     -- Wild 27045 count too.
+     HUNTER = {
+-        {key = "aspect", label = "Aspect", on = true,
++        {key = "aspect", label = DBR.T("Aspect"), on = true,
+             spells = {13165, 14318, 14319, 14320, 14321, 14322, 25296, 27044, 13163, 34074, 20043, 20190, 27045,
+                 13161, 5118, 13159},
+             prefer = {13165, 13163}, forget = {5118, 13159}, bang = true, combatAspect = true,
+             speedOk = {5118}},
+         -- Call Pet; a click calls it, or revives it when it is dead (a
+         -- right-click always revives).
+-        {key = "hunterPet", label = "Pet", on = true, pet = "hunter", spells = {883}, revive = 982},
++        {key = "hunterPet", label = DBR.T("Pet"), on = true, pet = "hunter", spells = {883}, revive = 982},
+ 
+     },
+     -- Battle Shout reaches your party, so it sits in Group buffs (author: a
+     -- buff that can go on another player); DBR watches it on you. It needs
+     -- rage, which runs out soon after a fight.
+     WARRIOR = {
+-        {key = "battleShout", label = "Battle Shout", on = true, others = true,
++        {key = "battleShout", label = DBR.T("Battle Shout"), on = true, others = true,
+             spells = {6673, 5242, 6192, 11549, 11550, 11551, 25289},
+             lead = {min = 5, max = 120, step = 5, default = 60}, combatWindow = true, duration = 120,
+             castOnYou = true},
+     },
+     WARLOCK = {
+         -- Demon Skin counts as Demon Armor before you learn it.
+-        {key = "demonArmor", label = "Demon Armor", on = true,
++        {key = "demonArmor", label = DBR.T("Demon Armor"), on = true,
+             spells = {687, 696, 706, 1086, 11733, 11734, 11735}, prefer = {706, 687},
+             -- best: a click always casts the best known, never the last one
+             -- (Dyre, 2026-12-01: "once you get it, you never go back to Demon
+@@ -140,7 +140,7 @@ DBR.BUFFS = {
+         -- then the bar shows and the sacrificed demon has a red highlight
+         -- (summoning it again cancels the effect; Dyre: "Let the warlock
+         -- decide").
+-        {key = "warlockPet", label = "Pet (your demon)", on = true, pet = "warlock", demonBar = true,
++        {key = "warlockPet", label = DBR.T("Pet (your demon)"), on = true, pet = "warlock", demonBar = true,
+             spells = {688, 697, 712, 691, 30146}, prefer = {688, 697, 712, 691, 30146},
+             sacrifice = SACRIFICE_BUFFS, pact = DEMONIC_PACT},
+         -- Demonic Sacrifice (hiddenlol on CurseForge, 2026-11-29: "if I have
+@@ -149,31 +149,31 @@ DBR.BUFFS = {
+         -- Soul Link (its buff 25228, Good-to-Go's Camelot data) keeps a demon
+         -- out, so it hides this reminder, unless you know Demonic Pact, which
+         -- wants both.
+-        {key = "demonicSacrifice", label = "Demonic Sacrifice", on = true, sacrificeCast = true,
++        {key = "demonicSacrifice", label = DBR.T("Demonic Sacrifice"), on = true, sacrificeCast = true,
+             spells = {18788}, sacrifice = SACRIFICE_BUFFS, soulLink = SOUL_LINK_BUFF, pact = DEMONIC_PACT,
+-            sacrificeLasts = 7200, tooltip = "Sacrifice a demon to gain more power."},
++            sacrificeLasts = 7200, tooltip = DBR.T("Sacrifice a demon to gain more power.")},
+         -- Soul Link (Dyre, 2026-11-29). Without Demonic Pact, a demon out
+         -- shows both this and Demonic Sacrifice: that is the moment you
+         -- choose. Link, and the Sacrifice reminder goes; sacrifice, and the
+         -- demon goes, so this goes too. Choose neither, and both stay.
+-        {key = "soulLink", label = "Soul Link", on = true, linkCast = true,
++        {key = "soulLink", label = DBR.T("Soul Link"), on = true, linkCast = true,
+             spells = {SOUL_LINK}, linkBuff = SOUL_LINK_BUFF, pact = DEMONIC_PACT,
+-            tooltip = "Show an icon while your demon is out and Soul Link is not up; click it to cast it."},
++            tooltip = DBR.T("Show an icon while your demon is out and Soul Link is not up; click it to cast it.")},
+         -- The Imp's Fire Shield (Dyre, 2026-12-04: "something similar to the
+         -- Druid Thorns reminder"): on your group's tank, else on you, with
+         -- Thorns' settings. Only while your Imp is out and knows it, any rank
+         -- (petSpell: read from its pet bar). A click casts it by name, so the
+         -- Imp uses its highest rank.
+-        {key = "fireShield", label = "Fire Shield", on = true, others = true, tank = true, petSpell = true,
++        {key = "fireShield", label = DBR.T("Fire Shield"), on = true, others = true, tank = true, petSpell = true,
+             spells = {2947, 8316, 8317, 11770, 11771, 27269}},
+ 
+     },
+     DRUID = {
+-        {key = "markOfTheWild", label = "Mark of the Wild", on = true, cancelForm = true,
++        {key = "markOfTheWild", label = DBR.T("Mark of the Wild"), on = true, cancelForm = true,
+             spells = {1126, 5232, 6756, 5234, 8907, 9884, 9885},
+             group = {spells = {{spell = 21849, reagent = 17021}, {spell = 21850, reagent = 17026}}}},
+         -- On the tank (author, a Druid player): solo or with no tank, on you.
+-        {key = "thorns", label = "Thorns", on = true, cancelForm = true, others = true, tank = true,
++        {key = "thorns", label = DBR.T("Thorns"), on = true, cancelForm = true, others = true, tank = true,
+             spells = {467, 782, 1075, 8914, 9756, 9910}},
+     },
+     -- Self buffs only (author-approved): blessings are per member and
+@@ -182,28 +182,27 @@ DBR.BUFFS = {
+         -- Only when you may tank (author, 1.5.0: "only come up if I'm a
+         -- designated Tank in Group/Raid, or, if solo"), or with the player's
+         -- "Always show" switch.
+-        {key = "righteousFury", label = "Righteous Fury", on = true, spells = {25780}, tankOnly = true},
++        {key = "righteousFury", label = DBR.T("Righteous Fury"), on = true, spells = {25780}, tankOnly = true},
+     },
+     PRIEST = {
+-        {key = "fortitude", label = "Power Word: Fortitude", on = true,
++        {key = "fortitude", label = DBR.T("Power Word: Fortitude"), on = true,
+             spells = {1243, 1244, 1245, 2791, 10937, 10938},
+             group = {spells = {{spell = 21562, reagent = 17028}, {spell = 21564, reagent = 17029}}}},
+-        {key = "innerFire", label = "Inner Fire", on = true,
++        {key = "innerFire", label = DBR.T("Inner Fire"), on = true,
+             spells = {588, 7128, 602, 1006, 10951, 10952}},
+-        {key = "divineSpirit", label = "Divine Spirit", on = false,
++        {key = "divineSpirit", label = DBR.T("Divine Spirit"), on = false,
+             spells = {14752, 14818, 14819, 27841},
+             group = {mana = true, spells = {{spell = 27681, reagent = 17029}}}},
+-        {key = "shadowProtection", label = "Shadow Protection", on = false,
++        {key = "shadowProtection", label = DBR.T("Shadow Protection"), on = false,
+             spells = {976, 10957, 10958},
+             group = {spells = {{spell = 27683, reagent = 17029}}}},
+         -- RyleyD on CurseForge; Dyre, 2026-12-27: "one icon in both scenarios
+         -- that casts on the tank if there is one, or me otherwise"; "make it
+         -- on by default, it works well and is helpful".
+-        {key = "powerWordShield", label = "Power Word: Shield", on = true, others = true, tank = true,
++        {key = "powerWordShield", label = DBR.T("Power Word: Shield"), on = true, others = true, tank = true,
+             spells = {17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901},
+             combatWindow = true, duration = 30, lockout = {spell = 6788, seconds = 15}, late = true,
+-            tooltip = "Show an icon when your group's tank, or you with no tank, can get a new Power Word: Shield; "
+-                .. "click it to cast it."},
++            tooltip = DBR.T("Show an icon when your group's tank, or you with no tank, can get a new Power Word: Shield; click it to cast it.")},
+     },
+ }
+ 
+@@ -236,19 +235,19 @@ end
+ DBR.PET_TAUNT_KIND = "warn:petTaunt"
+ DBR.WARNINGS = {
+     PALADIN = {
+-        {key = "furyOff", label = "Warn: Righteous Fury on when not tanking", kind = "fury", spells = {25780},
++        {key = "furyOff", label = DBR.T("Warn: Righteous Fury on when not tanking"), kind = "fury", spells = {25780},
+             knownBy = {25780}},
+     },
+     HUNTER = {
+-        {key = "hunterPetTaunt", label = "Warn: pet taunt on in a group", kind = "petTaunt",
++        {key = "hunterPetTaunt", label = DBR.T("Warn: pet taunt on in a group"), kind = "petTaunt",
+             petTaunts = {2649, 14916, 14917, 14918, 14919, 14920, 14921, 27047}, knownBy = {883}},
+     },
+     -- The Voidwalker's Torment and Suffering; the Felguard's Anguish (TBC).
+     WARLOCK = {
+-        {key = "warlockPetTaunt", label = "Warn: pet taunt on in a group", kind = "petTaunt",
++        {key = "warlockPetTaunt", label = DBR.T("Warn: pet taunt on in a group"), kind = "petTaunt",
+             petTaunts = {3716, 7809, 7810, 7811, 11774, 11775, 27270, 17735, 17750, 17751, 17752, 27271, 33701, 33698, 33699, 33700}, knownBy = {697, 30146}},
+         -- Soulstone.lua times and shows it (Dyre, 2026-12-25); knownBy: Create Soulstone's ranks.
+-        {key = "soulstoneEnding", label = "Warn: Soulstone ending", kind = "soulstone",
++        {key = "soulstoneEnding", label = DBR.T("Warn: Soulstone ending"), kind = "soulstone",
+             knownBy = {693, 20752, 20755, 20756, 20757}},
+     },
+ }
+diff --git a/upstream/DyresBuffReminders/Chimes.lua b/DyresBuffReminders/Chimes.lua
+index 70e6784..1548acd 100644
+--- a/upstream/DyresBuffReminders/Chimes.lua
++++ b/DyresBuffReminders/Chimes.lua
+@@ -86,12 +86,12 @@ function DBR.SoundLibrary()
+ end
+ 
+ -- Where to get Dyre's Sounds: CurseForge only, for now (author-approved).
+-local SOUNDS_WHERE = " Get it from CurseForge."
++local SOUNDS_WHERE = " " .. DBR.T("Get it from CurseForge.")
+ local SOUNDS_MESSAGES = {
+-    missing = "Install Dyre's Sounds to hear the cooldown chimes and proc sounds. Without it, DBR still times "
+-        .. "the chimes but plays nothing; the buff reminders work as usual." .. SOUNDS_WHERE,
+-    old = "Update Dyre's Sounds to hear the cooldown chimes and proc sounds. This version is too old for DBR, "
+-        .. "so it plays nothing." .. SOUNDS_WHERE,
++    missing = DBR.T("Install Dyre's Sounds to hear the cooldown chimes and proc sounds. Without it, DBR still times "
++        .. "the chimes but plays nothing; the buff reminders work as usual.") .. SOUNDS_WHERE,
++    old = DBR.T("Update Dyre's Sounds to hear the cooldown chimes and proc sounds. This version is too old for DBR, "
++        .. "so it plays nothing.") .. SOUNDS_WHERE,
+ }
+ 
+ -- Whether any sound on this character wants Dyre's Sounds: the chimes (on,
+@@ -187,16 +187,21 @@ function DBR.SanitizeChimeSpeech(text)
+     return text ~= "" and text or nil
+ end
+ 
++-- The default speech words: the spell's name and "ready", in the client's language.
++local function DefaultSpeech(chime)
++    return DBR.T("%s ready"):format(DBR.EntryName(chime))
++end
++
+ -- The words a chime's Text to Speech says.
+ function DBR.ChimeSpeech(chime)
+     local speech = DBR.db and DBR.db.chimes.speech[chime.key]
+-    return speech or (chime.label .. " ready")
++    return speech or DefaultSpeech(chime)
+ end
+ 
+ -- Keeps typed text; the default's own words, or nothing, save nothing.
+ function DBR.SetChimeSpeech(chime, text)
+     local speech = DBR.SanitizeChimeSpeech(text)
+-    if speech == chime.label .. " ready" then
++    if speech == DefaultSpeech(chime) then
+         speech = nil
+     end
+     DBR.db.chimes.speech[chime.key] = speech
+@@ -231,7 +236,7 @@ end
+ function DBR.PreviewSpeech(chime, text)
+     local library = DBR.SoundLibrary()
+     if library then
+-        library.Play("voice", DBR.SanitizeChimeSpeech(text) or (chime.label .. " ready"))
++        library.Play("voice", DBR.SanitizeChimeSpeech(text) or DefaultSpeech(chime))
+     end
+ end
+ 
+@@ -339,7 +344,7 @@ function DBR.ImportChimes(classFile)
+     local merged = rawget(_G, MERGED_DB)
+     if type(merged) == "table" then
+         DBR.db.chimes = DBR.SanitizeChimes(merged)
+-        DBR.Report("Copied your chime settings from " .. MERGED_TITLE .. ".")
++        DBR.Report(DBR.T("Copied your chime settings from %s."):format(MERGED_TITLE))
+         return true
+     end
+     for _, other in ipairs(DBR.OTHER_CHIMES) do
+@@ -348,7 +353,7 @@ function DBR.ImportChimes(classFile)
+         if type(otherChimes) == "table" then
+             DBR.db.chimes = DBR.SanitizeChimes({enabled = DBR.db.chimes.enabled, lead = otherChimes.lead,
+                 spells = otherChimes.spells, sounds = otherChimes.sounds, learned = otherChimes.learned})
+-            DBR.Report("Copied your chime settings from " .. other.title .. ".")
++            DBR.Report(DBR.T("Copied your chime settings from %s."):format(other.title))
+             return true
+         end
+     end
+@@ -360,13 +365,13 @@ function DBR.ReportOtherChimes(classFile)
+         return
+     end
+     if DBR.MergedChimesLoaded() then
+-        DBR.Report(MERGED_TITLE .. " is now part of Dyre's Buff Reminders. Remove its AddOn folder "
+-            .. "(DyresCooldownChimes); until then it plays your chimes and DBR plays none.")
++        DBR.Report(DBR.T("%s is now part of Dyre's Buff Reminders. Remove its AddOn folder "
++            .. "(DyresCooldownChimes); until then it plays your chimes and DBR plays none."):format(MERGED_TITLE))
+         return
+     end
+     for _, title in ipairs(DBR.OtherChimes(classFile)) do
+-        DBR.Report(title .. " also plays cooldown chimes, so you may hear some twice. Turn off its "
+-            .. "Cooldown chimes until its next update.")
++        DBR.Report(DBR.T("%s also plays cooldown chimes, so you may hear some twice. Turn off its "
++            .. "Cooldown chimes until its next update."):format(title))
+     end
+ end
+ 
+diff --git a/upstream/DyresBuffReminders/Commands.lua b/DyresBuffReminders/Commands.lua
+index 3c85267..3e79d03 100644
+--- a/upstream/DyresBuffReminders/Commands.lua
++++ b/DyresBuffReminders/Commands.lua
+@@ -1,7 +1,6 @@
+ local _, DBR = ...
+ 
+-local USAGE = "Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, "
+-    .. "/dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe [watch]."
++local USAGE = DBR.T("Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe [watch].")
+ local UNAVAILABLE = "Dyre's Buff Reminders is unavailable. Check the DBR login message."
+ 
+ -- Each command is one word, or "probe on", "probe off", and "sprobe watch"; "" opens the settings. Handlers live in Core and
+diff --git a/upstream/DyresBuffReminders/Consumables.lua b/DyresBuffReminders/Consumables.lua
+index c876a7a..719bfdd 100644
+--- a/upstream/DyresBuffReminders/Consumables.lua
++++ b/DyresBuffReminders/Consumables.lua
+@@ -30,29 +30,29 @@ DBR.CONSUMABLES = {
+     -- Author, 1.3.0: "mage Arcane Powder, add"; "Infernal Stones and Demonic
+     -- Figurine add" (portal runes stay in Mage Tools Forever).
+     MAGE = {reagents = {
+-        {key = "arcanePowder", label = "Arcane Brilliance", warn = {min = 0, max = 40, step = 1, default = 5},
+-            ranks = {{spell = 23028, item = 17020, name = "Arcane Powder"}}},
++        {key = "arcanePowder", label = DBR.T("Arcane Brilliance"), warn = {min = 0, max = 40, step = 1, default = 5},
++            ranks = {{spell = 23028, item = 17020, name = DBR.T("Arcane Powder")}}},
+     }},
+     WARLOCK = {reagents = {
+-        {key = "infernalStone", label = "Inferno", warn = {min = 0, max = 10, step = 1, default = 1},
+-            ranks = {{spell = 1122, item = 5565, name = "Infernal Stone"}}},
+-        {key = "demonicFigurine", label = "Ritual of Doom", warn = {min = 0, max = 10, step = 1, default = 1},
+-            ranks = {{spell = 18540, item = 16583, name = "Demonic Figurine"}}},
++        {key = "infernalStone", label = DBR.T("Inferno"), warn = {min = 0, max = 10, step = 1, default = 1},
++            ranks = {{spell = 1122, item = 5565, name = DBR.T("Infernal Stone")}}},
++        {key = "demonicFigurine", label = DBR.T("Ritual of Doom"), warn = {min = 0, max = 10, step = 1, default = 1},
++            ranks = {{spell = 18540, item = 16583, name = DBR.T("Demonic Figurine")}}},
+     }},
+     HUNTER = {ammo = true},
+     WARRIOR = {ammo = true},
+     ROGUE = {ammo = true},
+     DRUID = {reagents = {
+-        {key = "rebirth", label = "Rebirth", warn = {min = 0, max = 10, step = 1, default = 2},
+-            ranks = {{spell = 20484, item = 17034, name = "Maple Seed"},
+-                {spell = 20739, item = 17035, name = "Stranglethorn Seed"},
+-                {spell = 20742, item = 17036, name = "Ashwood Seed"},
+-                {spell = 20747, item = 17037, name = "Hornbeam Seed"},
+-                {spell = 20748, item = 17038, name = "Ironwood Seed"}}},
++        {key = "rebirth", label = DBR.T("Rebirth"), warn = {min = 0, max = 10, step = 1, default = 2},
++            ranks = {{spell = 20484, item = 17034, name = DBR.T("Maple Seed")},
++                {spell = 20739, item = 17035, name = DBR.T("Stranglethorn Seed")},
++                {spell = 20742, item = 17036, name = DBR.T("Ashwood Seed")},
++                {spell = 20747, item = 17037, name = DBR.T("Hornbeam Seed")},
++                {spell = 20748, item = 17038, name = DBR.T("Ironwood Seed")}}},
+         -- Not on Forever before launch (author): it shows once a rank is known.
+-        {key = "giftOfTheWild", label = "Gift of the Wild", warn = {min = 0, max = 40, step = 1, default = 5},
+-            ranks = {{spell = 21849, item = 17021, name = "Wild Berries"},
+-                {spell = 21850, item = 17026, name = "Wild Thornroot"}}},
++        {key = "giftOfTheWild", label = DBR.T("Gift of the Wild"), warn = {min = 0, max = 40, step = 1, default = 5},
++            ranks = {{spell = 21849, item = 17021, name = DBR.T("Wild Berries")},
++                {spell = 21850, item = 17026, name = DBR.T("Wild Thornroot")}}},
+     }},
+ }
+ 
+@@ -143,8 +143,8 @@ local WEAPON_CLASS, PROJECTILE_CLASS = 2, 6
+ local AMMO_KINDS = {[2] = "arrow", [18] = "arrow", [3] = "bullet"}
+ -- Classic's projectile subclasses (the generated docs list none): Arrow 2, Bullet 3.
+ local PROJECTILE_KINDS = {[2] = "arrow", [3] = "bullet"}
+-local HINT_IN_BAGS = "You have ammunition in your inventory. Remember to equip your ammo."
+-local HINT_NOT_IN_BAGS = "You do not have ammunition in your inventory. Remember to equip your ammo."
++local HINT_IN_BAGS = DBR.T("You have ammunition in your inventory. Remember to equip your ammo.")
++local HINT_NOT_IN_BAGS = DBR.T("You do not have ammunition in your inventory. Remember to equip your ammo.")
+ local DEFAULT_ICONS = {arrow = "Interface\\Icons\\INV_Ammo_Arrow_02",
+     bullet = "Interface\\Icons\\INV_Ammo_Bullet_02"}
+ -- Beside My buffs' default place.
+@@ -383,7 +383,7 @@ local function RefreshAmmo()
+         state = "missing"
+         ammo.hint = InBags(kind) and HINT_IN_BAGS or HINT_NOT_IN_BAGS
+     elseif count and count <= saved.ammoWarn then
+-        state, ammo.hint = "low", "Running low."
++        state, ammo.hint = "low", DBR.T("Running low.")
+     else
+         state, ammo.hint = "ok", nil
+     end
+@@ -758,8 +758,8 @@ local function RefreshStone()
+     if not on then
+         return false
+     end
+-    stone.icon.missingText = stone.make and "Your weapon has no stone on it, and you can make one."
+-        or "Your weapon has no stone on it, and you carry some."
++    stone.icon.missingText = stone.make and DBR.T("Your weapon has no stone on it, and you can make one.")
++        or DBR.T("Your weapon has no stone on it, and you carry some.")
+     local _, _, texture = ItemInfo(stone.item or STONES[2].item)
+     return ShowUpkeep(stone, stone.state, texture)
+ end
+@@ -920,26 +920,26 @@ local function ShowReagentTooltip(icon)
+     GameTooltip:SetOwner(icon, "ANCHOR_TOP")
+     GameTooltip:SetText(rank and ItemName(rank) or entry.reagent.label, GOLD[1], GOLD[2], GOLD[3])
+     if not DBR.db.locked then
+-        GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("Drag to move the Consumables bar."), 1, 1, 1, true)
+     elseif rank then
+         local warn = DBR.db.consumables.reagents[entry.reagent.key].warn
+         if entry.count then
+-            GameTooltip:AddLine(entry.count .. " left; warns at " .. warn .. ".", 1, 1, 1, true)
++            GameTooltip:AddLine(DBR.T("%s left; warns at %s."):format(entry.count, warn), 1, 1, 1, true)
+         end
+-        GameTooltip:AddLine("For " .. entry.reagent.label .. " (Rank " .. entry.rankIndex .. ").", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("For %s (Rank %s)."):format(entry.reagent.label, entry.rankIndex), 1, 1, 1, true)
+     end
+     GameTooltip:Show()
+ end
+ 
+ local function ShowTooltip(icon)
+     GameTooltip:SetOwner(icon, "ANCHOR_TOP")
+-    GameTooltip:SetText(ammo.kind == "bullet" and "Bullets" or "Arrows", GOLD[1], GOLD[2], GOLD[3])
++    GameTooltip:SetText(DBR.T(ammo.kind == "bullet" and "Bullets" or "Arrows"), GOLD[1], GOLD[2], GOLD[3])
+     if not DBR.db.locked then
+-        GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("Drag to move the Consumables bar."), 1, 1, 1, true)
+     else
+         if ammo.count then
+-            GameTooltip:AddLine(ammo.count .. " left; warns at " .. DBR.db.consumables.ammoWarn .. ".", 1, 1, 1,
+-                true)
++            GameTooltip:AddLine(DBR.T("%s left; warns at %s."):format(ammo.count, DBR.db.consumables.ammoWarn),
++                1, 1, 1, true)
+         end
+         if ammo.hint then
+             GameTooltip:AddLine(ammo.hint, 1, 1, 1, true)
+@@ -953,12 +953,12 @@ local function ShowUpkeepTooltip(icon)
+     GameTooltip:SetOwner(icon, "ANCHOR_TOP")
+     GameTooltip:SetText(icon.label, GOLD[1], GOLD[2], GOLD[3])
+     if not DBR.db.locked then
+-        GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("Drag to move the Consumables bar."), 1, 1, 1, true)
+     elseif entry.state then
+-        GameTooltip:AddLine(entry.state == "soon" and "Running out." or icon.missingText, 1, 1, 1, true)
++        GameTooltip:AddLine(entry.state == "soon" and DBR.T("Running out.") or icon.missingText, 1, 1, 1, true)
+         if entry.click and entry.click:IsShown() then
+-            GameTooltip:AddLine("Click: " .. ItemName({item = entry.item, name = icon.label}) .. " on your "
+-                .. (entry.slot == OFF_HAND and "off hand." or "main hand."), 0.7, 0.7, 0.7, true)
++            GameTooltip:AddLine(DBR.T("Click: ") .. ItemName({item = entry.item, name = icon.label}) .. DBR.T(" on your ")
++                .. (entry.slot == OFF_HAND and DBR.T("off hand.") or DBR.T("main hand.")), 0.7, 0.7, 0.7, true)
+         end
+     end
+     GameTooltip:Show()
+@@ -1085,9 +1085,9 @@ function DBR.InitializeConsumables(class)
+     end
+     -- Last, so the icons before them keep their places.
+     for _, made in ipairs({
+-        {upkeep.food, "DyresBuffRemindersWellFed", "Well Fed", "You have no food buff."},
+-        {upkeep.oil, "DyresBuffRemindersWeaponOil", "Weapon oil", "Your weapon has no oil, and you carry some."},
+-        {upkeep.stone, "DyresBuffRemindersWeaponStone", "Weapon stone", ""},
++        {upkeep.food, "DyresBuffRemindersWellFed", DBR.T("Well Fed"), "You have no food buff."},
++        {upkeep.oil, "DyresBuffRemindersWeaponOil", DBR.T("Weapon oil"), "Your weapon has no oil, and you carry some."},
++        {upkeep.stone, "DyresBuffRemindersWeaponStone", DBR.T("Weapon stone"), ""},
+     }) do
+         local icon = CreateIcon(frame, made[2], ShowUpkeepTooltip)
+         icon.entry, icon.label, icon.missingText = made[1], made[3], made[4]
+@@ -1099,7 +1099,7 @@ function DBR.InitializeConsumables(class)
+     end
+     CreateFoodSlot()
+     DBR.toolkit.CreateWidget({
+-        addon = addonName, key = "consumables", title = "Consumables", frame = frame,
++        addon = addonName, key = "consumables", title = DBR.T("Consumables"), frame = frame,
+         store = DBR.db.consumables, width = ICON_SIZE, height = ICON_SIZE, point = DEFAULT_POINT,
+         sizes = DBR.WIDGET_SIZES,
+     })
+diff --git a/upstream/DyresBuffReminders/Core.lua b/DyresBuffReminders/Core.lua
+index f719bcf..2f822f4 100644
+--- a/upstream/DyresBuffReminders/Core.lua
++++ b/DyresBuffReminders/Core.lua
+@@ -10,7 +10,7 @@ local addonName, DBR = ...
+ -- All layout (placing, dragging, snapping, sizing, saving places) is the
+ -- toolkit's: DBR's frames are its widgets (author's rule, 2026-10-20).
+ local DEFAULT_TITLE = "Dyre's Buff Reminders"
+-local READY_MESSAGE = "  Ready. Type /dbr to open the settings."
++local READY_MESSAGE = DBR.T("  Ready. Type /dbr to open the settings.")
+ local SLASH_KEY = "DYRESBUFFREMINDERS"
+ local PRIMARY_SLASH = "/dbr"
+ local BACKUP_SLASH = "/buffreminders"
+@@ -27,8 +27,8 @@ local TOOLKIT_CONTRACT = 2
+ local TOOLKIT_FUNCTIONS = {"RegisterAddOn", "IsLocked", "SetLocked", "RegisterSettingsCategory", "OpenSettings",
+     "CreateWidget", "AddWidgetSettings", "ResetWidgets"}
+ -- Where to get it: CurseForge only, for now (author).
+-local TOOLKIT_MISSING = "Dyre's Buff Reminders needs Dyre's Toolkit 2.0 or later: install or update it from "
+-    .. "CurseForge. DBR stays off until then."
++local TOOLKIT_MISSING = DBR.T("Dyre's Buff Reminders needs Dyre's Toolkit 2.0 or later: install or update it "
++    .. "from CurseForge. DBR stays off until then.")
+ 
+ function DBR.Toolkit()
+     local toolkit = rawget(_G, "DyresToolkit")
+@@ -146,21 +146,21 @@ local REQUIRED_APIS = {
+ local function CheckInstalledFiles()
+     if type(DBR.BUFFS) ~= "table" or type(DBR.SEALS) ~= "table" or type(DBR.CHIME_SPELLS) ~= "table"
+         or type(DBR.PROC_SOUNDS) ~= "table" then
+-        return false, "AddOn files are from different versions (missing Buffs.lua, Seals.lua, "
++        return false, DBR.T("AddOn files are from different versions (missing Buffs.lua, Seals.lua, "
+             .. "ChimeSpells.lua, or ProcSpells.lua). Reinstall every Dyre's Buff Reminders file, then restart "
+-            .. "the client."
++            .. "the client.")
+     end
+     for _, name in ipairs(REQUIRED_NAMESPACE) do
+         if type(DBR[name]) ~= "function" then
+-            return false, "AddOn files are from different versions (missing " .. name
+-                .. "). Reinstall every Dyre's Buff Reminders file, then restart the client."
++            return false, DBR.T("AddOn files are from different versions (missing %s). Reinstall every Dyre's "
++                .. "Buff Reminders file, then restart the client."):format(name)
+         end
+     end
+     for _, api in ipairs(REQUIRED_APIS) do
+         local owner = api[1] and _G[api[1]] or _G
+         if type(owner) ~= "table" or type(owner[api[2]]) ~= "function" then
+             local name = api[1] and (api[1] .. "." .. api[2]) or api[2]
+-            return false, "This client lacks " .. name .. ", which the buff reminders need. DBR stays off."
++            return false, DBR.T("This client lacks %s, which the buff reminders need. DBR stays off."):format(name)
+         end
+     end
+     return true
+@@ -496,9 +496,9 @@ end
+ function DBR.ResetPositions()
+     DBR.toolkit.ResetWidgets(addonName)
+     if InCombatLockdown() then
+-        DBR.Report("DBR's frames move back to their default places after combat.")
++        DBR.Report(DBR.T("DBR's frames move back to their default places after combat."))
+     else
+-        DBR.Report("DBR's frames moved back to their default places.")
++        DBR.Report(DBR.T("DBR's frames moved back to their default places."))
+     end
+ end
+ 
+@@ -571,8 +571,8 @@ events:SetScript("OnEvent", function(self, event, loadedName)
+     ReportLoaded(available)
+     local conflict = FindSlashConflict()
+     if conflict then
+-        DBR.Report("Another AddOn (" .. conflict .. ") also uses " .. PRIMARY_SLASH
+-            .. ". Use " .. BACKUP_SLASH .. " instead.")
++        DBR.Report(DBR.T("Another AddOn (%s) also uses %s. Use %s instead.")
++            :format(conflict, PRIMARY_SLASH, BACKUP_SLASH))
+     end
+     if not available then
+         DBR.Report(message)
+@@ -601,7 +601,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
+     DBR.InitializeLowHealth()
+     DBR.InitializeSoulstone(class)
+     if #DBR.ClassReminders() == 0 then
+-        DBR.Report("There are no buff reminders for your class yet.")
++        DBR.Report(DBR.T("There are no buff reminders for your class yet."))
+     end
+     if DBR.chimesFirstRun then
+         DBR.ImportChimes(class)
+diff --git a/upstream/DyresBuffReminders/DrainLife.lua b/DyresBuffReminders/DrainLife.lua
+index 597df86..4accf6e 100644
+--- a/upstream/DyresBuffReminders/DrainLife.lua
++++ b/DyresBuffReminders/DrainLife.lua
+@@ -367,7 +367,7 @@ function DBR.InitializeDrainLife(class)
+     flash.name = SpellName()
+     CreateDisplay()
+     DBR.toolkit.CreateWidget({
+-        addon = addonName, key = "drainLife", title = "Drain Life flash", frame = flash.frame,
++        addon = addonName, key = "drainLife", title = DBR.T("Drain Life flash"), frame = flash.frame,
+         store = DBR.db.drainLife, width = ICON_SIZE, height = ICON_SIZE, point = DEFAULT_POINT,
+         sizes = DBR.WIDGET_SIZES,
+     })
+diff --git a/upstream/DyresBuffReminders/DyresBuffReminders.toc b/DyresBuffReminders/DyresBuffReminders.toc
+index 6132752..b128b7b 100644
+--- a/upstream/DyresBuffReminders/DyresBuffReminders.toc
++++ b/DyresBuffReminders/DyresBuffReminders.toc
+@@ -1,8 +1,10 @@
+ ## Interface: 16001, 11509
+ ## Title: Dyre's Buff Reminders
+ ## Notes: Reminds you of your class buffs, chimes before your cooldowns are ready, and shows and sounds your procs, in WoW Forever
++## Notes-zhCN: 提醒你的职业增益，在冷却就绪前响铃，并显示和播放触发效果的提示（汉化增强版）
+ ## Author: Dyre
+ ## Version: 1.29.0
++## X-DBR-Fork: 1.29.0-fork.1
+ ## IconTexture: Interface\Icons\Spell_Holy_WordFortitude
+ ## Category: Buffs & Debuffs
+ ## Dependencies: DyresToolkit
+@@ -10,6 +12,7 @@
+ ## Group: DyresToolkit
+ ## SavedVariablesPerCharacter: DyresBuffRemindersDB
+ 
++Locales.lua
+ Commands.lua
+ Core.lua
+ Buffs.lua
+diff --git a/DyresBuffReminders/Locales.lua b/DyresBuffReminders/Locales.lua
+new file mode 100644
+index 0000000..e455076
+--- /dev/null
++++ b/DyresBuffReminders/Locales.lua
+@@ -0,0 +1,535 @@
++local _, DBR = ...
++
++-- zhCN text for Dyre's Buff Reminders. Strings are looked up by their English
++-- text (a miss falls back to English, as DDT's and WTF's tables do), so only
++-- user-visible text goes through DBR.T: labels, tooltips, headings, and chat
++-- messages. Slash commands, saved keys, debug output, and the brand names
++-- stay as they are.
++
++local zhText = {
++    ["Which side of your character the arc sits on."] = "选择弧线显示在角色哪一侧。",
++    ["A bar you can snap to other frames, or an arc beside your character."] = "选择可吸附到其他框体的条形，或角色身旁的弧形。",
++    ["Pet Taunt Warning"] = "宠物嘲讽提醒",
++    ["The notes played for each stack."] = "选择每层播放的音阶。",
++    ["Play a rising note each time you gain an Arcane Blast stack."] = "奥术冲击每增加一层，音调升高一级。",
++    ["The count that turns the cells green; past it they turn red."] = "达到此数值时变绿，超过时变红。",
++    ["How solid it is."] = "调整不透明度。",
++    ["Its size as a bar; an arc uses Arc size."] = "调整条形大小，弧形请调整弧线大小。",
++    ["Show your combo points as a row of cells: blue under your target, green at it, red above it."] = "用色块显示连击点，低于目标为蓝色，达到为绿色，超过为红色。",
++    ["Show your Arcane Blast stacks as a row of cells: blue under your target, green at it, red above it."] = "用色块显示奥术冲击层数，低于目标为蓝色，达到为绿色，超过为红色。",
++    ["The sound to play; Text to Speech says \"Soulstone ending\"."] = "选择提醒音效。文字转语音会读出“灵魂石即将失效”。",
++    ["Show an icon while your weapon has no sharpening stone or weightstone and you carry one or can make one."] = "武器未使用磨刀石或平衡石，且你携带或可以制作时显示图标。",
++    ["Show the ammo and reagents you have left, and the food, oil, and stones you're missing."] = "显示剩余弹药和施法材料，并提示缺少的食物增益、武器油和磨石。",
++    ["Show the bar all the time, or only while no aspect is up; a fight that starts with Cheetah or Pack up shows it too."] = "始终显示，或仅在缺少守护时显示。开启猎豹或豹群守护进入战斗时也会显示。",
++    ["Your weapon has no stone on it, and you can make one."] = "武器尚未使用磨石，你可以制作一个。",
++    ["Your weapon has no stone on it, and you carry some."] = "武器尚未使用磨石，背包中已有磨石。",
++    ["Running out."] = "即将耗尽。",
++    ["Well Fed"] = "进食充分",
++    ["Weapon oil"] = "武器油",
++    ["Weapon stone"] = "武器磨石",
++    ["Soulstone ending"] = "灵魂石即将失效",
++    ["1 minute left on your healer."] = "治疗者身上的灵魂石还剩 1 分钟。",
++    ["Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe [watch]."] = "使用 /dbr 打开设置，或输入 /dbr unlock、/dbr lock、/dbr reset、/dbr show <触发名>、/dbr debug、/dbr probe on|off、/dbr sprobe [watch]。",
++    ["Arcane Blast counter"] = "奥术冲击计数器",
++    ["Combo point counter"] = "连击点计数器",
++    ["Low mana warning"] = "低法力值警告",
++    ["Low health warning"] = "低生命值警告",
++    ["Show it on screen"] = "在屏幕上显示",
++    ["Sound when a fight starts"] = "进入战斗时播放声音",
++    ["Warn you while your mana is low, so you can drink before the next fight."] = "法力值过低时提醒你在下次战斗前喝水。",
++    ["How low your mana gets before you are warned."] = "法力值降到此比例时提醒。",
++    ["Warn you while your health is low, so you can heal up before the next fight."] = "生命值过低时提醒你在下次战斗前恢复。",
++    ["Health at or below"] = "生命值不高于",
++    ["How low your health gets before you are warned."] = "生命值降到此比例时提醒。",
++    ["Show an icon while you have no food buff."] = "缺少食物增益时显示图标。",
++    ["Show an icon while your weapon has no oil and you carry a wizard or mana oil."] = "携带巫师之油或法力之油且武器未涂油时显示图标。",
++    ["Warn on screen when your Soulstone on someone has 1 minute left."] = "你给他人绑定的灵魂石还剩 1 分钟时，在屏幕上提醒。",
++    ["Play a sound with the Soulstone warning."] = "灵魂石即将失效时播放声音。",
++    ["Smart group buff"] = "智能团队增益",
++    ["Only with a tank"] = "仅有坦克时",
++    ["Stack target"] = "目标层数",
++    ["Theme"] = "样式",
++    ["Side"] = "位置",
++    ["Sound for each stack"] = "每层播放声音",
++    ["Warn: Soulstone ending"] = "提醒：灵魂石即将失效",
++    ["Low mana"] = "法力值过低",
++    ["Low health"] = "生命值过低",
++    -- Buff labels and their own tooltips (Buffs.lua).
++    ["Arcane Intellect"] = "奥术智慧",
++    ["Armor (Frost, Ice, or Mage Armor)"] = "护甲（霜甲术、冰甲术或法师护甲）",
++    ["Dampen or Amplify Magic"] = "魔法抑制或魔法增效",
++    ["Aspect"] = "守护",
++    ["Pet"] = "宠物",
++    ["Battle Shout"] = "战斗怒吼",
++    ["Demon Armor"] = "恶魔护甲",
++    ["Pet (your demon)"] = "宠物（你的恶魔）",
++    ["Demonic Sacrifice"] = "恶魔牺牲",
++    ["Soul Link"] = "灵魂链接",
++    ["Mark of the Wild"] = "野性印记",
++    ["Thorns"] = "荆棘术",
++    ["Righteous Fury"] = "正义之怒",
++    ["Power Word: Fortitude"] = "真言术：韧",
++    ["Inner Fire"] = "心灵之火",
++    ["Divine Spirit"] = "神圣之灵",
++    ["Shadow Protection"] = "暗影防护",
++    ["Warn: Righteous Fury on when not tanking"] = "提醒：非坦克时开着正义之怒",
++    ["Warn: pet taunt on in a group"] = "提醒：小队中宠物嘲讽已开启",
++    ["Sacrifice a demon to gain more power."] = "牺牲一个恶魔以获得更强的力量。",
++    ["Show an icon while your demon is out and Soul Link is not up; click it to cast it."] =
++        "你的恶魔在场且灵魂链接未生效时显示图标；点击施放。",
++
++    -- Reagent labels (Consumables.lua).
++    ["Arcane Brilliance"] = "奥术光辉",
++    ["Arcane Powder"] = "魔粉",
++    ["Infernal Stone"] = "地狱火石",
++    ["Ritual of Doom"] = "末日仪式",
++    ["Demonic Figurine"] = "恶魔雕像",
++    ["Maple Seed"] = "枫树种子",
++    ["Stranglethorn Seed"] = "荆棘谷种子",
++    ["Ashwood Seed"] = "灰木种子",
++    ["Hornbeam Seed"] = "鹅耳枥种子",
++    ["Ironwood Seed"] = "铁木种子",
++    ["Gift of the Wild"] = "野性赐福",
++    ["Wild Berries"] = "野生浆果",
++    ["Wild Thornroot"] = "野生荆棘根",
++
++    -- Combo point note sets (ProcSpells.lua).
++    ["Bassoon"] = "巴松管",
++    ["Sax"] = "萨克斯",
++    ["Same as Full"] = "与“满点”相同",
++
++    -- Settings page (Options.lua).
++    ["Dyre's Buff Reminders"] = "Dyre's Buff Reminders",
++    ["The AddOn settings page is unavailable on this client. Use /dbr unlock, /dbr lock, and /dbr reset."] =
++        "此客户端无法使用插件设置页。请使用 /dbr unlock、/dbr lock 和 /dbr reset。",
++    ["Your class has no chime spells yet."] = "你的职业暂时没有冷却铃声法术。",
++    ["Enable"] = "启用",
++    ["Sound"] = "音效",
++    ["Procs"] = "触发效果",
++    ["Chimes"] = "冷却铃声",
++    ["Reminders"] = "提醒",
++    ["Cast Chimes"] = "施法铃声",
++    ["Combo Point Chimes"] = "连击点铃声",
++    ["Aspect bar"] = "守护栏",
++    ["Demon bar"] = "恶魔栏",
++    ["Consumables"] = "消耗品",
++    ["Seal timer"] = "圣印计时",
++    ["Warning messages"] = "警告消息",
++    ["Show proc arcs with SpellActivationOverlay"] = "使用 SpellActivationOverlay 时也显示触发效果弧光",
++    ["You also use SpellActivationOverlay, so only the sounds play; tick this to show the arcs too (after a /reload)."] =
++        "你还使用了 SpellActivationOverlay，因此只会播放音效；勾选此项可同时显示弧光（重载后生效）。",
++    ["Shows an arc and plays a chime when a proc makes an important spell or ability ready."] =
++        "触发效果使重要法术或技能可用时，显示弧光并播放铃声。",
++    ["Play a sound just before %s is ready again."] = "%s 即将再次就绪时播放音效。",
++    ["The sound for %s; Text to Speech says what you set under Spoken text."] =
++        "%s 的音效；文字转语音会朗读你在“朗读文本”中设置的内容。",
++    ["Play a sound the moment %s appears on you."] = "%s 出现在你身上时立即播放音效。",
++    ["Play a sound the moment %s becomes usable."] = "%s 变为可用时立即播放音效。",
++    ["Greyed out: %s plays this sound now."] = "已灰显：现在由 %s 播放此音效。",
++    ["The sound for %s."] = "%s 的音效。",
++    ["Play a sound the moment a proc appears on you, such as Clearcasting."] =
++        "触发效果出现在你身上时播放音效，例如节能施法。",
++    [" Install Dyre's Sounds to hear them."] = " 安装 Dyre's Sounds 后才能听到。",
++    ["Play a sound just after you cast %s."] = "施放 %s 后播放音效。",
++    ["Play a sound just after you shift into %s."] = "变形为 %s 后播放音效。",
++    ["The sound for %s; Text to Speech says \"%s\"."] = "%s 的音效；文字转语音会朗读“%s”。",
++    ["Full"] = "满点",
++    ["Spend"] = "消耗",
++    ["Play a note for each combo point you earn, and a sound when you spend them."] =
++        "每获得一个连击点播放一个音符，消耗连击点时播放音效。",
++    ["Play a sound when you reach the most combo points."] = "达到最多连击点时播放音效。",
++    ["Play a sound when you spend your combo points."] = "消耗连击点时播放音效。",
++    ["Only when full"] = "仅满点时",
++    ["Play only Full's sound (and Spend's), not a note for each point."] =
++        "仅播放“满点”的音效（以及“消耗”），不为每个连击点播放音符。",
++    ["Note set"] = "音符组",
++    ["The notes played for each combo point."] = "每个连击点播放的音符。",
++    ["Play a sound just after you cast a travel spell, Charge, and others, or shift into a Druid form."] =
++        "施放旅行法术、冲锋等技能，或变形为德鲁伊形态后播放音效。",
++    ["Spoken text"] = "朗读文本",
++    ["What the voice says when this chime plays."] = "此铃声播放时语音朗读的内容。",
++    ["Plays what the voice will say."] = "试听语音将要朗读的内容。",
++    ["What each chime says when its sound is Text to Speech. Press Enter to keep an edit, Escape to undo it. "
++        .. "Leave it empty to hear the spell's name and \"ready\"."] =
++        "当铃声的音效为文字转语音时，每个铃声朗读的内容。按回车保存修改，按 Esc 撤销。留空则朗读法术名和“就绪”。",
++    ["Play"] = "播放",
++    ["Edit"] = "编辑",
++    ["Choose what Text to Speech says for each chime."] = "选择每个铃声由文字转语音朗读的内容。",
++    ["Play a sound just before your chosen spells are ready again."] =
++        "你选择的法术即将再次就绪时播放音效。",
++    ["Chime early (seconds)"] = "提前响铃（秒）",
++    ["How long before a cooldown ends the chime plays."] = "冷却结束前多久播放铃声。",
++    ["You can change the spoken text after combat."] = "战斗结束后才能修改朗读文本。",
++    ["Reset size"] = "重置大小",
++    ["Reminder icons"] = "提醒图标",
++    ["Reminder icons: size"] = "提醒图标：大小",
++    ["Reminder icons: opacity"] = "提醒图标：不透明度",
++    ["The size of every reminder icon."] = "所有提醒图标的大小。",
++    ["How solid every reminder icon is."] = "所有提醒图标的不透明度。",
++    ["Put every reminder icon back to its default size."] = "把所有提醒图标恢复为默认大小。",
++    ["Aspect reminder: size"] = "守护提醒：大小",
++    ["Aspect reminder: opacity"] = "守护提醒：不透明度",
++    ["Seal timer: size"] = "圣印计时：大小",
++    ["Seal timer: opacity"] = "圣印计时：不透明度",
++    ["Warning messages: size"] = "警告消息：大小",
++    ["When the Aspect reminder shows: Normal (no aspect up, or Cheetah or Pack in combat), "
++        .. "Speed-Running (Cheetah is fine in combat), or Disabled."] =
++        "守护提醒的显示时机：普通（未开守护，或战斗中开着猎豹/豹群）、速跑（战斗中允许猎豹守护）或禁用。",
++    ["Sound at combat start"] = "进入战斗时音效",
++    ["Play a sound when combat starts with no aspect up, or with Cheetah or Pack up."] =
++        "进入战斗时没有守护，或开着猎豹/豹群守护时播放音效。",
++    ["The sound at combat start; Text to Speech says which aspect is up."] =
++        "进入战斗时的音效；文字转语音会朗读当前守护。",
++    ["Show a bar with a button for each aspect you know; click one to swap to it."] =
++        "显示守护栏，每个已学会的守护一个按钮；点击即可切换。",
++    ["Lay the aspect buttons out in a row or a column."] = "守护按钮横向排成一行或纵向排成一列。",
++    ["Lay the demon buttons out in a row or a column."] = "恶魔按钮横向排成一行或纵向排成一列。",
++    ["Stack the buttons top to bottom instead of left to right."] = "按钮自上而下排列，而不是从左到右。",
++    ["Aspect bar: size"] = "守护栏：大小",
++    ["Aspect bar: opacity"] = "守护栏：不透明度",
++    ["Demon bar: size"] = "恶魔栏：大小",
++    ["Demon bar: opacity"] = "恶魔栏：不透明度",
++    ["Drain Life flash"] = "吸取生命闪烁",
++    ["Flash the Drain Life icon while you channel it with your health high."] =
++        "引导吸取生命且生命值较高时，让吸取生命图标闪烁。",
++    ["Health at or above"] = "生命值不低于",
++    ["The flash shows only while your health is at or above this."] = "仅当生命值不低于此值时显示闪烁。",
++    ["Only when mana is low"] = "仅在法力低时",
++    ["Flash only while your mana is also low."] = "仅在法力也较低时闪烁。",
++    ["Mana at or below"] = "法力不高于",
++    ["The flash shows only while your mana is at or below this."] = "仅当法力不高于此值时显示闪烁。",
++    ["Drain Life flash: size"] = "吸取生命闪烁：大小",
++    ["Drain Life flash: opacity"] = "吸取生命闪烁：不透明度",
++    ["Show how many of %s's reagent you carry (%s)."] = "显示你携带的%s材料数量（%s）。",
++    ["Warn at"] = "警告阈值",
++    ["The %s reagent count that turns red and pulses."] = "%s材料数量低于此值时变红并闪烁。",
++    ["Show how much ammo or reagents you have left."] = "显示剩余弹药或材料数量。",
++    ["Ammo"] = "弹药",
++    ["Show your equipped arrows or bullets and how many are left."] = "显示已装备的箭或子弹及其剩余数量。",
++    ["The ammo count that turns red and pulses."] = "弹药数量低于此值时变红并闪烁。",
++    ["Consumables: size"] = "消耗品：大小",
++    ["Consumables: opacity"] = "消耗品：不透明度",
++    ["Remind before it runs out (sec)"] = "结束前提醒（秒）",
++    ["Show %s's icon this many seconds before it runs out."] = "在%s结束前这么多秒显示其图标。",
++    ["Remind before a buff runs out"] = "增益结束前提醒",
++    ["Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes)."] =
++        "剩余时间占比低于此值时提醒（30 分钟增益的 10% 即 3 分钟）。",
++    ["Visibility when not needed"] = "不需要时的可见度",
++    ["How visible a buff with \"Show only when needed\" is while it is up; 0% hides it."] =
++        "开启“仅在需要时显示”的增益在其生效期间的可见度；0% 表示隐藏。",
++    ["Missing buff"] = "缺少增益",
++    ["How a reminder shows that its buff is gone: Glow or Red border."] =
++        "增益消失时提醒的显示方式：发光或红色边框。",
++    ["Show an icon for each of your buffs while it is missing or about to run out."] =
++        "你的增益缺失或即将结束时，为它显示图标。",
++    ["%s: also your group"] = "%s：也包括你的小队",
++    ["Show only when needed"] = "仅在需要时显示",
++    ["Show %s's icon in full only while it is missing or about to run out."] =
++        "仅在%s缺失或即将结束时完整显示其图标。",
++    ["Show only in combat"] = "仅在战斗中显示",
++    ["Show %s only in combat."] = "仅在战斗中显示%s。",
++    ["Always show %s"] = "始终显示%s",
++    ["Show %s even when you are not tanking."] = "即使你不是坦克也显示%s。",
++    ["Show your seal and its time left; in combat with none up, click it to cast your last seal."] =
++        "显示你的圣印及剩余时间；战斗中未开圣印时，点击施放上一个圣印。",
++    ["Warn on screen while Righteous Fury is on in a group where you are not the tank."] =
++        "在小队中你不是坦克却开着正义之怒时，在屏幕上警告。",
++    ["Warn on screen while your pet's taunt is on autocast in a group where you are not the tank."] =
++        "在小队中你不是坦克却让宠物自动施放嘲讽时，在屏幕上警告。",
++    ["Greyed out: %s gives this warning now."] = "已灰显：现在由 %s 发出此警告。",
++    ["The settings open out of combat. Type /dbr again when the fight is over."] =
++        "设置只能在战斗外打开。战斗结束后再输入 /dbr。",
++
++    -- Commands, login, and diagnostics (Core.lua, Commands.lua).
++    ["  Ready. Type /dbr to open the settings."] = "  就绪。输入 /dbr 打开设置。",
++    ["Dyre's Buff Reminders needs Dyre's Toolkit 2.0 or later: install or update it from CurseForge. "
++        .. "DBR stays off until then."] =
++        "Dyre's Buff Reminders 需要 Dyre's Toolkit 2.0 或更高版本：请从 CurseForge 安装或更新。在此之前 DBR 不会启用。",
++    ["AddOn files are from different versions (missing Buffs.lua, Seals.lua, ChimeSpells.lua, or ProcSpells.lua). "
++        .. "Reinstall every Dyre's Buff Reminders file, then restart the client."] =
++        "插件文件版本不一致（缺少 Buffs.lua、Seals.lua、ChimeSpells.lua 或 ProcSpells.lua）。请重新安装 Dyre's Buff Reminders 的所有文件，然后重启客户端。",
++    ["AddOn files are from different versions (missing %s). Reinstall every Dyre's Buff Reminders file, "
++        .. "then restart the client."] =
++        "插件文件版本不一致（缺少 %s）。请重新安装 Dyre's Buff Reminders 的所有文件，然后重启客户端。",
++    ["This client lacks %s, which the buff reminders need. DBR stays off."] =
++        "此客户端缺少 %s，增益提醒需要它。DBR 不会启用。",
++    ["There are no buff reminders for your class yet."] = "你的职业暂时还没有增益提醒。",
++    ["Another AddOn (%s) also uses %s. Use %s instead."] = "另一个插件（%s）也使用 %s。请改用 %s。",
++    ["DBR's frames move back to their default places after combat."] = "战斗结束后，DBR 框体会移回默认位置。",
++    ["DBR's frames moved back to their default places."] = "DBR 框体已移回默认位置。",
++    ["Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, "
++        .. "/dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, or /dbr probe on|off."] =
++        "使用 /dbr（设置：提醒、消耗品、冷却铃声、触发效果、施法铃声、连击点铃声）、/dbr unlock、/dbr lock、/dbr reset、/dbr show <触发>、/dbr debug，或 /dbr probe on|off。",
++    ["Dyre's Buff Reminders is unavailable. Check the DBR login message."] =
++        "Dyre's Buff Reminders 不可用。请查看 DBR 的登录消息。",
++    ["Your class has no proc arcs to show."] = "你的职业没有可展示的触发弧线。",
++    ["Showing a proc needs Dyre's Toolkit 2.24.0 or later."] = "展示触发效果需要 Dyre's Toolkit 2.24.0 或更高版本。",
++    ["Proc preview off."] = "已关闭触发预览。",
++    ["No proc called \"%s\". Yours: %s."] = "没有名为“%s”的触发。你的触发：%s。",
++    ["%s is on screen. Type /dbr show to hide it; a fight hides it too."] =
++        "%s 已显示在屏幕上。输入 /dbr show 可隐藏；进入战斗也会隐藏。",
++    ["Not in combat."] = "战斗中无法显示。",
++    ["probe on"] = "probe on",
++    ["probe off"] = "probe off",
++
++    -- Reminders at runtime.
++    ["About to run out"] = "即将结束",
++    ["Red border"] = "红色边框",
++    ["Show only when needed"] = "仅在需要时显示",
++    ["Opacity in combat"] = "战斗内不透明度",
++    ["Mage Tools Forever"] = "Mage Tools Forever",
++    ["Warlock Tools Forever"] = "Warlock Tools Forever",
++    ["Copied your buff reminder settings from %s. Change them here, under Dyre's Buff Reminders."] =
++        "已从 %s 复制你的增益提醒设置。请在此处的 Dyre's Buff Reminders 下修改。",
++    ["Drag to move the demon bar."] = "拖动以移动恶魔栏。",
++    ["You sacrificed this demon; summoning it again ends Demonic Sacrifice."] =
++        "你牺牲了这个恶魔；再次召唤它会结束恶魔牺牲。",
++    ["You summoned this demon last."] = "你上次召唤的就是这个恶魔。",
++    ["Drag to move it."] = "拖动以移动。",
++    ["Missing: %s"] = "缺少：%s",
++    ["Running out: %s"] = "即将结束：%s",
++    ["(leaves your form first)"] = "（会先取消你的形态）",
++    ["It recasts the %s you used last. Cast a different %s to change it."] =
++        "它会重新施放你上次使用的%s。施放其他%s即可更改。",
++    ["No aspect is up."] = "没有开启守护。",
++    ["%s is up: a problem in combat."] = "%s 已开启：战斗中会有问题。",
++    ["Righteous Fury"] = "正义之怒",
++    ["%s is on"] = "%s 已开启",
++    ["You're not the tank. Turn it off."] = "你不是坦克。请关闭它。",
++    ["Pet taunt on"] = "宠物嘲讽已开启",
++    ["Your pet's taunt"] = "你宠物的嘲讽",
++    ["%s is on autocast in a group. Turn it off."] = "%s 在小队中自动施放。请关闭它。",
++    ["%s and %s are on autocast in a group. Turn it off."] = "%s 和 %s 在小队中自动施放。请关闭它们。",
++    ["found(id=%s left=%s dur=%s)"] = "found(id=%s left=%s dur=%s)",
++
++    -- Procs and chimes at runtime.
++    ["Idées claires"] = "Idées claires",
++    ["Copied your Nightfall sound setting from Warlock Tools Forever."] =
++        "已从 Warlock Tools Forever 复制你的夜幕音效设置。",
++    ["Copied your proc arcs and sounds from Dyre's Shields Up."] =
++        "已从 Dyre's Shields Up 复制你的触发弧光与音效设置。",
++    ["SpellActivationOverlay is loaded, so Dyre's proc arcs stay off; their sounds still play. "
++        .. "To show both, turn on \"Show proc arcs with SpellActivationOverlay\" in /dbr (after a /reload)."] =
++        "已加载 SpellActivationOverlay，因此 Dyre 的触发弧光保持关闭；音效仍会播放。若要同时显示，请在 /dbr 中开启“使用 SpellActivationOverlay 时也显示触发效果弧光”（重载后生效）。",
++    [" also plays the Nightfall sound, so you may hear it twice. Turn off its Nightfall sound, or update it: "
++        .. "get it from CurseForge."] =
++        " 也会播放夜幕音效，因此你可能听到两次。请关闭它的夜幕音效，或从 CurseForge 更新它。",
++    ["Get it from CurseForge."] = "请从 CurseForge 获取。",
++    ["Install Dyre's Sounds to hear the cooldown chimes and proc sounds. Without it, DBR still times "
++        .. "the chimes but plays nothing; the buff reminders work as usual."] =
++        "安装 Dyre's Sounds 才能听到冷却铃声和触发音效。未安装时 DBR 仍会计算铃声时间但不会发声；增益提醒照常工作。",
++    ["Update Dyre's Sounds to hear the cooldown chimes and proc sounds. This version is too old for DBR, "
++        .. "so it plays nothing."] =
++        "更新 Dyre's Sounds 才能听到冷却铃声和触发音效。当前版本对 DBR 来说太旧，因此不会发声。",
++    ["%s is now part of Dyre's Buff Reminders. Remove its AddOn folder (DyresCooldownChimes); until then it "
++        .. "plays your chimes and DBR plays none."] =
++        "%s 现已并入 Dyre's Buff Reminders。请删除它的插件文件夹（DyresCooldownChimes）；在此之前它会播放你的铃声，DBR 不会播放。",
++    ["%s also plays cooldown chimes, so you may hear some twice. Turn off its Cooldown chimes until its "
++        .. "next update."] =
++        "%s 也会播放冷却铃声，因此有些声音可能重复。请在其下次更新前关闭它的“冷却铃声”。",
++    ["Copied your chime settings from %s. Change them here, under Dyre's Buff Reminders."] =
++        "已从 %s 复制你的铃声设置。请在此处的 Dyre's Buff Reminders 下修改。",
++
++    -- Consumables at runtime.
++    ["You have ammunition in your inventory. Remember to equip your ammo."] =
++        "你的背包里有弹药。记得装备弹药。",
++    ["You do not have ammunition in your inventory. Remember to equip your ammo."] =
++        "你的背包里没有弹药。记得准备并装备弹药。",
++    ["Drag to move the Consumables bar."] = "拖动以移动消耗品栏。",
++    ["%s left; warns at %s."] = "剩余 %s；低于 %s 时警告。",
++    ["For %s (Rank %s)."] = "用于%s（等级 %s）。",
++    ["(not cached)"] = "（未缓存）",
++    ["(not cached, loading)"] = "（未缓存，加载中）",
++
++    -- Seals and aspects at runtime.
++    ["Seal of"] = "圣印：",
++    ["the Crusader"] = "十字军",
++    ["No seal"] = "无圣印",
++    ["Click: %s"] = "点击：%s",
++    ["Drag to move it."] = "拖动以移动。",
++    ["The seal timer stays off: this client lacks Blizzard's aura container and aura reads."] =
++        "圣印计时不会启用：此客户端缺少暴雪的光环容器和光环读取接口。",
++    ["Drag to move the aspect bar."] = "拖动以移动守护栏。",
++    ["It is up now."] = "当前已开启。",
++    ["Click: cast %s. A click never turns an aspect off."] = "点击：施放%s。点击不会关闭守护。",
++    ["Drag to move the aspect bar."] = "拖动以移动守护栏。",
++
++    -- Aura engine.
++    ["This client lacks Blizzard's aura container and aura reads, so the buff reminders stay off."] =
++        "此客户端缺少暴雪的光环容器和光环读取接口，因此增益提醒不会启用。",
++
++    -- Settings and runtime strings added with 1.17.0's full localization.
++    [" and "] = "和",
++    [" reagent"] = "材料",
++    ["you"] = "你",
++    ["on %s"] = "（目标：%s）",
++    ["%s: on %s"] = "%s：监视 %s",
++    ["Click: %s."] = "点击：%s。",
++    ["Click: %s%s%s."] = "点击：%s%s%s。",
++    ["%s ready"] = "%s已就绪",
++    ["%s is up"] = "%s已开启",
++    ["No aspect up"] = "没有守护",
++    ["Normal"] = "普通",
++    ["Speed-Running"] = "赶路模式",
++    ["Disabled"] = "禁用",
++    ["Glow"] = "发光",
++    ["Demon"] = "恶魔",
++    ["Vertical"] = "纵向",
++    ["Spent"] = "已消耗",
++    ["Point"] = "连击点",
++    ["Running low."] = "数量偏低。",
++    ["Bullets"] = "子弹",
++    ["Arrows"] = "箭矢",
++    ["party or raid member who uses mana"] = "使用法力的小队或团队成员",
++    ["party or raid member"] = "小队或团队成员",
++    ["Your proc arc choice applies after a /reload."] = "触发弧光设置将在 /reload 后生效。",
++    ["Copied your chime settings from %s."] = "已从 %s 复制你的铃声设置。",
++
++    -- Proc and cast labels, tooltips, and speech.
++    ["Clearcasting|mage"] = "节能施法",
++    ["Clearcasting|shaman"] = "节能施法",
++    ["Clearcasting|druid"] = "清晰预兆",
++    ["Nature's Grace"] = "自然之赐",
++    ["Flurry"] = "乱舞",
++    ["Overpower"] = "压制",
++    ["Revenge"] = "复仇",
++    ["Mongoose Bite"] = "猫鼬撕咬",
++    ["Counterattack"] = "反击",
++    ["Riposte"] = "还击",
++    ["Quick Shots"] = "快速射击",
++    ["Quick Strikes"] = "快速打击",
++    ["Your ranged attacks are 30% faster."] = "你的远程攻击速度提高 30%。",
++    ["Your melee attacks are 30% faster."] = "你的近战攻击速度提高 30%。",
++    ["Deadly Aspects: your ranged attacks are 30% faster."] = "致命守护：你的远程攻击速度提高 30%。",
++    ["Deadly Aspects: your melee attacks are 30% faster."] = "致命守护：你的近战攻击速度提高 30%。",
++    ["Missile Barrage"] = "飞弹速射",
++    ["Fingers of Frost"] = "寒冰指",
++    ["Nightfall"] = "夜幕",
++    ["Decimation"] = "毁灭",
++    ["Arcane Concentration: your next damage spell costs no mana."] =
++        "奥术专注：你的下一个伤害法术不消耗法力。",
++    ["Elemental Focus: your next damage spell costs no mana."] =
++        "元素专注：你的下一个伤害法术不消耗法力。",
++    ["Omen of Clarity: your next damage or healing spell or offensive ability costs nothing."] =
++        "清晰预兆：你的下一个伤害或治疗法术、或进攻技能不消耗资源。",
++    ["Nightfall gives you Shadow Trance: your next Shadow Bolt is instant."] =
++        "夜幕使你获得暗影冥思：你的下一个暗影箭瞬发。",
++    ["Your next damage spell costs no mana."] = "你的下一个伤害法术不消耗法力。",
++    ["Your next damage or healing spell or offensive ability costs nothing."] =
++        "你的下一个伤害或治疗法术或进攻技能不消耗资源。",
++    ["Your next spell casts faster."] = "你的下一个法术施法更快。",
++    ["Your next three swings are faster."] = "你的接下来三次挥击更快。",
++    ["Shadow Trance: your next Shadow Bolt is instant."] = "暗影冥思：你的下一个暗影箭瞬发。",
++    ["Soul Fire casts faster and costs no Soul Shard for 10 seconds."] =
++        "灵魂之火施法更快，并在 10 秒内不消耗灵魂碎片。",
++    ["After your target dodges; dimmed while you lack the rage."] = "目标闪避后可用；怒气不足时变暗。",
++    ["After your target dodges; dimmed while you lack the mana."] = "目标闪避后可用；法力不足时变暗。",
++    ["After you parry; dimmed while you lack the mana."] = "招架后可用；法力不足时变暗。",
++    ["After you parry; dimmed while you lack the energy."] = "招架后可用；能量不足时变暗。",
++    ["After you block, dodge, or parry; dimmed while you lack the rage."] =
++        "格挡、闪避或招架后可用；怒气不足时变暗。",
++    ["The %s look is on screen. Type /dbr show to hide it; a fight hides it too."] =
++        "%s外观已显示在屏幕上。输入 /dbr show 隐藏；进入战斗也会隐藏。",
++    [" Looks: %s."] = " 外观：%s。",
++    ["Arcane"] = "奥术",
++    ["Fire"] = "火焰",
++    ["Frost"] = "冰霜",
++    ["Shadow"] = "暗影",
++    ["Steel"] = "钢铁",
++    ["Nature"] = "自然",
++    ["\n\nA macro that catches it, also during a cast:\n"] = "\n\n可在施法途中抓住它的宏：\n",
++    ["\n\nWith two charges up, both arcs show; when you use one, the right arc goes."] =
++        "\n\n两层充能都在时两侧弧光都会显示；用掉一层后右侧弧光消失。",
++    ["Arcane Missiles"] = "奥术飞弹",
++    ["Travel Form"] = "旅行形态",
++    ["Bear Form (and Dire Bear)"] = "熊形态（及巨熊形态）",
++    ["Cat Form"] = "猫形态",
++    ["Aquatic Form"] = "水栖形态",
++    ["Moonkin Form"] = "枭兽形态",
++    ["Dash"] = "急奔",
++    ["Feral Charge"] = "野性冲锋",
++    ["Enrage"] = "激怒",
++    ["Demoralizing Roar"] = "挫志咆哮",
++    ["Challenging Roar"] = "挑战咆哮",
++    ["Bash"] = "重击",
++    ["Frenzied Regeneration"] = "狂暴回复",
++    ["Aspect of the Cheetah"] = "猎豹守护",
++    ["Aspect of the Pack"] = "豹群守护",
++    ["Sprint"] = "疾跑",
++    ["Charge"] = "冲锋",
++    ["Intercept"] = "拦截",
++    ["Execute"] = "斩杀",
++    ["Whirlwind"] = "旋风斩",
++    ["Demoralizing Shout"] = "挫志怒吼",
++    ["Challenging Shout"] = "挑战怒吼",
++    ["Intimidating Shout"] = "破胆怒吼",
++    ["Taunt"] = "嘲讽",
++    ["Rend"] = "撕裂",
++    ["Intervene"] = "援护",
++    ["Commanding Shout"] = "命令怒吼",
++    ["Victory Rush"] = "胜利冲锋",
++    ["Meep meep"] = "哔哔",
++    ["Rawr"] = "嗷",
++    ["Meow"] = "喵",
++    ["Splash"] = "哗啦",
++    ["Hoot hoot"] = "咕咕",
++
++    -- Reagents and reminder tooltips at runtime.
++    ["Inferno"] = "地狱火",
++    ["Rebirth"] = "复生",
++    ["Also remind you when a %s lacks %s."] = "当%s缺少%s时也会提醒你。",
++    ["Show an icon while %s is missing or about to run out; click it to cast it."] =
++        "%s缺失或即将结束时显示图标；点击即可施放。",
++    ["Show an icon while %s is missing on you, or on your group's tank; click it to cast it."] =
++        "当%s在你身上或小队坦克身上缺失时显示图标；点击即可施放。",
++    ["Stack the demon buttons top to bottom instead of left to right."] =
++        "恶魔按钮自上而下排列，而不是从左到右。",
++
++    -- Added with 1.19.0: aspect bar Show row, Consumables Only when low, Imp Fire Shield.
++    ["Show the bar all the time, or only while no aspect is up. In combat it always shows."] =
++        "始终显示守护栏，或仅在没有守护时显示。战斗中始终显示。",
++    ["Only when no aspect is up"] = "仅在没有守护时",
++    ["Show"] = "显示",
++    ["Always"] = "始终",
++    ["When missing"] = "缺失时",
++    ["Only when low"] = "仅数量低时",
++    ["Show an icon only when you are down to its Warn at or fewer."] =
++        "仅在数量降至警告值或更低时显示图标。",
++    ["Fire Shield"] = "火焰之盾",
++}
++
++local chinese = GetLocale() == "zhCN"
++function DBR.T(text, context)
++    if not chinese then return text end
++    if type(text) ~= "string" or text == "" then
++        return text
++    end
++    if type(context) == "string" then
++        local keyed = zhText[text .. "|" .. context]
++        if keyed then
++            return keyed
++        end
++    end
++    return zhText[text] or text
++end
++
++-- A spell's name as this client spells it (zhCN here), else the English label
++-- the data gives. Chime, cast, and proc names are client spells, so their
++-- official name wins; buff reminders keep their own label (some cover several
++-- spells) and are translated in zhText above.
++function DBR.EntryName(entry)
++    if type(entry) ~= "table" then
++        return DBR.T(tostring(entry or ""))
++    end
++    local id = entry.spell or entry.reactive
++    if type(id) ~= "number" and type(entry.spells) == "table" then
++        id = entry.spells[1]
++    end
++    if type(id) == "number" and type(C_Spell) == "table" and type(C_Spell.GetSpellName) == "function" then
++        local name = C_Spell.GetSpellName(id)
++        if type(name) == "string" and name ~= "" and not (issecretvalue and issecretvalue(name)) then
++            return name
++        end
++    end
++    return DBR.T(entry.label or "")
++end
+diff --git a/upstream/DyresBuffReminders/LowWarnings.lua b/DyresBuffReminders/LowWarnings.lua
+index 4eafc14..7871a87 100644
+--- a/upstream/DyresBuffReminders/LowWarnings.lua
++++ b/DyresBuffReminders/LowWarnings.lua
+@@ -35,11 +35,11 @@ local addonName, DBR = ...
+ DBR.LOW_MANA_MIN, DBR.LOW_MANA_MAX, DBR.LOW_MANA_STEP = 5, 90, 1
+ DBR.DEFAULT_LOW_MANA = 33
+ DBR.DEFAULT_LOW_MANA_SOUND = "voice"
+-DBR.LOW_MANA_TEXT = "Low mana"
++DBR.LOW_MANA_TEXT = DBR.T("Low mana")
+ DBR.LOW_HEALTH_MIN, DBR.LOW_HEALTH_MAX, DBR.LOW_HEALTH_STEP = 5, 90, 1
+ DBR.DEFAULT_LOW_HEALTH = 30
+ DBR.DEFAULT_LOW_HEALTH_SOUND = "voice"
+-DBR.LOW_HEALTH_TEXT = "Low health"
++DBR.LOW_HEALTH_TEXT = DBR.T("Low health")
+ -- A fight that starts this soon after the last start that asked for the sound
+ -- is the same one (dropping in and out of combat): no second sound.
+ DBR.LOW_MANA_SOUND_GAP = 10
+@@ -285,7 +285,7 @@ function DBR.LowManaReadable()
+ end
+ 
+ local lowMana = NewWarning({
+-    key = "lowMana", title = "Low mana warning", text = DBR.LOW_MANA_TEXT, color = {0.35, 0.7, 1},
++    key = "lowMana", title = DBR.T("Low mana warning"), text = DBR.LOW_MANA_TEXT, color = {0.35, 0.7, 1},
+     -- Between the Drain Life flash (190) and the warning messages (300).
+     point = {point = "CENTER", relativePoint = "CENTER", x = 0, y = 245},
+     frameName = "DyresBuffRemindersLowMana", valueEvents = {"UNIT_POWER_UPDATE", "UNIT_MAXPOWER"},
+@@ -321,7 +321,7 @@ function DBR.LowHealthReadable()
+ end
+ 
+ local lowHealth = NewWarning({
+-    key = "lowHealth", title = "Low health warning", text = DBR.LOW_HEALTH_TEXT, color = {1, 0.25, 0.2},
++    key = "lowHealth", title = DBR.T("Low health warning"), text = DBR.LOW_HEALTH_TEXT, color = {1, 0.25, 0.2},
+     -- Just under the low mana warning, so both fit. It shares a place with
+     -- the Drain Life flash, which shows only at high health.
+     point = {point = "CENTER", relativePoint = "CENTER", x = 0, y = 209},
+diff --git a/upstream/DyresBuffReminders/Options.lua b/DyresBuffReminders/Options.lua
+index 304e404..b38a5d7 100644
+--- a/upstream/DyresBuffReminders/Options.lua
++++ b/DyresBuffReminders/Options.lua
+@@ -6,15 +6,15 @@ local addonName, DBR = ...
+ -- opacity (the toolkit's sliders), then the cooldown chimes (author-approved:
+ -- Dyre's Cooldown Chimes merged into DBR, with its own switch) and the proc
+ -- sounds. Only your class's buffs and spells show.
+-local TITLE = "Dyre's Buff Reminders"
+-local UNAVAILABLE = "The AddOn settings page is unavailable on this client. Use /dbr unlock, /dbr lock, "
+-    .. "and /dbr reset."
++local TITLE = DBR.T("Dyre's Buff Reminders")
++local UNAVAILABLE = DBR.T("The AddOn settings page is unavailable on this client. Use /dbr unlock, /dbr lock, "
++    .. "and /dbr reset.")
+ 
+ local REQUIRED_SETTINGS = {
+     "RegisterProxySetting", "CreateCheckbox", "CreateSlider", "CreateSliderOptions", "OpenToCategory",
+ }
+ 
+-local NO_CHIME_SPELLS = "Your class has no chime spells yet."
++local NO_CHIME_SPELLS = DBR.T("Your class has no chime spells yet.")
+ 
+ local category, layout
+ -- The page being built: its context (Dyre's Toolkit 2.17.0's settings
+@@ -84,7 +84,7 @@ local function MasterLabel(name, tooltip)
+     if Part() == "master" then
+         return name, tooltip
+     end
+-    return "Enable", tooltip
++    return DBR.T("Enable"), tooltip
+ end
+ 
+ -- A section's filter (the host's, as given): nil shows every row of the
+@@ -257,8 +257,9 @@ end
+ 
+ local function AddChime(chime, library, chimesSwitch)
+     local variable = "DBR_CHIME_" .. chime.key:upper()
+-    local tooltip = "Play a sound just before " .. chime.label .. " is ready again."
+-    local setting = Register(variable, Settings.VarType.Boolean, chime.label,
++    local name = DBR.EntryName(chime)
++    local tooltip = DBR.T("Play a sound just before %s is ready again."):format(name)
++    local setting = Register(variable, Settings.VarType.Boolean, name,
+         chime.on,
+         function() return DBR.db.chimes.spells[chime.key] end,
+         function(value) DBR.db.chimes.spells[chime.key] = value == true end)
+@@ -268,7 +269,7 @@ local function AddChime(chime, library, chimesSwitch)
+             {"DBR_CHIMES_ENABLED"})
+         return
+     end
+-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
++    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
+         chime.sound or DBR.DEFAULT_CHIME_SOUND,
+         function() return DBR.db.chimes.sounds[chime.key] end,
+         function(value)
+@@ -279,10 +280,11 @@ local function AddChime(chime, library, chimesSwitch)
+                 DBR.RefreshSpokenText()
+             end
+         end)
+-    local soundTooltip = "The sound for " .. chime.label .. "; Text to Speech says what you set under Spoken text."
++    local soundTooltip = DBR.T("The sound for %s; Text to Speech says what you set under Spoken text.")
++        :format(name)
+     if HasCheckboxDropdown(library) then
+-        local row = CreateSettingsCheckboxDropdownInitializer(setting, chime.label, tooltip, sound,
+-            library.Choices(), "Sound", soundTooltip)
++        local row = CreateSettingsCheckboxDropdownInitializer(setting, name, tooltip, sound,
++            library.Choices(), DBR.T("Sound"), soundTooltip)
+         layout:AddInitializer(row)
+         library.SetupCheckboxMenu(row)
+         GreyUntilKnown(row, chime)
+@@ -301,11 +303,12 @@ end
+ -- an older Dyre's Sounds or client. The settings and saved keys are the same.
+ local function AddProc(proc, library, procsSwitch)
+     local variable = "DBR_PROC_" .. proc.key:upper()
+-    local tooltip = "Play a sound the moment " .. (proc.buff or "") .. " appears on you."
++    local name = DBR.EntryName(proc)
++    local tooltip = DBR.T("Play a sound the moment %s appears on you."):format(name)
+     -- A reactive ability: DBR plays it, so any sound.
+     local filter = "aura"
+     if proc.reactive then
+-            tooltip = "Play a sound the moment " .. proc.label .. " becomes usable."
++            tooltip = DBR.T("Play a sound the moment %s becomes usable."):format(name)
+         filter = nil
+     end
+     -- Another Dyre's AddOn can play it with its proc arcs (Toolkit 2.11.0's
+@@ -318,7 +321,8 @@ local function AddProc(proc, library, procsSwitch)
+         tooltip = function()
+             local owner = DBR.ProcOwner(proc)
+             if owner then
+-                return plain .. "\n\nGreyed out: " .. DBR.ProcOwnerTitle(owner) .. " plays this sound now."
++                return plain .. "\n\n" .. DBR.T("Greyed out: %s plays this sound now.")
++                    :format(DBR.ProcOwnerTitle(owner))
+             end
+             return plain
+         end
+@@ -329,7 +333,7 @@ local function AddProc(proc, library, procsSwitch)
+         end
+         return row
+     end
+-    local setting = Register(variable, Settings.VarType.Boolean, proc.label, proc.on,
++    local setting = Register(variable, Settings.VarType.Boolean, name, proc.on,
+         function() return DBR.db.procs.spells[proc.key] end,
+         function(value)
+             DBR.db.procs.spells[proc.key] = value == true
+@@ -340,7 +344,7 @@ local function AddProc(proc, library, procsSwitch)
+         Nest(Live(Settings.CreateCheckbox(category, setting, tooltip)), procsSwitch, ProcsOn, {"DBR_PROCS_ENABLED"})
+         return
+     end
+-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
++    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
+         proc.sound or DBR.DEFAULT_PROC_SOUND,
+         function() return DBR.db.procs.sounds[proc.key] end,
+         function(value)
+@@ -351,10 +355,10 @@ local function AddProc(proc, library, procsSwitch)
+                 DBR.PreviewProc(proc.key)
+             end
+         end)
+-    local soundTooltip = "The sound for " .. proc.label .. "."
++    local soundTooltip = DBR.T("The sound for %s."):format(name)
+     if HasCheckboxDropdown(library) then
+-        local row = CreateSettingsCheckboxDropdownInitializer(setting, proc.label, tooltip, sound,
+-            library.Choices(filter), "Sound", soundTooltip)
++        local row = CreateSettingsCheckboxDropdownInitializer(setting, name, tooltip, sound,
++            library.Choices(filter), DBR.T("Sound"), soundTooltip)
+         layout:AddInitializer(row)
+         library.SetupCheckboxMenu(row, filter)
+         Nest(Live(row), procsSwitch, ProcsOn, {"DBR_PROCS_ENABLED"})
+@@ -372,9 +376,9 @@ end
+ -- then the arcs' size; then, with SpellActivationOverlay loaded, the switch
+ -- to show the arcs beside it (from DSU 1.4; applies after a /reload). While
+ -- the arcs step aside for it, each arc switch is greyed.
+-local SAO_ROW = "Show proc arcs with SpellActivationOverlay"
+-local SAO_TOOLTIP = "You also use SpellActivationOverlay, so only the sounds play; tick this to show the arcs too "
+-    .. "(after a /reload)."
++local SAO_ROW = DBR.T("Show proc arcs with SpellActivationOverlay")
++local SAO_TOOLTIP = DBR.T("You also use SpellActivationOverlay, so only the sounds play; tick this to show the "
++    .. "arcs too (after a /reload).")
+ 
+ -- On a host's page the toolkit's rows need Toolkit settings sections 2
+ -- (AddProcSettings with opts.variable and opts.keys); before it, nothing, so
+@@ -384,7 +388,8 @@ local HOST_PROC_ROWS = 2
+ -- The engine's master switch (Toolkit 2.17.0's AddProcMasterSetting; Dyre,
+ -- 2026-11-27: "Add the Procs master switch"): every arc and sound gives way
+ -- while it is off, each proc's own switches keep their values.
+-local PROC_MASTER_TOOLTIP = "Shows an arc and plays a chime when a proc makes an important spell or ability ready."
++local PROC_MASTER_TOOLTIP = DBR.T("Shows an arc and plays a chime when a proc makes an important spell or "
++    .. "ability ready.")
+ 
+ local function ProcKeys(filter)
+     return type(filter) == "string" and {filter} or type(filter) == "table" and filter or nil
+@@ -416,15 +421,15 @@ local function AddProcCuesSection(filter)
+         if not hasMaster or not AnyProcListed(handle, keys) then
+             return false
+         end
+-        local label, text = MasterLabel("Procs", PROC_MASTER_TOOLTIP)
++        local label, text = MasterLabel(DBR.T("Procs"), PROC_MASTER_TOOLTIP)
+         return toolkit.AddProcMasterSetting(category, layout, handle, {label = label, tooltip = text,
+             variable = Var}) ~= nil
+     end
+     -- The heading on DBR's page; a host names its own section. With the
+     -- master, the toolkit draws it under the heading, shown as the heading is.
+-    local opts = {header = Own() and "Procs" or false, variable = not Own() and Var or nil, keys = keys}
++    local opts = {header = Own() and DBR.T("Procs") or false, variable = not Own() and Var or nil, keys = keys}
+     if Part() == "all" and hasMaster then
+-        opts.master = {label = "Enable", tooltip = PROC_MASTER_TOOLTIP}
++        opts.master = {label = DBR.T("Enable"), tooltip = PROC_MASTER_TOOLTIP}
+     end
+     local rows = DBR.toolkit.AddProcSettings(category, layout, handle, opts)
+     if type(rows) ~= "table" then
+@@ -447,7 +452,7 @@ local function AddProcCuesSection(filter)
+             local wanted = value == true
+             if wanted ~= DBR.db.procsWithSAO then
+                 DBR.db.procsWithSAO = wanted
+-                DBR.Report("Your proc arc choice applies after a /reload.")
++                DBR.Report(DBR.T("Your proc arc choice applies after a /reload."))
+             end
+         end)
+     Settings.CreateCheckbox(category, setting, SAO_TOOLTIP)
+@@ -465,15 +470,15 @@ local function AddProcsSection(filter)
+     end
+     local library = DBR.SoundLibrary()
+     if Own() and Part() == "all" then
+-        Heading("Procs")
++        Heading(DBR.T("Procs"))
+     end
+-    local tooltip = "Play a sound the moment a proc appears on you, such as Clearcasting."
++    local tooltip = DBR.T("Play a sound the moment a proc appears on you, such as Clearcasting.")
+     if not library then
+-            tooltip = tooltip .. " Install Dyre's Sounds to hear them."
++            tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
+     end
+     local procsSwitch
+     if Part() ~= "rest" then
+-        local label, text = MasterLabel("Procs", tooltip)
++        local label, text = MasterLabel(DBR.T("Procs"), tooltip)
+         procsSwitch = Flag("DBR_PROCS_ENABLED", label, "procs", "enabled", true, text, DBR.ApplyProcSounds)
+         if Part() == "master" then
+             return true
+@@ -489,11 +494,12 @@ end
+ -- row, or two with an older Dyre's Sounds or client (as a chime).
+ local function AddCast(cast, library, castsSwitch)
+     local variable = "DBR_CAST_" .. cast.key:upper()
+-    local tooltip = "Play a sound just after you cast " .. cast.label .. "."
++    local name = DBR.EntryName(cast)
++    local tooltip = DBR.T("Play a sound just after you cast %s."):format(name)
+     if cast.form then
+-            tooltip = "Play a sound just after you shift into " .. cast.label .. "."
++            tooltip = DBR.T("Play a sound just after you shift into %s."):format(name)
+     end
+-    local setting = Register(variable, Settings.VarType.Boolean, cast.label, cast.on,
++    local setting = Register(variable, Settings.VarType.Boolean, name, cast.on,
+         function() return DBR.db.casts.spells[cast.key] end,
+         function(value) DBR.db.casts.spells[cast.key] = value == true end)
+     local function CastsOn() return DBR.db.casts.enabled end
+@@ -501,7 +507,7 @@ local function AddCast(cast, library, castsSwitch)
+         Nest(Settings.CreateCheckbox(category, setting, tooltip), castsSwitch, CastsOn)
+         return
+     end
+-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
++    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
+         cast.sound or DBR.DEFAULT_CAST_SOUND,
+         function() return DBR.db.casts.sounds[cast.key] end,
+         function(value)
+@@ -511,11 +517,11 @@ local function AddCast(cast, library, castsSwitch)
+                 DBR.PreviewCast(cast.key)
+             end
+         end)
+-    local soundTooltip = "The sound for " .. cast.label .. "; Text to Speech says \"" .. (cast.speech or DBR.CAST_SPEECH)
+-        .. "\"."
++    local soundTooltip = DBR.T("The sound for %s; Text to Speech says \"%s\".")
++        :format(name, DBR.T(cast.speech or DBR.CAST_SPEECH))
+     if HasCheckboxDropdown(library) then
+-        local row = CreateSettingsCheckboxDropdownInitializer(setting, cast.label, tooltip, sound,
+-            library.Choices(), "Sound", soundTooltip)
++        local row = CreateSettingsCheckboxDropdownInitializer(setting, name, tooltip, sound,
++            library.Choices(), DBR.T("Sound"), soundTooltip)
+         layout:AddInitializer(row)
+         library.SetupCheckboxMenu(row)
+         Nest(row, castsSwitch, CastsOn)
+@@ -532,7 +538,7 @@ end
+ -- older Dyre's Sounds or client (as a chime).
+ local function AddComboSound(which, label, tooltip, default, comboSwitch)
+     local saved = DBR.db.combo
+-    local soundKey = which .. "Sound"
++    local soundKey = which .. DBR.T("Sound")
+     local variable = "DBR_COMBO_" .. which:upper()
+     local library = DBR.SoundLibrary()
+     local setting = Register(variable, Settings.VarType.Boolean, label, true,
+@@ -543,7 +549,7 @@ local function AddComboSound(which, label, tooltip, default, comboSwitch)
+         Nest(Settings.CreateCheckbox(category, setting, tooltip), comboSwitch, ComboOn)
+         return
+     end
+-    local sound = Register(variable .. "_SOUND", Settings.VarType.String, "Sound",
++    local sound = Register(variable .. "_SOUND", Settings.VarType.String, DBR.T("Sound"),
+         default, function() return saved[soundKey] end,
+         function(value)
+             local key = library.Resolve(value)
+@@ -552,10 +558,10 @@ local function AddComboSound(which, label, tooltip, default, comboSwitch)
+                 DBR.PreviewCombo(which)
+             end
+         end)
+-    local soundTooltip = "The sound for " .. label .. "."
++    local soundTooltip = DBR.T("The sound for %s."):format(label)
+     if HasCheckboxDropdown(library) then
+         local row = CreateSettingsCheckboxDropdownInitializer(setting, label, tooltip, sound, library.Choices(),
+-            "Sound", soundTooltip)
++            DBR.T("Sound"), soundTooltip)
+         layout:AddInitializer(row)
+         library.SetupCheckboxMenu(row)
+         Nest(row, comboSwitch, ComboOn)
+@@ -573,24 +579,26 @@ local function AddComboSection()
+     if not DBR.HasComboChimes() then
+         return
+     end
+-    Heading("Combo Point Chimes")
+-    local tooltip = "Play a note for each combo point you earn, and a sound when you spend them."
++    Heading(DBR.T("Combo Point Chimes"))
++    local tooltip = DBR.T("Play a note for each combo point you earn, and a sound when you spend them.")
+     if not DBR.SoundLibrary() then
+-        tooltip = tooltip .. " Install Dyre's Sounds to hear them."
++        tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
+     end
+-    local comboSwitch = Flag("DBR_COMBO_ENABLED", "Enable", "combo", "enabled", true, tooltip, function() end)
++    local comboSwitch = Flag("DBR_COMBO_ENABLED", DBR.T("Enable"), "combo", "enabled", true, tooltip,
++        function() end)
+     local function ComboOn() return DBR.db.combo.enabled end
+-    AddComboSound("full", "Full", "Play a sound when you reach the most combo points.", DBR.COMBO_FULL_SOUND,
+-        comboSwitch)
+-    AddComboSound("spend", "Spend", "Play a sound when you spend your combo points.", DBR.COMBO_SPEND_SOUND,
+-        comboSwitch)
+-    Nest(Flag("DBR_COMBO_ONLYFULL", "Only when full", "combo", "onlyFull", false, "Play only Full's sound (and "
+-        .. "Spend's), not a note for each point.", function() end), comboSwitch, ComboOn)
++    AddComboSound("full", DBR.T("Full"), DBR.T("Play a sound when you reach the most combo points."),
++        DBR.COMBO_FULL_SOUND, comboSwitch)
++    AddComboSound("spend", DBR.T("Spend"), DBR.T("Play a sound when you spend your combo points."),
++        DBR.COMBO_SPEND_SOUND, comboSwitch)
++    Nest(Flag("DBR_COMBO_ONLYFULL", DBR.T("Only when full"), "combo", "onlyFull", false,
++        DBR.T("Play only Full's sound (and Spend's), not a note for each point."), function() end), comboSwitch,
++        ComboOn)
+     if type(Settings.CreateDropdown) ~= "function" or type(Settings.CreateControlTextContainer) ~= "function" then
+         return
+     end
+     -- The note set (author, 1.7.0): Full and Spend follow it, unless chosen.
+-    local setting = Register("DBR_COMBO_NOTESET", Settings.VarType.String, "Note set",
++    local setting = Register("DBR_COMBO_NOTESET", Settings.VarType.String, DBR.T("Note set"),
+         DBR.COMBO_DEFAULT_SET, function() return DBR.db.combo.noteSet end,
+         function(value)
+             DBR.SetComboNoteSet(value)
+@@ -600,12 +608,12 @@ local function AddComboSection()
+     local function Choices()
+         local container = Settings.CreateControlTextContainer()
+         for _, key in ipairs(DBR.COMBO_SET_ORDER) do
+-            container:Add(key, DBR.COMBO_SETS[key].label)
++            container:Add(key, DBR.T(DBR.COMBO_SETS[key].label))
+         end
+         return container:GetData()
+     end
+-    Nest(Settings.CreateDropdown(category, setting, Choices, "The notes played for each combo point."), comboSwitch,
+-        ComboOn)
++    Nest(Settings.CreateDropdown(category, setting, Choices, DBR.T("The notes played for each combo point.")),
++        comboSwitch, ComboOn)
+ end
+ 
+ -- The cast chimes section (author, 1.4.0), for a class with any.
+@@ -615,13 +623,14 @@ local function AddCastsSection()
+         return
+     end
+     local library = DBR.SoundLibrary()
+-    Heading("Cast Chimes")
+-    local tooltip = "Play a sound just after you cast a travel spell, Charge, and others, or shift into a Druid "
+-        .. "form."
++    Heading(DBR.T("Cast Chimes"))
++    local tooltip = DBR.T("Play a sound just after you cast a travel spell, Charge, and others, or shift into a "
++        .. "Druid form.")
+     if not library then
+-            tooltip = tooltip .. " Install Dyre's Sounds to hear them."
++            tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
+     end
+-    local castsSwitch = Flag("DBR_CASTS_ENABLED", "Enable", "casts", "enabled", true, tooltip, function() end)
++    local castsSwitch = Flag("DBR_CASTS_ENABLED", DBR.T("Enable"), "casts", "enabled", true, tooltip,
++        function() end)
+     for _, cast in ipairs(spells) do
+         local known = not cast.whenKnown
+         for _, id in ipairs(cast.whenKnown and cast.spells or {}) do
+@@ -641,8 +650,8 @@ end
+ -- or leaving the box keeps an edit, Escape undoes it (as MTF's Announce page).
+ -- Never opened in combat, and closed when combat starts.
+ local SPEECH_WIDTH, SPEECH_LABEL, SPEECH_ROW, SPEECH_PAD = 420, 150, 26, 16
+-local SPEECH_TOOLTIP = "What the voice says when this chime plays."
+-local PLAY_TOOLTIP = "Plays what the voice will say."
++local SPEECH_TOOLTIP = DBR.T("What the voice says when this chime plays.")
++local PLAY_TOOLTIP = DBR.T("Plays what the voice will say.")
+ local PLAY_WIDTH = 48
+ local speechPanel
+ 
+@@ -667,21 +676,21 @@ local function SpeechPanel()
+     local frame = CreateFrame("Frame", "DyresBuffRemindersSpokenText", UIParent, "BackdropTemplate")
+     frame:SetFrameStrata("DIALOG")
+     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+-    frame:SetBackdrop({bgFile = "Interface\Tooltips\UI-Tooltip-Background",
+-        edgeFile = "Interface\Tooltips\UI-Tooltip-Border", edgeSize = 16,
++    frame:SetBackdrop({bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
++        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16,
+         insets = {left = 4, right = 4, top = 4, bottom = 4}})
+     frame:SetBackdropColor(0, 0, 0, 0.9)
+     frame:EnableMouse(true)
+     frame:Hide()
+     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+     title:SetPoint("TOPLEFT", SPEECH_PAD, -SPEECH_PAD)
+-    title:SetText("Spoken text")
++    title:SetText(DBR.T("Spoken text"))
+     local help = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+     help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+     help:SetWidth(SPEECH_WIDTH - 2 * SPEECH_PAD)
+     help:SetJustifyH("LEFT")
+-    help:SetText("What each chime says when its sound is Text to Speech. Press Enter to keep an edit, "
+-        .. "Escape to undo it. Leave it empty to hear the spell's name and \"ready\".")
++    help:SetText(DBR.T("What each chime says when its sound is Text to Speech. Press Enter to keep an edit, "
++        .. "Escape to undo it. Leave it empty to hear the spell's name and \"ready\"."))
+     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+     close:SetPoint("TOPRIGHT", -2, -2)
+     frame.rows = {}
+@@ -692,7 +701,7 @@ local function SpeechPanel()
+         label:SetPoint("TOPLEFT", SPEECH_PAD, y - 4)
+         label:SetWidth(SPEECH_LABEL)
+         label:SetJustifyH("LEFT")
+-        label:SetText(chime.label)
++        label:SetText(DBR.EntryName(chime))
+         local edit = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+         edit:SetSize(SPEECH_WIDTH - SPEECH_LABEL - 2 * SPEECH_PAD - PLAY_WIDTH - 16, 20)
+         edit:SetPoint("TOPLEFT", SPEECH_PAD + SPEECH_LABEL + 8, y)
+@@ -713,7 +722,7 @@ local function SpeechPanel()
+         end)
+         edit:SetScript("OnEnter", function(self)
+             GameTooltip:SetOwner(self, "ANCHOR_TOP")
+-            GameTooltip:SetText(chime.label, 1, 0.82, 0)
++            GameTooltip:SetText(DBR.EntryName(chime), 1, 0.82, 0)
+             GameTooltip:AddLine(SPEECH_TOOLTIP, 1, 1, 1, true)
+             GameTooltip:Show()
+         end)
+@@ -722,7 +731,7 @@ local function SpeechPanel()
+         local play = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+         play:SetSize(PLAY_WIDTH, 20)
+         play:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+-        play:SetText("Play")
++        play:SetText(DBR.T("Play"))
+         play:SetScript("OnClick", function() DBR.PreviewSpeech(chime, edit:GetText()) end)
+         play:SetScript("OnEnter", function(self)
+             GameTooltip:SetOwner(self, "ANCHOR_TOP")
+@@ -754,7 +763,7 @@ end
+ -- Opens the Spoken text window; out of combat only (no popups in combat).
+ function DBR.OpenSpokenText()
+     if InCombatLockdown() then
+-        DBR.Report("You can change the spoken text after combat.")
++        DBR.Report(DBR.T("You can change the spoken text after combat."))
+         return
+     end
+     local frame = SpeechPanel()
+@@ -770,27 +779,27 @@ local function AddChimesSection(filter)
+     end
+     local library = DBR.SoundLibrary()
+     if Own() and Part() == "all" then
+-        Heading("Chimes")
++        Heading(DBR.T("Chimes"))
+     end
+-    local tooltip = "Play a sound just before your chosen spells are ready again."
++    local tooltip = DBR.T("Play a sound just before your chosen spells are ready again.")
+     if not library then
+-            tooltip = tooltip .. " Install Dyre's Sounds to hear them."
++            tooltip = tooltip .. DBR.T(" Install Dyre's Sounds to hear them.")
+     end
+     local chimesSwitch
+     if Part() ~= "rest" then
+-        local label, text = MasterLabel("Chimes", tooltip)
++        local label, text = MasterLabel(DBR.T("Chimes"), tooltip)
+         chimesSwitch = Flag("DBR_CHIMES_ENABLED", label, "chimes", "enabled", true, text, function() end)
+         if Part() == "master" then
+             return true
+         end
+     end
+     local lead = Register("DBR_CHIME_LEAD", Settings.VarType.Number,
+-        "Chime early (seconds)", DBR.DEFAULT_CHIME_LEAD,
++        DBR.T("Chime early (seconds)"), DBR.DEFAULT_CHIME_LEAD,
+         function() return DBR.db.chimes.lead end,
+         function(value) DBR.db.chimes.lead = DBR.SanitizeChimeLead(value) end)
+     local leadSlider = Settings.CreateSlider(category, lead,
+         SliderOptions(DBR.CHIME_LEAD_MIN, DBR.CHIME_LEAD_MAX, DBR.CHIME_LEAD_STEP),
+-        "How long before a cooldown ends the chime plays.")
++        DBR.T("How long before a cooldown ends the chime plays."))
+     if type(DBR.toolkit.AddDefaultTick) == "function" then
+         DBR.toolkit.AddDefaultTick(leadSlider, {min = DBR.CHIME_LEAD_MIN, max = DBR.CHIME_LEAD_MAX,
+             default = DBR.DEFAULT_CHIME_LEAD})
+@@ -798,8 +807,8 @@ local function AddChimesSection(filter)
+     Nest(leadSlider, chimesSwitch, function() return DBR.db.chimes.enabled end, {"DBR_CHIMES_ENABLED"})
+     if library and #DBR.ClassChimes(DBR.classFile) > 0 and type(CreateSettingsButtonInitializer) == "function"
+             and type(layout) == "table" and type(layout.AddInitializer) == "function" then
+-        local spoken = CreateSettingsButtonInitializer("Spoken text", "Edit", DBR.OpenSpokenText,
+-            "Choose what Text to Speech says for each chime.", true)
++        local spoken = CreateSettingsButtonInitializer(DBR.T("Spoken text"), DBR.T("Edit"), DBR.OpenSpokenText,
++            DBR.T("Choose what Text to Speech says for each chime."), true)
+         Nest(spoken, nil, function() return DBR.db.chimes.enabled end, {"DBR_CHIMES_ENABLED"})
+         if type(DBR.toolkit.GreyButtonLabel) == "function" then
+             DBR.toolkit.GreyButtonLabel(spoken)
+@@ -843,16 +852,16 @@ local function AddBuffSizes(widgets)
+         end
+         Nest(slider, nil, function() return DBR.db.enabled end, {"DBR_ENABLED"})
+     end
+-    Slider("scale", "Reminder icons: size", "The size of every reminder icon.")
+-    Slider("opacity", "Reminder icons: opacity", "How solid every reminder icon is.")
++    Slider("scale", DBR.T("Reminder icons: size"), DBR.T("The size of every reminder icon."))
++    Slider("opacity", DBR.T("Reminder icons: opacity"), DBR.T("How solid every reminder icon is."))
+     if type(CreateSettingsButtonInitializer) == "function" and type(layout) == "table"
+             and type(layout.AddInitializer) == "function" then
+-        local reset = CreateSettingsButtonInitializer("Reminder icons", "Reset size", function()
++        local reset = CreateSettingsButtonInitializer(DBR.T("Reminder icons"), DBR.T("Reset size"), function()
+             for _, widget in ipairs(widgets) do
+                 widget:ResetSize()
+             end
+             Settings.NotifyUpdate(Var("DBR_BUFF_ICONS_SCALE"))
+-        end, "Put every reminder icon back to its default size.", true)
++        end, DBR.T("Put every reminder icon back to its default size."), true)
+         Nest(reset, nil, function() return DBR.db.enabled end, {"DBR_ENABLED"})
+         -- A greyed button keeps its gold label on Forever; the toolkit greys it.
+         if type(DBR.toolkit.GreyButtonLabel) == "function" then
+@@ -874,18 +883,18 @@ local function AddReminderSizes()
+     -- 200%, default 100%)").
+     local aspectWidget = DBR.AspectReminderWidget()
+     if aspectWidget then
+-        WidgetSettings(aspectWidget, {scale = "Aspect reminder: size", opacity = "Aspect reminder: opacity"},
++        WidgetSettings(aspectWidget, {scale = DBR.T("Aspect reminder: size"), opacity = DBR.T("Aspect reminder: opacity")},
+             function() return DBR.db.enabled and DBR.db.aspectMode ~= "off" end,
+             {"DBR_ENABLED", "DBR_ASPECT_MODE", "DBR_BUFF_ASPECT"})
+     end
+     local sealWidget = DBR.SealWidget()
+     if sealWidget then
+-        WidgetSettings(sealWidget, {scale = "Seal timer: size", opacity = "Seal timer: opacity"},
++        WidgetSettings(sealWidget, {scale = DBR.T("Seal timer: size"), opacity = DBR.T("Seal timer: opacity")},
+             function() return DBR.db.enabled and DBR.db.seal.enabled end, {"DBR_ENABLED", "DBR_SEAL"})
+     end
+     local warningWidget = _G.DyresBuffRemindersWarning
+     if warningWidget and #DBR.ClassWarnings() > 0 then
+-        WidgetSettings(warningWidget, {scale = "Warning messages: size"}, function() return DBR.db.enabled end,
++        WidgetSettings(warningWidget, {scale = DBR.T("Warning messages: size")}, function() return DBR.db.enabled end,
+             {"DBR_ENABLED"})
+     end
+ end
+@@ -893,8 +902,8 @@ end
+ -- The Aspect reminder's mode (Dyre, 1.8.0), in place of its switch:
+ -- Normal, Speed-Running, or Disabled. Without the dropdown API, a switch
+ -- (on: Normal).
+-local ASPECT_MODE_TOOLTIP = "When the Aspect reminder shows: Normal (no aspect up, or Cheetah or Pack in combat), "
+-    .. "Speed-Running (Cheetah is fine in combat), or Disabled."
++local ASPECT_MODE_TOOLTIP = DBR.T("When the Aspect reminder shows: Normal (no aspect up, or Cheetah or Pack "
++    .. "in combat), Speed-Running (Cheetah is fine in combat), or Disabled.")
+ 
+ local function AddAspectMode(reminder)
+     local key = reminder.key
+@@ -917,7 +926,7 @@ local function AddAspectMode(reminder)
+     local function Choices()
+         local container = Settings.CreateControlTextContainer()
+         for _, mode in ipairs(DBR.ASPECT_MODE_ORDER) do
+-            container:Add(mode, DBR.ASPECT_MODE_LABELS[mode])
++            container:Add(mode, DBR.T(DBR.ASPECT_MODE_LABELS[mode]))
+         end
+         return container:GetData()
+     end
+@@ -932,8 +941,8 @@ local function AddCombatAspect(combat)
+         return DBR.db.enabled and DBR.db.aspectMode ~= "off"
+     end
+     local saved = DBR.db.combatAspect
+-    local label, tooltip = "Sound at combat start", "Play a sound when combat starts with no aspect up, or with "
+-        .. "Cheetah or Pack up."
++    local label = DBR.T("Sound at combat start")
++    local tooltip = DBR.T("Play a sound when combat starts with no aspect up, or with Cheetah or Pack up.")
+     local setting = Register("DBR_COMBAT_ASPECT_SOUND_ON", Settings.VarType.Boolean,
+         label, true, function() return saved.soundOn end,
+         function(value) saved.soundOn = value == true end)
+@@ -942,7 +951,7 @@ local function AddCombatAspect(combat)
+         Nest(Settings.CreateCheckbox(category, setting, tooltip), combat, CombatOn)
+         return
+     end
+-    local sound = Register("DBR_COMBAT_ASPECT_SOUND", Settings.VarType.String, "Sound",
++    local sound = Register("DBR_COMBAT_ASPECT_SOUND", Settings.VarType.String, DBR.T("Sound"),
+         DBR.DEFAULT_CHIME_SOUND, function() return saved.sound end,
+         function(value)
+             local resolved = library.Resolve(value)
+@@ -951,10 +960,10 @@ local function AddCombatAspect(combat)
+                 DBR.PreviewCombatAspect()
+             end
+         end)
+-    local soundTooltip = "The sound at combat start; Text to Speech says which aspect is up."
++    local soundTooltip = DBR.T("The sound at combat start; Text to Speech says which aspect is up.")
+     if HasCheckboxDropdown(library) then
+         local row = CreateSettingsCheckboxDropdownInitializer(setting, label, tooltip, sound, library.Choices(),
+-            "Sound", soundTooltip)
++            DBR.T("Sound"), soundTooltip)
+         layout:AddInitializer(row)
+         library.SetupCheckboxMenu(row)
+         Nest(row, combat, CombatOn)
+@@ -976,7 +985,7 @@ end
+ -- The aspect bar's Show (Dyre, 2026-12-04, from Neoila on CurseForge):
+ -- "Always" (nil, the default) or "When missing" (hidden while an aspect is
+ -- up, out of combat). A checkbox where the client has no dropdown.
+-local ASPECT_BAR_SHOW_TOOLTIP = "Show the bar all the time, or only while no aspect is up; a fight that starts with Cheetah or Pack up shows it too."
++local ASPECT_BAR_SHOW_TOOLTIP = DBR.T("Show the bar all the time, or only while no aspect is up; a fight that starts with Cheetah or Pack up shows it too.")
+ 
+ local function AddAspectBarShow(saved, master, Enabled)
+     local function Set(value)
+@@ -985,17 +994,17 @@ local function AddAspectBarShow(saved, master, Enabled)
+     end
+     local row
+     if type(Settings.CreateDropdown) ~= "function" or type(Settings.CreateControlTextContainer) ~= "function" then
+-        local setting = Register("DBR_ASPECT_BAR_SHOW", Settings.VarType.Boolean, "Only when no aspect is up",
++        local setting = Register("DBR_ASPECT_BAR_SHOW", Settings.VarType.Boolean, DBR.T("Only when no aspect is up"),
+             false, function() return saved.show == "missing" end,
+             function(value) Set(value and "missing" or "always") end)
+         row = Settings.CreateCheckbox(category, setting, ASPECT_BAR_SHOW_TOOLTIP)
+     else
+-        local setting = Register("DBR_ASPECT_BAR_SHOW", Settings.VarType.String, "Show", "always",
++        local setting = Register("DBR_ASPECT_BAR_SHOW", Settings.VarType.String, DBR.T("Show"), "always",
+             function() return saved.show or "always" end, Set)
+         local function Choices()
+             local container = Settings.CreateControlTextContainer()
+-            container:Add("always", "Always")
+-            container:Add("missing", "When missing")
++            container:Add("always", DBR.T("Always"))
++            container:Add("missing", DBR.T("When missing"))
+             return container:GetData()
+         end
+         row = Settings.CreateDropdown(category, setting, Choices, ASPECT_BAR_SHOW_TOOLTIP)
+@@ -1003,7 +1012,7 @@ local function AddAspectBarShow(saved, master, Enabled)
+     Nest(row, master, Enabled, {"DBR_ASPECT_BAR"})
+ end
+ 
+-local ASPECT_BAR_TITLE = "Aspect bar"
++local ASPECT_BAR_TITLE = DBR.T("Aspect bar")
+ 
+ local function AddAspectBarSection()
+     local widget = DBR.AspectBarWidget()
+@@ -1020,7 +1029,7 @@ local function AddAspectBarSection()
+     local master
+     if Part() ~= "rest" then
+         local label, text = MasterLabel(ASPECT_BAR_TITLE,
+-            "Show a bar with a button for each aspect you know; click one to swap to it.")
++            DBR.T("Show a bar with a button for each aspect you know; click one to swap to it."))
+         master = Flag("DBR_ASPECT_BAR", label, "aspectBar", "enabled", true, text, DBR.RefreshAspectBar)
+         if Part() == "master" then
+             return true
+@@ -1030,7 +1039,7 @@ local function AddAspectBarSection()
+     local skip
+     if DBR.AspectBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
+         local row = DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
+-            {variable = Var, tooltip = "Lay the aspect buttons out in a row or a column.", modify = Enabled,
++            {variable = Var, tooltip = DBR.T("Lay the aspect buttons out in a row or a column."), modify = Enabled,
+                 watch = {Var("DBR_ASPECT_BAR")}})
+         if master then
+             Nest(row, master, Enabled)
+@@ -1039,18 +1048,18 @@ local function AddAspectBarSection()
+             skip = {"opacity"}
+         end
+     else
+-        local vertical = Register("DBR_ASPECT_BAR_VERTICAL", Settings.VarType.Boolean, "Vertical", false,
++        local vertical = Register("DBR_ASPECT_BAR_VERTICAL", Settings.VarType.Boolean, DBR.T("Vertical"), false,
+             function() return saved.orientation == "vertical" end,
+             function(value)
+                 saved.orientation = value and "vertical" or nil
+                 DBR.RefreshAspectBar()
+             end)
+         local row = Settings.CreateCheckbox(category, vertical,
+-            "Stack the buttons top to bottom instead of left to right.")
++            DBR.T("Stack the buttons top to bottom instead of left to right."))
+         Nest(row, master, Enabled, watched)
+     end
+     AddAspectBarShow(saved, master, Enabled)
+-    WidgetSettings(widget, {scale = "Aspect bar: size", opacity = "Aspect bar: opacity"},
++    WidgetSettings(widget, {scale = DBR.T("Aspect bar: size"), opacity = DBR.T("Aspect bar: opacity")},
+         function() return saved.enabled end, watched, skip)
+     return true
+ end
+@@ -1065,30 +1074,31 @@ local function AddDemonBarSection()
+     if not widget then
+         return
+     end
+-    Heading("Demon bar")
++    Heading(DBR.T("Demon bar"))
+     local function On() return DBR.db.enabled and DBR.db.spells.warlockPet == true end
+     local watch = {"DBR_ENABLED", "DBR_BUFF_WARLOCKPET"}
+     local skip
+     if DBR.DemonBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
+         DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
+-            {variable = Var, tooltip = "Lay the demon buttons out in a row or a column.", modify = On,
++            {variable = Var, tooltip = DBR.T("Lay the demon buttons out in a row or a column."), modify = On,
+                 watch = {Var("DBR_ENABLED"), Var("DBR_BUFF_WARLOCKPET")}})
+         if type(DBR.toolkit.BAR_OPACITY_VERSION) == "number" then
+             skip = {"opacity"}
+         end
+     else
+         local saved = DBR.db.buffs.warlockPet
+-        local vertical = Register("DBR_DEMON_BAR_VERTICAL", Settings.VarType.Boolean, "Vertical", false,
++        local vertical = Register("DBR_DEMON_BAR_VERTICAL", Settings.VarType.Boolean, DBR.T("Vertical"), false,
+             function() return saved.orientation == "vertical" end,
+             function(value)
+                 saved.orientation = value and "vertical" or nil
+                 DBR.RefreshReminders()
+             end)
+         local row = Settings.CreateCheckbox(category, vertical,
+-            "Stack the demon buttons top to bottom instead of left to right.")
++            DBR.T("Stack the demon buttons top to bottom instead of left to right."))
+         Nest(row, nil, On, watch)
+     end
+-    WidgetSettings(widget, {scale = "Demon bar: size", opacity = "Demon bar: opacity"}, On, watch, skip)
++    WidgetSettings(widget, {scale = DBR.T("Demon bar: size"), opacity = DBR.T("Demon bar: opacity")}, On, watch,
++        skip)
+ end
+ 
+ -- The Drain Life flash (Dyre, 2026-12-06, from ShadowTech87 on CurseForge),
+@@ -1097,8 +1107,8 @@ end
+ -- settings section, so Warlock Tools Forever can show it on its own page; the
+ -- size rows name their variables through Var, so a host needs settings
+ -- sections 2 (opts.variable), else the host keeps its link.
+-local DRAIN_LIFE_TITLE = "Drain Life flash"
+-local DRAIN_LIFE_TOOLTIP = "Flash the Drain Life icon while you channel it with your health high."
++local DRAIN_LIFE_TITLE = DBR.T("Drain Life flash")
++local DRAIN_LIFE_TOOLTIP = DBR.T("Flash the Drain Life icon while you channel it with your health high.")
+ 
+ local function PercentSlider(variable, label, key, minimum, maximum, step, default, tooltip)
+     local saved = DBR.db.drainLife
+@@ -1143,18 +1153,19 @@ local function AddDrainLifeSection()
+             return true
+         end
+     end
+-    local health = PercentSlider("DBR_DRAIN_LIFE_HEALTH", "Health at or above", "health",
++    local health = PercentSlider("DBR_DRAIN_LIFE_HEALTH", DBR.T("Health at or above"), "health",
+         DBR.DRAIN_LIFE_HEALTH_MIN, DBR.DRAIN_LIFE_HEALTH_MAX, DBR.DRAIN_LIFE_HEALTH_STEP,
+-        DBR.DEFAULT_DRAIN_LIFE_HEALTH, "The flash shows only while your health is at or above this.")
++        DBR.DEFAULT_DRAIN_LIFE_HEALTH, DBR.T("The flash shows only while your health is at or above this."))
+     Nest(health, master, On, watch)
+-    local lowMana = Flag("DBR_DRAIN_LIFE_LOW_MANA", "Only when mana is low", "drainLife", "lowMana", false,
+-        "Flash only while your mana is also low.", DBR.RefreshDrainLife)
++    local lowMana = Flag("DBR_DRAIN_LIFE_LOW_MANA", DBR.T("Only when mana is low"), "drainLife", "lowMana", false,
++        DBR.T("Flash only while your mana is also low."), DBR.RefreshDrainLife)
+     Nest(lowMana, master, On, watch)
+-    local mana = PercentSlider("DBR_DRAIN_LIFE_MANA", "Mana at or below", "mana",
++    local mana = PercentSlider("DBR_DRAIN_LIFE_MANA", DBR.T("Mana at or below"), "mana",
+         DBR.DRAIN_LIFE_MANA_MIN, DBR.DRAIN_LIFE_MANA_MAX, DBR.DRAIN_LIFE_MANA_STEP,
+-        DBR.DEFAULT_DRAIN_LIFE_MANA, "The flash shows only while your mana is at or below this.")
++        DBR.DEFAULT_DRAIN_LIFE_MANA, DBR.T("The flash shows only while your mana is at or below this."))
+     Nest(mana, lowMana, function() return On() and saved.lowMana end)
+-    WidgetSettings(widget, {scale = "Drain Life flash: size", opacity = "Drain Life flash: opacity"}, On, watch)
++    WidgetSettings(widget, {scale = DBR.T("Drain Life flash: size"), opacity = DBR.T("Drain Life flash: opacity")},
++        On, watch)
+     return true
+ end
+ 
+@@ -1165,8 +1176,8 @@ end
+ -- no size rows there, as there is no widget. Where the game hides the value
+ -- (Forever) the sound is always the game's voice (LowWarnings.lua), so no
+ -- choice.
+-local LOW_MANA_TITLE = "Low mana warning"
+-local LOW_HEALTH_TITLE = "Low health warning"
++local LOW_MANA_TITLE = DBR.T("Low mana warning")
++local LOW_HEALTH_TITLE = DBR.T("Low health warning")
+ 
+ local function AddLowWarningSection(spec)
+     local sections = tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0
+@@ -1203,10 +1214,10 @@ local function AddLowWarningSection(spec)
+         DBR.toolkit.AddDefaultTick(slider, {min = spec.min, max = spec.max, default = spec.default})
+     end
+     Nest(slider, master, On, watch)
+-    Nest(Flag(prefix .. "_WARNING", "Show it on screen", spec.key, "warning", true,
++    Nest(Flag(prefix .. "_WARNING", DBR.T("Show it on screen"), spec.key, "warning", true,
+         "Show \"" .. spec.text .. "\" on screen while your " .. spec.noun .. " is that low.", spec.refresh),
+         master, On, watch)
+-    local label = "Sound when a fight starts"
++    local label = DBR.T("Sound when a fight starts")
+     local library = DBR.SoundLibrary()
+     if not library or not spec.readable() or not HasCheckboxDropdown(library) then
+         Nest(Flag(prefix .. "_SOUND", label, spec.key, "sound", true,
+@@ -1216,7 +1227,7 @@ local function AddLowWarningSection(spec)
+         local switch = Register(prefix .. "_SOUND", Settings.VarType.Boolean, label, true,
+             function() return saved.sound end,
+             function(value) saved.sound = value == true end)
+-        local sound = Register(prefix .. "_SOUND_KEY", Settings.VarType.String, "Sound", spec.defaultSound,
++        local sound = Register(prefix .. "_SOUND_KEY", Settings.VarType.String, DBR.T("Sound"), spec.defaultSound,
+             function() return saved.soundKey end,
+             function(value)
+                 local key = library.Resolve(value)
+@@ -1227,7 +1238,7 @@ local function AddLowWarningSection(spec)
+             end)
+         local row = CreateSettingsCheckboxDropdownInitializer(switch, label,
+             "Play a sound when a fight starts while your " .. spec.noun .. " is that low.", sound, library.Choices(),
+-            "Sound", "The sound to play; Text to Speech says \"" .. spec.text .. "\".")
++            DBR.T("Sound"), "The sound to play; Text to Speech says \"" .. spec.text .. "\".")
+         layout:AddInitializer(row)
+         library.SetupCheckboxMenu(row)
+         Nest(row, master, On, watch)
+@@ -1240,9 +1251,9 @@ end
+ 
+ local function AddLowManaSection()
+     return AddLowWarningSection({key = "lowMana", prefix = "DBR_LOW_MANA", title = LOW_MANA_TITLE,
+-        tooltip = "Warn you while your mana is low, so you can drink before the next fight.",
+-        text = DBR.LOW_MANA_TEXT, noun = "mana", levelLabel = "Mana at or below",
+-        levelTooltip = "How low your mana gets before you are warned.",
++        tooltip = DBR.T("Warn you while your mana is low, so you can drink before the next fight."),
++        text = DBR.LOW_MANA_TEXT, noun = "mana", levelLabel = DBR.T("Mana at or below"),
++        levelTooltip = DBR.T("How low your mana gets before you are warned."),
+         min = DBR.LOW_MANA_MIN, max = DBR.LOW_MANA_MAX, step = DBR.LOW_MANA_STEP, default = DBR.DEFAULT_LOW_MANA,
+         defaultSound = DBR.DEFAULT_LOW_MANA_SOUND, sanitizeLevel = DBR.SanitizeLowManaLevel,
+         applies = DBR.HasMana, readable = DBR.LowManaReadable, refresh = DBR.RefreshLowMana,
+@@ -1251,9 +1262,9 @@ end
+ 
+ local function AddLowHealthSection()
+     return AddLowWarningSection({key = "lowHealth", prefix = "DBR_LOW_HEALTH", title = LOW_HEALTH_TITLE,
+-        tooltip = "Warn you while your health is low, so you can heal up before the next fight.",
+-        text = DBR.LOW_HEALTH_TEXT, noun = "health", levelLabel = "Health at or below",
+-        levelTooltip = "How low your health gets before you are warned.",
++        tooltip = DBR.T("Warn you while your health is low, so you can heal up before the next fight."),
++        text = DBR.LOW_HEALTH_TEXT, noun = "health", levelLabel = DBR.T("Health at or below"),
++        levelTooltip = DBR.T("How low your health gets before you are warned."),
+         min = DBR.LOW_HEALTH_MIN, max = DBR.LOW_HEALTH_MAX, step = DBR.LOW_HEALTH_STEP,
+         default = DBR.DEFAULT_LOW_HEALTH, defaultSound = DBR.DEFAULT_LOW_HEALTH_SOUND,
+         sanitizeLevel = DBR.SanitizeLowHealthLevel, applies = function() return true end,
+@@ -1271,8 +1282,9 @@ local function AddReagent(reagent, master)
+     for _, rank in ipairs(reagent.ranks) do
+         items[#items + 1] = rank.name
+     end
++    local label = DBR.T(reagent.label)
+     local on = Register("DBR_REAGENT_" .. key:upper(), Settings.VarType.Boolean,
+-        reagent.label .. " reagent", true, function() return saved.reagents[key].on end,
++        label .. DBR.T(" reagent"), true, function() return saved.reagents[key].on end,
+         function(value)
+             saved.reagents[key].on = value == true
+             DBR.RefreshConsumables()
+@@ -1285,13 +1297,13 @@ local function AddReagent(reagent, master)
+     local function Needed() return saved.enabled and not DBR.ReagentsFree() end
+     local range = reagent.warn
+     local warn = Register("DBR_REAGENT_WARN_" .. key:upper(), Settings.VarType.Number,
+-        "Warn at", range.default, function() return saved.reagents[key].warn end,
++        DBR.T("Warn at"), range.default, function() return saved.reagents[key].warn end,
+         function(value)
+             saved.reagents[key].warn = DBR.SanitizeReagentWarn(reagent, value)
+             DBR.RefreshConsumables()
+         end)
+     local slider = Settings.CreateSlider(category, warn, SliderOptions(range.min, range.max, range.step),
+-        "The " .. reagent.label .. " reagent count that turns red and pulses.")
++        DBR.T("The %s reagent count that turns red and pulses."):format(label))
+     if type(DBR.toolkit.AddDefaultTick) == "function" then
+         DBR.toolkit.AddDefaultTick(slider, range)
+     end
+@@ -1299,7 +1311,7 @@ local function AddReagent(reagent, master)
+     Nest(slider, switch, function() return Needed() and saved.reagents[key].on end)
+ end
+ 
+-local CONSUMABLES_TITLE = "Consumables"
++local CONSUMABLES_TITLE = DBR.T("Consumables")
+ 
+ local function AddConsumablesSection()
+     local list = DBR.ClassConsumables()
+@@ -1320,28 +1332,28 @@ local function AddConsumablesSection()
+     end
+     local master
+     if Part() ~= "rest" then
+-        local label, text = MasterLabel(CONSUMABLES_TITLE, "Show the ammo and reagents you have left, and the food, oil, and stones you're missing.")
++        local label, text = MasterLabel(CONSUMABLES_TITLE, DBR.T("Show the ammo and reagents you have left, and the food, oil, and stones you're missing."))
+         master = Flag("DBR_CONSUMABLES_ENABLED", label, "consumables", "enabled", true, text, DBR.RefreshConsumables)
+         if Part() == "master" then
+             return true
+         end
+     end
+     -- Food is for every class; oil for one with mana, greyed for the others.
+-    Nest(Flag("DBR_CONSUMABLE_WELL_FED", "Well Fed", "consumables", "wellFed", false,
+-        "Show an icon while you have no food buff.", DBR.RefreshConsumables), master, On, watch)
+-    Nest(Flag("DBR_CONSUMABLE_OIL", "Weapon oil", "consumables", "weaponOil", true,
+-        "Show an icon while your weapon has no oil and you carry a wizard or mana oil; click it to put one on.", DBR.RefreshConsumables),
++    Nest(Flag("DBR_CONSUMABLE_WELL_FED", DBR.T("Well Fed"), "consumables", "wellFed", false,
++        DBR.T("Show an icon while you have no food buff."), DBR.RefreshConsumables), master, On, watch)
++    Nest(Flag("DBR_CONSUMABLE_OIL", DBR.T("Weapon oil"), "consumables", "weaponOil", true,
++        DBR.T("Show an icon while your weapon has no oil and you carry a wizard or mana oil; click it to put one on."), DBR.RefreshConsumables),
+         master, function() return saved.enabled and DBR.OilApplies() end, watch)
+-    Nest(Flag("DBR_CONSUMABLE_STONE", "Weapon stone", "consumables", "weaponStone", true,
+-        "Show an icon while your weapon has no sharpening stone or weightstone and you carry or can make one; click it to put one on.",
++    Nest(Flag("DBR_CONSUMABLE_STONE", DBR.T("Weapon stone"), "consumables", "weaponStone", true,
++        DBR.T("Show an icon while your weapon has no sharpening stone or weightstone and you carry or can make one; click it to put one on."),
+         DBR.RefreshConsumables), master, function() return saved.enabled and DBR.StoneApplies() end, watch)
+-    local onlyLow = (list.ammo or #known > 0) and Flag("DBR_CONSUMABLES_ONLY_LOW", "Only when low", "consumables", "onlyLow", false,
+-            "Show an icon only when you are down to its Warn at or fewer.", DBR.RefreshConsumables)
++    local onlyLow = (list.ammo or #known > 0) and Flag("DBR_CONSUMABLES_ONLY_LOW", DBR.T("Only when low"), "consumables", "onlyLow", false,
++            DBR.T("Show an icon only when you are down to its Warn at or fewer."), DBR.RefreshConsumables)
+     if onlyLow then
+         Nest(onlyLow, master, On, watch)
+     end
+     local function WarnAt(variable, key, range, sanitize, tooltip, switch, predicate)
+-        local warn = Register(variable, Settings.VarType.Number, "Warn at", range.default,
++        local warn = Register(variable, Settings.VarType.Number, DBR.T("Warn at"), range.default,
+             function() return saved[key] end,
+             function(value)
+                 saved[key] = sanitize(value)
+@@ -1354,12 +1366,12 @@ local function AddConsumablesSection()
+         Nest(slider, switch, predicate)
+     end
+     if list.ammo then
+-        local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", "Ammo", "consumables", "ammo", true,
+-                    "Show your equipped arrows or bullets and how many are left.", DBR.RefreshConsumables)
++        local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", DBR.T("Ammo"), "consumables", "ammo", true,
++                    DBR.T("Show your equipped arrows or bullets and how many are left."), DBR.RefreshConsumables)
+         Nest(ammoSwitch, master, On, watch)
+         WarnAt("DBR_AMMO_WARN", "ammoWarn", {min = DBR.AMMO_WARN_MIN, max = DBR.AMMO_WARN_MAX,
+             step = DBR.AMMO_WARN_STEP, default = DBR.DEFAULT_AMMO_WARN}, DBR.SanitizeAmmoWarn,
+-            "The ammo count that turns red and pulses.", ammoSwitch, function() return saved.enabled and saved.ammo end)
++            DBR.T("The ammo count that turns red and pulses."), ammoSwitch, function() return saved.enabled and saved.ammo end)
+     end
+     for _, reagent in ipairs(known) do
+         AddReagent(reagent, master)
+@@ -1367,7 +1379,7 @@ local function AddConsumablesSection()
+     -- Its own Size and Opacity here, where you look for them (author). On a host
+     -- page only with sections version 2, which maps their variables.
+     if Own() or (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) >= 2 then
+-        WidgetSettings(DBR.ConsumablesWidget(), {scale = "Consumables: size", opacity = "Consumables: opacity"},
++        WidgetSettings(DBR.ConsumablesWidget(), {scale = DBR.T("Consumables: size"), opacity = DBR.T("Consumables: opacity")},
+             On, watch)
+     end
+     return true
+@@ -1378,14 +1390,14 @@ end
+ local function AddBuffLead(reminder, buffSwitch)
+     local key, range = reminder.key, reminder.lead
+     local setting = Register("DBR_LEAD_" .. key:upper(), Settings.VarType.Number,
+-        "Remind before it runs out (sec)", range.default,
++        DBR.T("Remind before it runs out (sec)"), range.default,
+         function() return DBR.db.leads[key] end,
+         function(value)
+             DBR.db.leads[key] = DBR.SanitizeBuffLead(reminder, value)
+             DBR.RefreshReminders()
+         end)
+     local slider = Settings.CreateSlider(category, setting, SliderOptions(range.min, range.max, range.step),
+-            "Show " .. reminder.label .. "'s icon this many seconds before it runs out.")
++            DBR.T("Show %s's icon this many seconds before it runs out."):format(DBR.T(reminder.label)))
+     if type(DBR.toolkit.AddDefaultTick) == "function" then
+         DBR.toolkit.AddDefaultTick(slider, range)
+     end
+@@ -1396,7 +1408,7 @@ end
+ -- length (author), for every buff without its own lead.
+ local function AddSharedLead(master, Enabled)
+     local lead = Register("DBR_LEAD", Settings.VarType.Number,
+-        "Remind before a buff runs out", DBR.DEFAULT_LEAD,
++        DBR.T("Remind before a buff runs out"), DBR.DEFAULT_LEAD,
+         function() return DBR.db.leadPercent end,
+         function(value)
+             DBR.db.leadPercent = DBR.SanitizeLead(value)
+@@ -1404,7 +1416,7 @@ local function AddSharedLead(master, Enabled)
+             DBR.RefreshConsumables()
+         end)
+     local leadSlider = Settings.CreateSlider(category, lead, SliderOptions(DBR.LEAD_MIN, DBR.LEAD_MAX, 1, true),
+-            "Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes).")
++            DBR.T("Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes)."))
+     if type(DBR.toolkit.AddDefaultTick) == "function" then
+         DBR.toolkit.AddDefaultTick(leadSlider, {min = DBR.LEAD_MIN, max = DBR.LEAD_MAX, default = DBR.DEFAULT_LEAD})
+     end
+@@ -1415,14 +1427,14 @@ end
+ -- whose "Show only when needed" is on; 0 hides it.
+ local function AddNotNeededAlpha(master, Enabled)
+     local setting = Register("DBR_FAINT", Settings.VarType.Number,
+-        "Visibility when not needed", DBR.DEFAULT_FAINT, function() return DBR.db.faintPercent end,
++        DBR.T("Visibility when not needed"), DBR.DEFAULT_FAINT, function() return DBR.db.faintPercent end,
+         function(value)
+             DBR.db.faintPercent = DBR.SanitizeFaint(value)
+             DBR.RefreshReminders()
+         end)
+     local slider = Settings.CreateSlider(category, setting,
+         SliderOptions(DBR.FAINT_MIN, DBR.FAINT_MAX, DBR.FAINT_STEP, true),
+-            "How visible a buff with \"Show only when needed\" is while it is up; 0% hides it.")
++            DBR.T("How visible a buff with \"Show only when needed\" is while it is up; 0% hides it."))
+     if type(DBR.toolkit.AddDefaultTick) == "function" then
+         DBR.toolkit.AddDefaultTick(slider, {min = DBR.FAINT_MIN, max = DBR.FAINT_MAX, default = DBR.DEFAULT_FAINT})
+     end
+@@ -1433,7 +1445,7 @@ end
+ -- is gone; running out stays yellow.
+ local function AddMissingStyle(master, Enabled)
+     local setting = Register("DBR_MISSING_STYLE", Settings.VarType.String,
+-        "Missing buff", DBR.DEFAULT_MISSING_STYLE, function() return DBR.db.missingStyle end,
++        DBR.T("Missing buff"), DBR.DEFAULT_MISSING_STYLE, function() return DBR.db.missingStyle end,
+         function(value)
+             if not DBR.MISSING_STYLE_LABELS[value] then
+                 return
+@@ -1444,12 +1456,12 @@ local function AddMissingStyle(master, Enabled)
+     local function Choices()
+         local container = Settings.CreateControlTextContainer()
+         for _, style in ipairs(DBR.MISSING_STYLE_ORDER) do
+-            container:Add(style, DBR.MISSING_STYLE_LABELS[style])
++            container:Add(style, DBR.T(DBR.MISSING_STYLE_LABELS[style]))
+         end
+         return container:GetData()
+     end
+     local dropdown = Settings.CreateDropdown(category, setting, Choices,
+-            "How a reminder shows that its buff is gone: Glow or Red border.")
++            DBR.T("How a reminder shows that its buff is gone: Glow or Red border."))
+     Nest(dropdown, master, Enabled, {"DBR_ENABLED"})
+ end
+ 
+@@ -1458,18 +1470,19 @@ local function BuffTooltip(reminder)
+     -- One plain sentence (Dyre, 2026-11-27); README has the rest. A
+     -- reminder's own (Demonic Sacrifice: Dyre's words) wins.
+     if reminder.tooltip then
+-        return reminder.tooltip
++        return DBR.T(reminder.tooltip)
+     end
++    local name = DBR.T(reminder.label)
+     if reminder.tank then
+-        return "Show an icon while " .. reminder.label .. " is missing on you, or on your group's tank; click it to "
+-            .. "cast it."
++        return DBR.T("Show an icon while %s is missing on you, or on your group's tank; click it to cast it.")
++            :format(name)
+     end
+-    return "Show an icon while " .. reminder.label .. " is missing or about to run out; click it to cast it."
++    return DBR.T("Show an icon while %s is missing or about to run out; click it to cast it."):format(name)
+ end
+ 
+ local function GroupTooltip(reminder)
+-    local who = reminder.group.mana and "party or raid member who uses mana" or "party or raid member"
+-    return "Also remind you when a " .. who .. " lacks " .. reminder.label .. "."
++    local who = DBR.T(reminder.group.mana and "party or raid member who uses mana" or "party or raid member")
++    return DBR.T("Also remind you when a %s lacks %s."):format(who, DBR.T(reminder.label))
+ end
+ 
+ -- The Soulstone warning's switch and its sound, on one row where the client
+@@ -1478,10 +1491,10 @@ local function AddSoulstoneWarning(warning, master, Enabled)
+     local variable = "DBR_WARN_" .. warning.key:upper()
+     local saved = DBR.db.soulstone
+     local switch = Flag(variable, warning.label, "warnings", warning.key, true,
+-        "Warn on screen when your Soulstone on someone has 1 minute left.", DBR.RefreshReminders)
++        DBR.T("Warn on screen when your Soulstone on someone has 1 minute left."), DBR.RefreshReminders)
+     Nest(switch, master, Enabled, {"DBR_ENABLED"})
+     local function On() return Enabled() and DBR.db.warnings[warning.key] end
+-    local label, text = "Sound", "Play a sound with the Soulstone warning."
++    local label, text = DBR.T("Sound"), DBR.T("Play a sound with the Soulstone warning.")
+     local library = DBR.SoundLibrary()
+     if not library or not HasCheckboxDropdown(library) then
+         Nest(Flag(variable .. "_SOUND", label, "soulstone", "sound", true, text, function() end), switch, On,
+@@ -1491,7 +1504,7 @@ local function AddSoulstoneWarning(warning, master, Enabled)
+     local on = Register(variable .. "_SOUND", Settings.VarType.Boolean, label, true,
+         function() return saved.sound end,
+         function(value) saved.sound = value == true end)
+-    local sound = Register(variable .. "_SOUND_KEY", Settings.VarType.String, "Sound", DBR.DEFAULT_SOULSTONE_SOUND,
++    local sound = Register(variable .. "_SOUND_KEY", Settings.VarType.String, DBR.T("Sound"), DBR.DEFAULT_SOULSTONE_SOUND,
+         function() return saved.soundKey end,
+         function(value)
+             local key = library.Resolve(value)
+@@ -1500,8 +1513,8 @@ local function AddSoulstoneWarning(warning, master, Enabled)
+                 DBR.PreviewSoulstone()
+             end
+         end)
+-    local row = CreateSettingsCheckboxDropdownInitializer(on, label, text, sound, library.Choices(), "Sound",
+-        "The sound to play; Text to Speech says \"Soulstone ending\".")
++    local row = CreateSettingsCheckboxDropdownInitializer(on, label, text, sound, library.Choices(), DBR.T("Sound"),
++        DBR.T("The sound to play; Text to Speech says \"Soulstone ending\"."))
+     layout:AddInitializer(row)
+     library.SetupCheckboxMenu(row)
+     Nest(row, switch, On, {"DBR_ENABLED"})
+@@ -1513,8 +1526,8 @@ local function AddWarning(warning, master, Enabled)
+         return AddSoulstoneWarning(warning, master, Enabled)
+     end
+     local text = warning.kind == "fury"
+-        and "Warn on screen while Righteous Fury is on in a group where you are not the tank."
+-        or "Warn on screen while your pet's taunt is on autocast in a group where you are not the tank."
++        and DBR.T("Warn on screen while Righteous Fury is on in a group where you are not the tank.")
++        or DBR.T("Warn on screen while your pet's taunt is on autocast in a group where you are not the tank.")
+     if warning.kind == "petTaunt" then
+         local plain = text
+         text = function()
+@@ -1603,12 +1616,12 @@ local function AddRemindersSection(filter)
+         return false
+     end
+     if Own() and Part() == "all" then
+-        Heading("Reminders")
++        Heading(DBR.T("Reminders"))
+     end
+     local master
+     if Part() ~= "rest" then
+-        local label, text = MasterLabel("Reminders", "Show an icon for each of your buffs while it is missing "
+-            .. "or about to run out.")
++        local label, text = MasterLabel(DBR.T("Reminders"), DBR.T("Show an icon for each of your buffs while it "
++            .. "is missing or about to run out."))
+         master = Flag("DBR_ENABLED", label, nil, "enabled", true, text,
+             function()
+                 DBR.RefreshReminders()
+@@ -1625,7 +1638,7 @@ local function AddRemindersSection(filter)
+         if reminder.combatAspect then
+             buff = AddAspectMode(reminder)
+         else
+-            buff = Flag("DBR_BUFF_" .. key:upper(), reminder.label, "spells", key, reminder.on,
++            buff = Flag("DBR_BUFF_" .. key:upper(), DBR.T(reminder.label), "spells", key, reminder.on,
+                 BuffTooltip(reminder), DBR.RefreshReminders)
+             -- A talent's reminder (Demonic Sacrifice, Soul Link) is listed
+             -- greyed until you learn it; its saved choice stays.
+@@ -1635,7 +1648,8 @@ local function AddRemindersSection(filter)
+         end
+         Nest(buff, master, Enabled, {"DBR_ENABLED"})
+         if reminder.group then
+-            local group = Flag("DBR_GROUP_" .. key:upper(), reminder.label .. ": also your group", "groups", key,
++            local group = Flag("DBR_GROUP_" .. key:upper(),
++                DBR.T("%s: also your group"):format(DBR.T(reminder.label)), "groups", key,
+                 true, GroupTooltip(reminder), DBR.RefreshReminders)
+             Nest(group, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+             local groupName = C_Spell.GetSpellName(reminder.group.spells[1].spell) or "the group version"
+@@ -1644,7 +1658,7 @@ local function AddRemindersSection(filter)
+             end
+             -- Smart group buff (meitran on CurseForge; Dyre, 2026-12-22: on by
+             -- default, greyed until you know the group version).
+-            local smart = Flag("DBR_GROUP_SMART_" .. key:upper(), "Smart group buff", "smartGroup", key, true,
++            local smart = Flag("DBR_GROUP_SMART_" .. key:upper(), DBR.T("Smart group buff"), "smartGroup", key, true,
+                 "Left-click picks " .. reminder.label .. " or " .. groupName .. " by how many people lack it.",
+                 DBR.RefreshReminders)
+             Nest(smart, group, function() return GroupOn() and DBR.KnowsGroupSpell(reminder) end)
+@@ -1672,27 +1686,30 @@ local function AddRemindersSection(filter)
+             AddBuffLead(reminder, buff)
+         end
+         if DBR.CanShowOnlyWhenNeeded(reminder) then
+-            local needed = Flag("DBR_NEEDED_" .. key:upper(), "Show only when needed", "needed", key,
++            local needed = Flag("DBR_NEEDED_" .. key:upper(), DBR.T("Show only when needed"), "needed", key,
+                 DBR.NeededDefault(reminder),
+-                "Show " .. reminder.label .. "'s icon in full only while it is missing or about to run out.",
++                DBR.T("Show %s's icon in full only while it is missing or about to run out.")
++                    :format(DBR.T(reminder.label)),
+                 DBR.RefreshReminders)
+             Nest(needed, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+         end
+         if DBR.CanShowOnlyInCombat(reminder) then
+-            local combatOnly = Flag("DBR_COMBATONLY_" .. key:upper(), "Show only in combat", "combatOnly", key,
+-                false,
+-                "Show " .. reminder.label .. " only in combat.",
++            local combatOnly = Flag("DBR_COMBATONLY_" .. key:upper(), DBR.T("Show only in combat"), "combatOnly",
++                key, false,
++                DBR.T("Show %s only in combat."):format(DBR.T(reminder.label)),
+                 DBR.RefreshReminders)
+             Nest(combatOnly, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+         end
+         if reminder.tankOnly then
+-            local always = Flag("DBR_ALWAYS_" .. key:upper(), "Always show " .. reminder.label, "alwaysShow", key,
+-                false, "Show " .. reminder.label .. " even when you are not tanking.", DBR.RefreshReminders)
++            local always = Flag("DBR_ALWAYS_" .. key:upper(),
++                DBR.T("Always show %s"):format(DBR.T(reminder.label)), "alwaysShow", key,
++                false, DBR.T("Show %s even when you are not tanking."):format(DBR.T(reminder.label)),
++                DBR.RefreshReminders)
+             Nest(always, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+         end
+         if reminder.tank then
+             -- Only with a tank (odintge on CurseForge; Dyre, 2026-12-23: off by default).
+-            local withTank = Flag("DBR_WITH_TANK_" .. key:upper(), "Only with a tank", "withTank", key, false,
++            local withTank = Flag("DBR_WITH_TANK_" .. key:upper(), DBR.T("Only with a tank"), "withTank", key, false,
+                 "Shows " .. reminder.label .. " only while your group has a tank.", DBR.RefreshReminders)
+             Nest(withTank, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+         end
+@@ -1701,8 +1718,8 @@ local function AddRemindersSection(filter)
+         end
+     end
+     if seal then
+-        local sealSwitch = Flag("DBR_SEAL", "Seal timer", "seal", "enabled", true,
+-            "Show your seal and its time left; in combat with none up, click it to cast your last seal.",
++        local sealSwitch = Flag("DBR_SEAL", DBR.T("Seal timer"), "seal", "enabled", true,
++            DBR.T("Show your seal and its time left; in combat with none up, click it to cast your last seal."),
+             DBR.RefreshSeal)
+         Nest(sealSwitch, master, Enabled, {"DBR_ENABLED"})
+     end
+@@ -1734,13 +1751,12 @@ end
+ -- them, and the Arcane Blast rows until you know the spell.
+ -- The same names as StackCounters.lua's titles; here too, so a mixed install
+ -- without that file still loads this one.
+-local ARCANE_BLAST_COUNTER_TITLE = "Arcane Blast counter"
+-local COMBO_COUNTER_TITLE = "Combo point counter"
++local ARCANE_BLAST_COUNTER_TITLE = DBR.T("Arcane Blast counter")
++local COMBO_COUNTER_TITLE = DBR.T("Combo point counter")
+ local NEEDS_TOOLKIT = "\n\nNeeds a newer Dyre's Toolkit."
+ local STACK_COUNTER_TOOLTIPS = {
+-    arcaneBlastCounter = "Show your Arcane Blast stacks as a row of cells: blue under your target, green at it, "
+-        .. "red above it.",
+-    comboCounter = "Show your combo points as a row of cells: blue under your target, green at it, red above it.",
++    arcaneBlastCounter = DBR.T("Show your Arcane Blast stacks as a row of cells: blue under your target, green at it, red above it."),
++    comboCounter = DBR.T("Show your combo points as a row of cells: blue under your target, green at it, red above it."),
+ }
+ local FALLBACK_THEMES = {{key = "bar", label = "Bar"}, {key = "arcUp", label = "Arc, fills bottom up"},
+     {key = "arcDown", label = "Arc, fills top down"}}
+@@ -1766,7 +1782,7 @@ local function AddCounterSizes(widget, key, title, On, watch)
+     local sizes = widget.dyre and widget.dyre.sizes or {}
+     local function Bar() return On() and DBR.db[key].theme == "bar" end
+     local function Arc() return On() and DBR.db[key].theme ~= "bar" end
+-    local tooltips = {scale = "Its size as a bar; an arc uses Arc size.", opacity = "How solid it is."}
++    local tooltips = {scale = DBR.T("Its size as a bar; an arc uses Arc size."), opacity = DBR.T("How solid it is.")}
+     local labels = {scale = title .. ": size", opacity = title .. ": opacity"}
+     local rules = {scale = Bar, opacity = On}
+     for _, name in ipairs({"scale", "opacity"}) do
+@@ -1822,7 +1838,7 @@ local function AddStackCounterSection(key)
+             return true
+         end
+     end
+-    local target = Register(prefix .. "_TARGET", Settings.VarType.Number, "Stack target", spec.target,
++    local target = Register(prefix .. "_TARGET", Settings.VarType.Number, DBR.T("Stack target"), spec.target,
+         function() return saved.target end,
+         function(value)
+             if type(value) == "number" then
+@@ -1831,13 +1847,13 @@ local function AddStackCounterSection(key)
+             end
+         end)
+     local slider = Settings.CreateSlider(category, target, SliderOptions(1, spec.cells, 1),
+-        "The count that turns the cells green; past it they turn red.")
++        DBR.T("The count that turns the cells green; past it they turn red."))
+     if type(DBR.toolkit.AddDefaultTick) == "function" then
+         DBR.toolkit.AddDefaultTick(slider, {min = 1, max = spec.cells, default = spec.target})
+     end
+     Nest(slider, master, On, watch)
+     if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function" then
+-        local theme = Register(prefix .. "_THEME", Settings.VarType.String, "Theme", "bar",
++        local theme = Register(prefix .. "_THEME", Settings.VarType.String, DBR.T("Theme"), "bar",
+             function() return saved.theme end,
+             function(value)
+                 saved.theme = value
+@@ -1845,8 +1861,8 @@ local function AddStackCounterSection(key)
+                 Settings.NotifyUpdate(Var(prefix .. "_SIDE"))
+             end)
+         Nest(Settings.CreateDropdown(category, theme, ListChoices(DBR.toolkit.STACK_COUNTER_THEMES or FALLBACK_THEMES),
+-            "A bar you can snap to other frames, or an arc beside your character."), master, On, watch)
+-        local side = Register(prefix .. "_SIDE", Settings.VarType.String, "Side", "left",
++            DBR.T("A bar you can snap to other frames, or an arc beside your character.")), master, On, watch)
++        local side = Register(prefix .. "_SIDE", Settings.VarType.String, DBR.T("Side"), "left",
+             function() return saved.side end,
+             function(value)
+                 saved.side = value
+@@ -1854,15 +1870,15 @@ local function AddStackCounterSection(key)
+             end)
+         local function IsArc() return On() and saved.theme ~= "bar" end
+         Nest(Settings.CreateDropdown(category, side, ListChoices(DBR.toolkit.STACK_COUNTER_SIDES or FALLBACK_SIDES),
+-            "Which side of your character the arc sits on."), master, IsArc, {prefix, prefix .. "_THEME"})
++            DBR.T("Which side of your character the arc sits on.")), master, IsArc, {prefix, prefix .. "_THEME"})
+     end
+     if spec.sound then
+         -- A rising note per stack, from the combo chimes' note sets.
+-        local sound = Flag(prefix .. "_SOUND", "Sound for each stack", key, "sound", true,
+-            "Play a rising note each time you gain an Arcane Blast stack.", function() end)
++        local sound = Flag(prefix .. "_SOUND", DBR.T("Sound for each stack"), key, "sound", true,
++            DBR.T("Play a rising note each time you gain an Arcane Blast stack."), function() end)
+         Nest(sound, master, On, watch)
+         if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function" then
+-            local notes = Register(prefix .. "_NOTESET", Settings.VarType.String, "Note set",
++            local notes = Register(prefix .. "_NOTESET", Settings.VarType.String, DBR.T("Note set"),
+                 DBR.DEFAULT_ARCANE_BLAST_NOTES, function() return saved.noteSet end,
+                 function(value)
+                     if DBR.COMBO_SETS[value] and DBR.COMBO_SETS[value].full then
+@@ -1874,7 +1890,7 @@ local function AddStackCounterSection(key)
+             for _, set in ipairs(DBR.ARCANE_BLAST_NOTE_SETS) do
+                 choices[#choices + 1] = {key = set, label = DBR.COMBO_SETS[set].label}
+             end
+-            Nest(Settings.CreateDropdown(category, notes, ListChoices(choices), "The notes played for each stack."),
++            Nest(Settings.CreateDropdown(category, notes, ListChoices(choices), DBR.T("The notes played for each stack.")),
+                 sound, function() return On() and saved.sound end)
+         end
+     end
+@@ -1904,9 +1920,9 @@ local SECTIONS = {
+     -- One name per section (Dyre, 2026-11-27: "let's use the same name
+     -- consistently everywhere"): DBR's headings, the host's sub-page title
+     -- (SettingsSectionTitle), and its top-page switch.
+-    {key = "reminders", title = "Reminders", build = AddRemindersSection},
+-    {key = "chimes", title = "Chimes", build = AddChimesSection},
+-    {key = "procs", title = "Procs", build = AddProcsSection},
++    {key = "reminders", title = DBR.T("Reminders"), build = AddRemindersSection},
++    {key = "chimes", title = DBR.T("Chimes"), build = AddChimesSection},
++    {key = "procs", title = DBR.T("Procs"), build = AddProcsSection},
+     -- For a Warlock (Dyre, 2026-12-06: Warlock Tools Forever shows it).
+     {key = "drainLife", title = DRAIN_LIFE_TITLE, build = AddDrainLifeSection},
+     -- For a Hunter (Dyre, 2026-12-16: Hunter Tools Forever shows it).
+@@ -1918,7 +1934,7 @@ local SECTIONS = {
+     {key = "arcaneBlastCounter", title = ARCANE_BLAST_COUNTER_TITLE, build = AddArcaneBlastCounterSection},
+     {key = "comboCounter", title = COMBO_COUNTER_TITLE, build = AddComboCounterSection},
+     -- Last: DBR's own page picks its sections by place, and has no use for this.
+-    {key = "petTaunt", title = "Pet Taunt Warning", build = AddPetTauntSection},
++    {key = "petTaunt", title = DBR.T("Pet Taunt Warning"), build = AddPetTauntSection},
+ }
+ 
+ -- Builds one section on a page. Every DBR state a row reads exists only
+@@ -2004,7 +2020,7 @@ function DBR.OpenSettings()
+     end
+     -- No panels in combat.
+     if InCombatLockdown() then
+-        DBR.Report("The settings open out of combat. Type /dbr again when the fight is over.")
++        DBR.Report(DBR.T("The settings open out of combat. Type /dbr again when the fight is over."))
+         return
+     end
+     DBR.toolkit.OpenSettings(category)
+diff --git a/upstream/DyresBuffReminders/ProcSpells.lua b/DyresBuffReminders/ProcSpells.lua
+index 60c8fed..054a3d6 100644
+--- a/upstream/DyresBuffReminders/ProcSpells.lua
++++ b/DyresBuffReminders/ProcSpells.lua
+@@ -31,42 +31,42 @@ DBR.PROC_SOUNDS = {
+     -- Off by default, as in WTF (author-approved: many players use it, others
+     -- find it noisy).
+     WARLOCK = {
+-        {key = "nightfall", label = "Nightfall (Shadow Trance)", buff = "Shadow Trance", spells = {17941},
++        {key = "nightfall", label = DBR.T("Nightfall"), buff = "Shadow Trance", spells = {17941},
+             on = false, sound = "impspell"},
+     },
+     -- Arcane Concentration (talent).
+     MAGE = {
+-        {key = "mageclearcasting", label = "Clearcasting", buff = "Clearcasting",
++        {key = "mageclearcasting", label = DBR.T("Clearcasting", "mage"), buff = "Clearcasting",
+             spells = {12536}, on = false},
+     },
+     -- Omen of Clarity, and Nature's Grace (talent): your next spell casts faster.
+     DRUID = {
+-        {key = "druidclearcasting", label = "Clearcasting", buff = "Clearcasting",
++        {key = "druidclearcasting", label = DBR.T("Clearcasting", "druid"), buff = "Clearcasting",
+             spells = {16870}, on = false},
+-        {key = "naturesgrace", label = "Nature's Grace", buff = "Nature's Grace", spells = {16886}, on = true},
++        {key = "naturesgrace", label = DBR.T("Nature's Grace"), buff = "Nature's Grace", spells = {16886}, on = true},
+     },
+     -- Elemental Focus (talent).
+     SHAMAN = {
+-        {key = "shamanclearcasting", label = "Clearcasting", buff = "Clearcasting",
++        {key = "shamanclearcasting", label = DBR.T("Clearcasting", "shaman"), buff = "Clearcasting",
+             spells = {16246}, on = false},
+     },
+     -- Flurry (talent): one buff ID per rank.
+     WARRIOR = {
+-        {key = "flurry", label = "Flurry", buff = "Flurry", spells = {12966, 12967, 12968, 12969, 12970},
++        {key = "flurry", label = DBR.T("Flurry"), buff = "Flurry", spells = {12966, 12967, 12968, 12969, 12970},
+             on = false},
+-        {key = "overpower", label = "Overpower", reactive = 7384, on = true, sound = "talent"},
+-        {key = "revenge", label = "Revenge", reactive = 6572, on = true, sound = "magical"},
++        {key = "overpower", label = DBR.T("Overpower"), reactive = 7384, on = true, sound = "talent"},
++        {key = "revenge", label = DBR.T("Revenge"), reactive = 6572, on = true, sound = "magical"},
+     },
+     -- Mongoose Bite (trained, not a talent): usable after your target dodges.
+     HUNTER = {
+-        {key = "mongoosebite", label = "Mongoose Bite", reactive = 1495, on = true, sound = "talent"},
++        {key = "mongoosebite", label = DBR.T("Mongoose Bite"), reactive = 1495, on = true, sound = "talent"},
+         -- Counterattack (talent, 19306): usable after you parry.
+-        {key = "counterattack", label = "Counterattack", reactive = 19306, on = true, sound = "talent"},
++        {key = "counterattack", label = DBR.T("Counterattack"), reactive = 19306, on = true, sound = "talent"},
+     },
+     -- Riposte (talent; Wowhead Forever spell=14251, 10 energy, 6 s cooldown):
+     -- usable after you parry.
+     ROGUE = {
+-        {key = "riposte", label = "Riposte", reactive = 14251, on = true, sound = "talent"},
++        {key = "riposte", label = DBR.T("Riposte"), reactive = 14251, on = true, sound = "talent"},
+     },
+ }
+ 
+@@ -114,8 +114,8 @@ DBR.PROC_SOUNDS = {
+ -- TalentsForeverBook names 12319). Sound switches start as Proc Chimes' did
+ -- (Nightfall off). No talent or buff ID here is confirmed in client.
+ DBR.ARCANE_MISSILES_SPELL = 5143
+-DBR.ARCANE_MISSILES_ENGLISH = "Arcane Missiles"
+-DBR.MISSILE_BARRAGE_TOOLTIP = "\n\nA macro that catches it, also during a cast:\n"
++DBR.ARCANE_MISSILES_ENGLISH = DBR.T("Arcane Missiles")
++DBR.MISSILE_BARRAGE_TOOLTIP = DBR.T("\n\nA macro that catches it, also during a cast:\n")
+ -- One art for every proc for now: white lightning the engine tints with each
+ -- proc's color, made by scripts/make_arcane_arcs.py to the engine's geometry
+ -- (Dyre's own art, from DSU 1.4). New texture files need a full client restart.
+@@ -164,10 +164,10 @@ DBR.PROC_LOOKS = {
+     Look("nature", "Nature", "NatureArc", false),
+ }
+ DBR.PROC_CUES = {
+-    {key = "missilebarrage", label = "Missile Barrage", buff = "Missile Barrage", class = "MAGE",
++    {key = "missilebarrage", label = DBR.T("Missile Barrage"), buff = "Missile Barrage", class = "MAGE",
+         talents = {400588, 1326083}, ids = {400589, 44401}, color = {0.62, 0.8, 1}, sound = "alertselect",
+         macroTooltip = true},
+-    {key = "fingersoffrost", label = "Fingers of Frost", buff = "Fingers of Frost", class = "MAGE",
++    {key = "fingersoffrost", label = DBR.T("Fingers of Frost"), buff = "Fingers of Frost", class = "MAGE",
+         talents = {400647}, ids = {400670, 44544}, color = {0.7, 0.95, 1}, sound = "frostyicespell1",
+         stacks = 2, look = "frost",
+         tooltip = "\n\nWith two charges up, both arcs show; when you use one, the right arc goes."},
+@@ -178,41 +178,44 @@ DBR.PROC_CUES = {
+     {key = "mageclearcasting", label = "Clearcasting", buff = "Clearcasting",
+         class = "MAGE", talents = {11213, 12574, 12575, 12576, 12577}, ids = {12536}, color = {0.75, 0.45, 1},
+         sound = "magical", soundOn = false,
+-        tooltip = "Arcane Concentration: your next damage spell costs no mana."},
+-    {key = "nightfall", label = "Nightfall", buff = "Shadow Trance", class = "WARLOCK",
++        tooltip = DBR.T("Arcane Concentration: your next damage spell costs no mana.")},
++    {key = "nightfall", label = DBR.T("Nightfall"), buff = "Shadow Trance", class = "WARLOCK",
+         talents = {18094, 18095}, ids = {17941}, color = {0.35, 0.95, 0.35}, sound = "impspell", soundOn = false,
+-        look = "shadow", tooltip = "Nightfall gives you Shadow Trance: your next Shadow Bolt is instant."},
+-    {key = "decimation", label = "Decimation", buff = "Decimation", class = "WARLOCK",
++        look = "shadow",
++        tooltip = DBR.T("Nightfall gives you Shadow Trance: your next Shadow Bolt is instant.")},
++    {key = "decimation", label = DBR.T("Decimation"), buff = "Decimation", class = "WARLOCK",
+         talents = {440870}, ids = {}, color = {1, 0.45, 0.1}, sound = "powerup", look = "fire",
+-        tooltip = "Soul Fire casts faster and costs no Soul Shard for 10 seconds."},
+-    {key = "druidclearcasting", label = "Clearcasting", buff = "Clearcasting", class = "DRUID",
++        tooltip = DBR.T("Soul Fire casts faster and costs no Soul Shard for 10 seconds.")},
++    {key = "druidclearcasting", label = DBR.T("Clearcasting", "druid"), buff = "Clearcasting", class = "DRUID",
+         talents = {16864}, ids = {16870}, color = {0.85, 0.95, 1}, sound = "magical", soundOn = false,
+-        look = "nature", tooltip = "Omen of Clarity: your next damage or healing spell or offensive ability costs nothing."},
+-    {key = "naturesgrace", label = "Nature's Grace", buff = "Nature's Grace", class = "DRUID",
++        look = "nature",
++        tooltip = DBR.T("Omen of Clarity: your next damage or healing spell or offensive ability costs nothing.")},
++    {key = "naturesgrace", label = DBR.T("Nature's Grace"), buff = "Nature's Grace", class = "DRUID",
+         talents = {16880}, ids = {16886}, color = {0.4, 1, 0.5}, sound = "magical",
+-        look = "nature", tooltip = "Your next spell casts faster."},
+-    {key = "shamanclearcasting", label = "Clearcasting", buff = "Clearcasting",
++        look = "nature", tooltip = DBR.T("Your next spell casts faster.")},
++    {key = "shamanclearcasting", label = DBR.T("Clearcasting", "shaman"), buff = "Clearcasting",
+         class = "SHAMAN", talents = {16164}, ids = {16246}, color = {0.3, 0.6, 1}, sound = "magical",
+-        soundOn = false, tooltip = "Elemental Focus: your next damage spell costs no mana."},
+-    {key = "flurry", label = "Flurry", buff = "Flurry", class = "WARRIOR",
++        soundOn = false,
++        tooltip = DBR.T("Elemental Focus: your next damage spell costs no mana.")},
++    {key = "flurry", label = DBR.T("Flurry"), buff = "Flurry", class = "WARRIOR",
+         talents = {12319, 12971, 12972, 12973, 12974}, ids = {12966, 12967, 12968, 12969, 12970},
+         color = {1, 0.6, 0.3}, sound = "magical", soundOn = false, arcOn = false, look = "fire",
+-        tooltip = "Your next three swings are faster."},
+-    {key = "overpower", label = "Overpower", class = "WARRIOR", usable = 7384, color = {1, 0.35, 0.2},
++        tooltip = DBR.T("Your next three swings are faster.")},
++    {key = "overpower", label = DBR.T("Overpower"), class = "WARRIOR", usable = 7384, color = {1, 0.35, 0.2},
+         sound = "talent", look = "steel",
+-        tooltip = "After your target dodges; dimmed while you lack the rage."},
+-    {key = "revenge", label = "Revenge", class = "WARRIOR", usable = 6572, color = {1, 0.8, 0.25},
++        tooltip = DBR.T("After your target dodges; dimmed while you lack the rage.")},
++    {key = "revenge", label = DBR.T("Revenge"), class = "WARRIOR", usable = 6572, color = {1, 0.8, 0.25},
+         sound = "magical", look = "steel",
+-        tooltip = "After you block, dodge, or parry; dimmed while you lack the rage."},
+-    {key = "mongoosebite", label = "Mongoose Bite", class = "HUNTER", usable = 1495, color = {0.55, 0.9, 0.3},
++        tooltip = DBR.T("After you block, dodge, or parry; dimmed while you lack the rage.")},
++    {key = "mongoosebite", label = DBR.T("Mongoose Bite"), class = "HUNTER", usable = 1495,
++        color = {0.55, 0.9, 0.3}, sound = "talent", look = "steel",
++        tooltip = DBR.T("After your target dodges; dimmed while you lack the mana.")},
++    {key = "counterattack", label = DBR.T("Counterattack"), class = "HUNTER", usable = 19306,
++        color = {0.3, 0.85, 0.8}, sound = "talent", look = "steel",
++        tooltip = DBR.T("After you parry; dimmed while you lack the mana.")},
++    {key = "riposte", label = DBR.T("Riposte"), class = "ROGUE", usable = 14251, color = {0.85, 0.9, 1},
+         sound = "talent", look = "steel",
+-        tooltip = "After your target dodges; dimmed while you lack the mana."},
+-    {key = "counterattack", label = "Counterattack", class = "HUNTER", usable = 19306, color = {0.3, 0.85, 0.8},
+-        sound = "talent", look = "steel",
+-        tooltip = "After you parry; dimmed while you lack the mana."},
+-    {key = "riposte", label = "Riposte", class = "ROGUE", usable = 14251, color = {0.85, 0.9, 1},
+-        sound = "talent", look = "steel",
+-        tooltip = "After you parry; dimmed while you lack the energy."},
++        tooltip = DBR.T("After you parry; dimmed while you lack the energy.")},
+     -- Deadly Aspects (1.20.0; a player on CurseForge asked for it, Dyre,
+     -- 2026-12-05: "go with green"). A Forever Beast Mastery talent on the
+     -- ID of Classic's Improved Aspect of the Hawk (19552, every rank; Wowhead
+@@ -222,12 +225,12 @@ DBR.PROC_CUES = {
+     -- 12 s). Quick Shots is Classic's 6150; no source gives Quick Strikes'
+     -- ID, so it shows after the engine reads it once out of combat, as
+     -- Decimation. It can proc every few shots: the sound starts off.
+-    {key = "quickshots", label = "Quick Shots", buff = "Quick Shots", class = "HUNTER",
++    {key = "quickshots", label = DBR.T("Quick Shots"), buff = "Quick Shots", class = "HUNTER",
+         talents = {19552}, ids = {6150}, color = {0.2, 0.9, 0.45}, sound = "powerup", soundOn = false,
+-        tooltip = "Deadly Aspects: your ranged attacks are 30% faster."},
+-    {key = "quickstrikes", label = "Quick Strikes", buff = "Quick Strikes", class = "HUNTER",
++        tooltip = DBR.T("Deadly Aspects: your ranged attacks are 30% faster.")},
++    {key = "quickstrikes", label = DBR.T("Quick Strikes"), buff = "Quick Strikes", class = "HUNTER",
+         talents = {19552}, ids = {}, color = {0.2, 0.9, 0.45}, sound = "powerup", soundOn = false,
+-        look = "steel", tooltip = "Deadly Aspects: your melee attacks are 30% faster."},
++        look = "steel", tooltip = DBR.T("Deadly Aspects: your melee attacks are 30% faster.")},
+ }
+ 
+ -- Cast chimes (author, 1.4.0: "a sound when Travel Form, Pact of Cheeta and
+@@ -249,68 +252,68 @@ DBR.DEFAULT_CAST_SOUND = "voice"
+ -- chimes have the same delay"; 2026-11-17: "Can we reduce the delay by about
+ -- 75%?": 0.75 s to 0.2 s). Forms are also debounced; casts are not.
+ DBR.CAST_CHIME_DELAY = 0.2
+-DBR.CAST_SPEECH = "Meep meep"
++DBR.CAST_SPEECH = DBR.T("Meep meep")
+ DBR.CAST_SOUNDS = {
+     DRUID = {
+-        {key = "travelform", label = "Travel Form", spells = {783}, on = true, form = true},
+-        {key = "bearform", label = "Bear Form (and Dire Bear)", spells = {5487, 9634}, on = true, form = true,
+-            speech = "Rawr"},
+-        {key = "catform", label = "Cat Form", spells = {768}, on = true, form = true, speech = "Meow"},
+-        {key = "aquaticform", label = "Aquatic Form", spells = {1066}, on = true, form = true, speech = "Splash"},
+-        {key = "moonkinform", label = "Moonkin Form", spells = {24858}, on = true, form = true, speech = "Hoot hoot"},
+-        {key = "dash", label = "Dash", spells = {1850, 9821, 9823}, on = false},
++        {key = "travelform", label = DBR.T("Travel Form"), spells = {783}, on = true, form = true},
++        {key = "bearform", label = DBR.T("Bear Form (and Dire Bear)"), spells = {5487, 9634}, on = true, form = true,
++            speech = DBR.T("Rawr")},
++        {key = "catform", label = DBR.T("Cat Form"), spells = {768}, on = true, form = true, speech = DBR.T("Meow")},
++        {key = "aquaticform", label = DBR.T("Aquatic Form"), spells = {1066}, on = true, form = true, speech = DBR.T("Splash")},
++        {key = "moonkinform", label = DBR.T("Moonkin Form"), spells = {24858}, on = true, form = true, speech = DBR.T("Hoot hoot")},
++        {key = "dash", label = DBR.T("Dash"), spells = {1850, 9821, 9823}, on = false},
+         -- A Druid's Warrior-like abilities (author, 1.5.0: "druid has some
+         -- warrior-like abilities/talents (Feral Charge, Enrage) - make sure
+         -- they work too"), with Dyre's Aggression sounds. Casts, not forms:
+         -- they chime on the cast, after the same wait. Feral Charge is a
+         -- talent, so it is listed once known.
+-        {key = "feralcharge", label = "Feral Charge", spells = {16979}, on = true, sound = "orccharge",
+-            speech = "Feral Charge", whenKnown = true},
+-        {key = "enrage", label = "Enrage", spells = {5229}, on = true, sound = "rageattack", speech = "Enrage"},
+-        {key = "demoroar", label = "Demoralizing Roar", spells = {99, 1735, 9490, 9747, 9898, 26998}, on = false,
+-            sound = "orcangry", speech = "Demoralizing Roar"},
+-        {key = "challengingroar", label = "Challenging Roar", spells = {5209}, on = false, sound = "crowdcharge",
+-            speech = "Challenging Roar"},
+-        {key = "bash", label = "Bash", spells = {5211, 6798, 8983}, on = false, sound = "orcfury", speech = "Bash"},
+-        {key = "frenziedregen", label = "Frenzied Regeneration", spells = {22842, 22895, 22896, 26999}, on = false,
+-            sound = "raspyshout", speech = "Frenzied Regeneration"},
++        {key = "feralcharge", label = DBR.T("Feral Charge"), spells = {16979}, on = true, sound = "orccharge",
++            speech = DBR.T("Feral Charge"), whenKnown = true},
++        {key = "enrage", label = DBR.T("Enrage"), spells = {5229}, on = true, sound = "rageattack", speech = DBR.T("Enrage")},
++        {key = "demoroar", label = DBR.T("Demoralizing Roar"), spells = {99, 1735, 9490, 9747, 9898, 26998}, on = false,
++            sound = "orcangry", speech = DBR.T("Demoralizing Roar")},
++        {key = "challengingroar", label = DBR.T("Challenging Roar"), spells = {5209}, on = false, sound = "crowdcharge",
++            speech = DBR.T("Challenging Roar")},
++        {key = "bash", label = DBR.T("Bash"), spells = {5211, 6798, 8983}, on = false, sound = "orcfury", speech = DBR.T("Bash")},
++        {key = "frenziedregen", label = DBR.T("Frenzied Regeneration"), spells = {22842, 22895, 22896, 26999}, on = false,
++            sound = "raspyshout", speech = DBR.T("Frenzied Regeneration")},
+     },
+     HUNTER = {
+-        {key = "cheetah", label = "Aspect of the Cheetah", spells = {5118}, on = true},
+-        {key = "pack", label = "Aspect of the Pack", spells = {13159}, on = false},
++        {key = "cheetah", label = DBR.T("Aspect of the Cheetah"), spells = {5118}, on = true},
++        {key = "pack", label = DBR.T("Aspect of the Pack"), spells = {13159}, on = false},
+     },
+     ROGUE = {
+-        {key = "sprint", label = "Sprint", spells = {2983, 8696, 11305}, on = true},
++        {key = "sprint", label = DBR.T("Sprint"), spells = {2983, 8696, 11305}, on = true},
+     },
+     -- Author, 1.5.0 (from a look at Full Steel, which plays sounds on these
+     -- casts): Dyre's Sounds 1.2.0's "Dyre's Aggression" sounds; Charge,
+     -- Intercept, and Execute on, the rest off. Text to Speech says the name.
+     WARRIOR = {
+-        {key = "charge", label = "Charge", spells = {100, 6178, 11578}, on = true, sound = "militarycharge",
+-            speech = "Charge"},
+-        {key = "intercept", label = "Intercept", spells = {20252, 20616, 20617, 25272, 25275}, on = true,
+-            sound = "orccharge", speech = "Intercept"},
+-        {key = "execute", label = "Execute", spells = {5308, 20658, 20660, 20661, 20662, 25234, 25236}, on = true,
+-            sound = "angryscream", speech = "Execute"},
+-        {key = "whirlwind", label = "Whirlwind", spells = {1680}, on = false, sound = "rageattack",
+-            speech = "Whirlwind"},
+-        {key = "battleshoutcast", label = "Battle Shout", spells = {6673, 5242, 6192, 11549, 11550, 11551, 25289, 2048},
+-            on = false, sound = "raspyshout", speech = "Battle Shout"},
+-        {key = "demoshout", label = "Demoralizing Shout", spells = {1160, 6190, 11554, 11555, 11556, 25202, 25203},
+-            on = false, sound = "orcangry", speech = "Demoralizing Shout"},
+-        {key = "challengingshout", label = "Challenging Shout", spells = {1161}, on = false, sound = "crowdcharge",
+-            speech = "Challenging Shout"},
+-        {key = "intimidatingshout", label = "Intimidating Shout", spells = {5246}, on = false, sound = "orcfury",
+-            speech = "Intimidating Shout"},
+-        {key = "taunt", label = "Taunt", spells = {355}, on = false, sound = "piratecharge", speech = "Taunt"},
+-        {key = "rend", label = "Rend", spells = {772, 6546, 6547, 6548, 11572, 11573, 11574, 25208}, on = false,
+-            sound = "rageattack", speech = "Rend"},
+-        {key = "intervene", label = "Intervene", spells = {3411}, on = false, sound = "whistlecharge",
+-            speech = "Intervene", whenKnown = true},
+-        {key = "commandingshout", label = "Commanding Shout", spells = {469}, on = false, sound = "raspyshout",
+-            speech = "Commanding Shout", whenKnown = true},
+-        {key = "victoryrush", label = "Victory Rush", spells = {34428}, on = false, sound = "childrencharge",
+-            speech = "Victory Rush", whenKnown = true},
++        {key = "charge", label = DBR.T("Charge"), spells = {100, 6178, 11578}, on = true, sound = "militarycharge",
++            speech = DBR.T("Charge")},
++        {key = "intercept", label = DBR.T("Intercept"), spells = {20252, 20616, 20617, 25272, 25275}, on = true,
++            sound = "orccharge", speech = DBR.T("Intercept")},
++        {key = "execute", label = DBR.T("Execute"), spells = {5308, 20658, 20660, 20661, 20662, 25234, 25236}, on = true,
++            sound = "angryscream", speech = DBR.T("Execute")},
++        {key = "whirlwind", label = DBR.T("Whirlwind"), spells = {1680}, on = false, sound = "rageattack",
++            speech = DBR.T("Whirlwind")},
++        {key = "battleshoutcast", label = DBR.T("Battle Shout"), spells = {6673, 5242, 6192, 11549, 11550, 11551, 25289, 2048},
++            on = false, sound = "raspyshout", speech = DBR.T("Battle Shout")},
++        {key = "demoshout", label = DBR.T("Demoralizing Shout"), spells = {1160, 6190, 11554, 11555, 11556, 25202, 25203},
++            on = false, sound = "orcangry", speech = DBR.T("Demoralizing Shout")},
++        {key = "challengingshout", label = DBR.T("Challenging Shout"), spells = {1161}, on = false, sound = "crowdcharge",
++            speech = DBR.T("Challenging Shout")},
++        {key = "intimidatingshout", label = DBR.T("Intimidating Shout"), spells = {5246}, on = false, sound = "orcfury",
++            speech = DBR.T("Intimidating Shout")},
++        {key = "taunt", label = DBR.T("Taunt"), spells = {355}, on = false, sound = "piratecharge", speech = DBR.T("Taunt")},
++        {key = "rend", label = DBR.T("Rend"), spells = {772, 6546, 6547, 6548, 11572, 11573, 11574, 25208}, on = false,
++            sound = "rageattack", speech = DBR.T("Rend")},
++        {key = "intervene", label = DBR.T("Intervene"), spells = {3411}, on = false, sound = "whistlecharge",
++            speech = DBR.T("Intervene"), whenKnown = true},
++        {key = "commandingshout", label = DBR.T("Commanding Shout"), spells = {469}, on = false, sound = "raspyshout",
++            speech = DBR.T("Commanding Shout"), whenKnown = true},
++        {key = "victoryrush", label = DBR.T("Victory Rush"), spells = {34428}, on = false, sound = "childrencharge",
++            speech = DBR.T("Victory Rush"), whenKnown = true},
+     },
+ }
+ 
+@@ -327,11 +330,11 @@ DBR.COMBO_CLASSES = {ROGUE = true, DRUID = true}
+ -- the most; full and spend: the Full and Spend sounds' defaults. "full" plays
+ -- Full's sound for every point and keeps the Full and Spend sounds as they are.
+ DBR.COMBO_SETS = {
+-    bassoon = {label = "Bassoon", notes = {"bassoon1", "bassoon2", "bassoon3", "bassoon4", "bassoon5", "bassoon6",
++    bassoon = {label = DBR.T("Bassoon"), notes = {"bassoon1", "bassoon2", "bassoon3", "bassoon4", "bassoon5", "bassoon6",
+         "bassoon7"}, full = "bassoon8", spend = "bassoon1"},
+-    sax = {label = "Sax", notes = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7"}, full = "sax8",
++    sax = {label = DBR.T("Sax"), notes = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7"}, full = "sax8",
+         spend = "sax1"},
+-    full = {label = "Same as Full"},
++    full = {label = DBR.T("Same as Full")},
+ }
+ DBR.COMBO_SET_ORDER = {"bassoon", "sax", "full"}
+ DBR.COMBO_DEFAULT_SET = "bassoon"
+diff --git a/upstream/DyresBuffReminders/Procs.lua b/DyresBuffReminders/Procs.lua
+index 5b3f7e9..a84363e 100644
+--- a/upstream/DyresBuffReminders/Procs.lua
++++ b/DyresBuffReminders/Procs.lua
+@@ -253,8 +253,9 @@ local function CheckReactive()
+                         and now - (procs.playedAt[proc.key] or -REACTIVE_GAP) >= REACTIVE_GAP then
+                     procs.playedAt[proc.key] = now
+                     local library = DBR.SoundLibrary()
+-                    if library and not library.Play(settings.sounds[proc.key], proc.label) then
+-                        library.Play(DBR.DEFAULT_PROC_SOUND, proc.label)
++                    local speech = DBR.EntryName(proc)
++                    if library and not library.Play(settings.sounds[proc.key], speech) then
++                        library.Play(DBR.DEFAULT_PROC_SOUND, speech)
+                     end
+                 end
+             end
+@@ -342,7 +343,7 @@ function DBR.ImportProcs(classFile)
+     if type(alerts.nightfallSound) == "string" then
+         DBR.db.procs.sounds.nightfall = DBR.SanitizeProcSound(alerts.nightfallSound, "impspell")
+     end
+-    DBR.Report("Copied your Nightfall sound setting from Warlock Tools Forever.")
++    DBR.Report(DBR.T("Copied your Nightfall sound setting from Warlock Tools Forever."))
+     return true
+ end
+ 
+@@ -365,9 +366,9 @@ DBR.PROC_ENGINE_MIN = 2
+ DBR.SAO_ADDON = "SpellActivationOverlay"
+ -- DSU 1.4's per-character saved variables, read once (never written).
+ DBR.DSU_DB = "DyresShieldsUpDB"
+-DBR.PROC_CUES_IMPORTED = "Copied your proc arcs and sounds from Dyre's Shields Up."
+-local SAO_ASIDE = "SpellActivationOverlay is loaded, so Dyre's proc arcs stay off; their sounds still play. "
+-    .. "To show both, turn on \"Show proc arcs with SpellActivationOverlay\" in /dbr (after a /reload)."
++DBR.PROC_CUES_IMPORTED = DBR.T("Copied your proc arcs and sounds from Dyre's Shields Up.")
++local SAO_ASIDE = DBR.T("SpellActivationOverlay is loaded, so Dyre's proc arcs stay off; their sounds still play. "
++    .. "To show both, turn on \"Show proc arcs with SpellActivationOverlay\" in /dbr (after a /reload).")
+ 
+ local cues = {handle = nil, steppedAside = false}
+ 
+@@ -611,8 +612,8 @@ end
+ -- Says once at login when an older AddOn also plays a proc sound.
+ function DBR.ReportOtherProcs(classFile)
+     for _, title in ipairs(DBR.OtherProcs(classFile)) do
+-        DBR.Report(title .. " also plays the Nightfall sound, so you may hear it twice. Turn off its Nightfall "
+-            .. "sound, or update it: get it from CurseForge.")
++        DBR.Report(title .. DBR.T(" also plays the Nightfall sound, so you may hear it twice. Turn off its Nightfall "
++            .. "sound, or update it: get it from CurseForge."))
+     end
+ end
+ 
+@@ -623,17 +624,17 @@ end
+ function DBR.ShowProc(name)
+     local handle = DBR.procEngine and DBR.ProcCuesHandle()
+     if not handle then
+-        DBR.Report("Your class has no proc arcs to show.")
++        DBR.Report(DBR.T("Your class has no proc arcs to show."))
+         return
+     end
+     if type(handle.ShowSample) ~= "function" then
+-        DBR.Report("Showing a proc needs Dyre's Toolkit 2.24.0 or later.")
++        DBR.Report(DBR.T("Showing a proc needs Dyre's Toolkit 2.24.0 or later."))
+         return
+     end
+     name = type(name) == "string" and name or ""
+     if name == "" then
+         handle.ShowSample()
+-        DBR.Report("Proc preview off.")
++        DBR.Report(DBR.T("Proc preview off."))
+         return
+     end
+     local found, labels = nil, {}
+@@ -649,29 +650,29 @@ function DBR.ShowProc(name)
+         local looks = type(handle.ShowLook) == "function" and type(handle.Looks) == "function" and handle.Looks() or {}
+         local lookLabels = {}
+         for _, look in ipairs(looks) do
+-            lookLabels[#lookLabels + 1] = look.label
++            lookLabels[#lookLabels + 1] = DBR.T(look.label)
+             if look.key == name or look.label:lower():find(name, 1, true) == 1 then
+                 if handle.ShowLook(look.key) then
+-                    DBR.Report("The " .. look.label .. " look is on screen. Type /dbr show to hide it; a fight hides "
+-                        .. "it too.")
++                    DBR.Report(DBR.T("The %s look is on screen. Type /dbr show to hide it; a fight hides "
++                        .. "it too."):format(DBR.T(look.label)))
+                 else
+-                    DBR.Report("Not in combat.")
++                    DBR.Report(DBR.T("Not in combat."))
+                 end
+                 return
+             end
+         end
+-        local text = "No proc called \"" .. name .. "\". Yours: " .. table.concat(labels, ", ") .. "."
++        local text = DBR.T("No proc called \"%s\". Yours: %s."):format(name, table.concat(labels, ", "))
+         if #lookLabels > 0 then
+-            text = text .. " Looks: " .. table.concat(lookLabels, ", ") .. "."
++            text = text .. DBR.T(" Looks: %s."):format(table.concat(lookLabels, ", "))
+         end
+         DBR.Report(text)
+         return
+     end
+     local ok = handle.ShowSample(found.key)
+     if ok then
+-        DBR.Report(found.label .. " is on screen. Type /dbr show to hide it; a fight hides it too.")
++        DBR.Report(DBR.T("%s is on screen. Type /dbr show to hide it; a fight hides it too."):format(found.label))
+     else
+-        DBR.Report("Not in combat.")
++        DBR.Report(DBR.T("Not in combat."))
+     end
+ end
+ 
+@@ -992,7 +993,7 @@ end
+ 
+ function DBR.PreviewCombo(which)
+     local saved = DBR.db.combo
+-    PlayCombo(which == "spend" and saved.spendSound or saved.fullSound, which == "spend" and "Spent" or "Full")
++    PlayCombo(which == "spend" and saved.spendSound or saved.fullSound, which == "spend" and DBR.T("Spent") or DBR.T("Full"))
+ end
+ 
+ -- A Druid counts only in Cat Form: GetShapeshiftFormID 1 (Classic's
+@@ -1075,7 +1076,7 @@ end
+ local function NoteFor(count, most)
+     local saved = DBR.db.combo
+     if count >= most then
+-        return saved.full and saved.fullSound or nil, "Full"
++        return saved.full and saved.fullSound or nil, DBR.T("Full")
+     end
+     if saved.onlyFull then
+         return nil
+@@ -1098,7 +1099,7 @@ local function Dropped()
+     local now = GetTime()
+     combo.pending = nil
+     if combo.finisherAt and now - combo.finisherAt <= window then
+-        Enqueue(saved.spendSound, "Spent")
++        Enqueue(saved.spendSound, DBR.T("Spent"))
+         return
+     end
+     if combo.targetAt and now - combo.targetAt <= window then
+@@ -1114,7 +1115,7 @@ local function Dropped()
+         local at = combo.pending
+         combo.pending = nil
+         if not (combo.targetAt and combo.targetAt >= at) then
+-            Enqueue(DBR.db.combo.spendSound, "Spent")
++            Enqueue(DBR.db.combo.spendSound, DBR.T("Spent"))
+         else
+             Log("drop before a target change: silent")
+         end
+@@ -1137,7 +1138,7 @@ local function Changed(otherPower)
+         combo.secret, combo.last = true, nil
+         if not saved.onlyFull then
+             local notes = DBR.COMBO_SETS[saved.noteSet].notes
+-            Enqueue(notes and notes[DBR.COMBO_SECRET_INDEX] or saved.fullSound, "Point")
++            Enqueue(notes and notes[DBR.COMBO_SECRET_INDEX] or saved.fullSound, DBR.T("Point"))
+         end
+         return
+     end
+@@ -1204,7 +1205,7 @@ comboEvents:SetScript("OnEvent", function(_, event, unit, powerType, spellID)
+         if saved.enabled and saved.spend and Counts() and (combo.secret or combo.pending) then
+             -- A secret count's spend, or a drop waiting on a target change.
+             combo.pending = nil
+-            Enqueue(saved.spendSound, "Spent")
++            Enqueue(saved.spendSound, DBR.T("Spent"))
+         end
+     else
+         if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
+diff --git a/upstream/DyresBuffReminders/Reminders.lua b/DyresBuffReminders/Reminders.lua
+index ac88042..882ea15 100644
+--- a/upstream/DyresBuffReminders/Reminders.lua
++++ b/DyresBuffReminders/Reminders.lua
+@@ -72,7 +72,7 @@ local PULSE_LOW_ALPHA = 0.15
+ -- yellow): "glow", the action bars' proc glow, or "border", the red border.
+ -- Glow is the default (Dyre, in client: "new effect looks good, ship it").
+ DBR.MISSING_STYLE_ORDER = {"glow", "border"}
+-DBR.MISSING_STYLE_LABELS = {glow = "Glow", border = "Red border"}
++DBR.MISSING_STYLE_LABELS = {glow = DBR.T("Glow"), border = DBR.T("Red border")}
+ DBR.DEFAULT_MISSING_STYLE = "glow"
+ -- The art of ActionButtonSpellAlertTemplate's loop (Blizzard_ActionBar
+ -- Shared/ActionButtonSpellAlerts.xml, loaded on Forever and Era): a 6 by 5
+@@ -142,7 +142,7 @@ local AURA_RESTRICTIONS = {"Encounter", "ChallengeMode", "PvPMatch"}
+ -- The Aspect reminder's modes (Buffs.lua's combatAspect; Dyre, 1.8.0):
+ -- Normal (default), Speed-Running (Cheetah is fine in combat), Disabled.
+ DBR.ASPECT_MODE_ORDER = {"normal", "speed", "off"}
+-DBR.ASPECT_MODE_LABELS = {normal = "Normal", speed = "Speed-Running", off = "Disabled"}
++DBR.ASPECT_MODE_LABELS = {normal = DBR.T("Normal"), speed = DBR.T("Speed-Running"), off = DBR.T("Disabled")}
+ 
+ -- "Show only when needed", per buff (db.needed[key]; Dyre, 2026-11-18: "A
+ -- yes, per buff"). Default on for a short buff (combatWindow: Battle Shout),
+@@ -303,7 +303,8 @@ function DBR.ImportReminders(classFile)
+             db.last[to] = last[from]
+         end
+     end
+-    DBR.Report("Copied your buff reminder settings from " .. import.title .. ".")
++    DBR.Report(DBR.T("Copied your buff reminder settings from %s. Change them here, under Dyre's Buff Reminders.")
++        :format(import.title))
+     return true
+ end
+ 
+@@ -748,7 +749,7 @@ end
+ 
+ local function UnitLabel(unit)
+     if unit == "player" then
+-        return "you"
++        return DBR.T("you")
+     end
+     local name = UnitName(unit)
+     return (not DBR.IsSecret(name) and name) or unit
+@@ -1734,8 +1735,8 @@ local function RefreshAspectReminder(reminder, icon, countable, canCheck, unlock
+         problem = "combat"
+     end
+     reminders.aspectProblem, reminders.aspectTravel = problem, travel
+-    icon.alarm = problem == "now" and "No aspect is up." or problem == "combat"
+-        and (travel .. " is up: a problem in combat.") or nil
++    icon.alarm = problem == "now" and DBR.T("No aspect is up.") or problem == "combat"
++        and DBR.T("%s is up: a problem in combat."):format(travel) or nil
+     StopWarn(reminder.key)
+     local driver
+     if unlocked then
+@@ -1883,18 +1884,18 @@ end
+ 
+ local function ShowDemonTooltip(button)
+     GameTooltip:SetOwner(button, "ANCHOR_TOP")
+-    local name = button.name or C_Spell.GetSpellName(button.spellID) or "Demon"
++    local name = button.name or C_Spell.GetSpellName(button.spellID) or DBR.T("Demon")
+     GameTooltip:SetText(name, GOLD[1], GOLD[2], GOLD[3])
+     if not DBR.db.locked then
+-        GameTooltip:AddLine("Drag to move the demon bar.", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("Drag to move the demon bar."), 1, 1, 1, true)
+     elseif demonBar.armed and button.name then
+         if button.red:GetAlpha() > 0 then
+-            GameTooltip:AddLine("You sacrificed this demon; summoning it again ends Demonic Sacrifice.", 1, 1, 1,
+-                true)
++            GameTooltip:AddLine(DBR.T("You sacrificed this demon; summoning it again ends Demonic Sacrifice."),
++                1, 1, 1, true)
+         elseif button.gold:GetAlpha() > 0 then
+-            GameTooltip:AddLine("You summoned this demon last.", 1, 1, 1, true)
++            GameTooltip:AddLine(DBR.T("You summoned this demon last."), 1, 1, 1, true)
+         end
+-        GameTooltip:AddLine("Click: " .. button.name .. ".", 0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(DBR.T("Click: %s"):format(button.name .. "."), 0.7, 0.7, 0.7, true)
+     end
+     GameTooltip:Show()
+ end
+@@ -1936,7 +1937,7 @@ local function CreateDemonBar(reminder, point)
+     end
+     -- After the secure buttons exist, so the toolkit treats it as protected.
+     DBR.toolkit.CreateWidget({
+-        addon = addonName, key = "buff_" .. reminder.key, title = "Demon bar", frame = demonBar.frame,
++        addon = addonName, key = "buff_" .. reminder.key, title = DBR.T("Demon bar"), frame = demonBar.frame,
+         store = demonBar.store, width = ICON_SIZE, height = ICON_SIZE, point = point, sizes = DBR.WIDGET_SIZES,
+     })
+     for _, button in ipairs(demonBar.buttons) do
+@@ -2302,24 +2303,24 @@ local function ShowTooltip(icon)
+     GameTooltip:SetOwner(icon, "ANCHOR_TOP")
+     GameTooltip:SetText(icon.label, GOLD[1], GOLD[2], GOLD[3])
+     if not DBR.db.locked then
+-        GameTooltip:AddLine("Drag to move it.", 1, 1, 1, true)
++        GameTooltip:AddLine(DBR.T("Drag to move it."), 1, 1, 1, true)
+     else
+         if icon.alarm then
+             GameTooltip:AddLine(icon.alarm, 1, 1, 1, true)
+         end
+         if icon.watching then
+-            GameTooltip:AddLine(icon.label .. ": on " .. icon.watching, 1, 1, 1, true)
++            GameTooltip:AddLine(DBR.T("%s: on %s"):format(icon.label, icon.watching), 1, 1, 1, true)
+         end
+         if icon.missing and #icon.missing > 0 then
+-            GameTooltip:AddLine("Missing: " .. table.concat(icon.missing, ", "), 1, 1, 1, true)
++            GameTooltip:AddLine(DBR.T("Missing: %s"):format(table.concat(icon.missing, ", ")), 1, 1, 1, true)
+         end
+         if icon.soon and #icon.soon > 0 then
+-            GameTooltip:AddLine("Running out: " .. table.concat(icon.soon, ", "), 1, 1, 1, true)
++            GameTooltip:AddLine(DBR.T("Running out: %s"):format(table.concat(icon.soon, ", ")), 1, 1, 1, true)
+         end
+         local lockEnds = reminders.lockEnds[icon.key]
+         if lockEnds and lockEnds > GetTime() then
+-            GameTooltip:AddLine((C_Spell.GetSpellName(icon.lockout.spell) or "A debuff")
+-                .. " is up: wait for the countdown.", 1, 1, 1, true)
++            GameTooltip:AddLine((C_Spell.GetSpellName(icon.lockout.spell) or DBR.T("A debuff"))
++                .. DBR.T(" is up: wait for the countdown."), 1, 1, 1, true)
+         end
+         local action = icon.action
+         if action then
+@@ -2333,8 +2334,8 @@ local function ShowTooltip(icon)
+                 GameTooltip:AddLine("Right-click: " .. right.spell .. rightForm .. ".", 0.7, 0.7, 0.7, true)
+             end
+             if icon.recasts then
+-                GameTooltip:AddLine("It recasts the " .. icon.recasts .. " you used last. Cast a different "
+-                    .. icon.recasts .. " to change it.", 0.7, 0.7, 0.7, true)
++                GameTooltip:AddLine(DBR.T("It recasts the %s you used last. Cast a different %s to change it.")
++                    :format(icon.recasts, icon.recasts), 0.7, 0.7, 0.7, true)
+             end
+         end
+     end
+@@ -2436,7 +2437,8 @@ local function CombatStarts()
+     if not problem or not saved.soundOn then
+         return
+     end
+-    local speech = reminders.aspectTravel and (reminders.aspectTravel .. " is up") or "No aspect up"
++    local speech = reminders.aspectTravel and DBR.T("%s is up"):format(reminders.aspectTravel)
++        or DBR.T("No aspect up")
+     local library = DBR.SoundLibrary()
+     if library and not library.Play(saved.sound, speech) then
+         library.Play(DBR.DEFAULT_CHIME_SOUND, speech)
+@@ -2452,9 +2454,9 @@ function DBR.PreviewCombatAspect()
+     if library then
+         local name = C_Spell.GetSpellName(CHEETAH)
+         if type(name) ~= "string" or DBR.IsSecret(name) or name == "" then
+-            name = "Aspect of the Cheetah"
++            name = DBR.T("Aspect of the Cheetah")
+         end
+-        library.Play(DBR.db.combatAspect.sound, name .. " is up")
++        library.Play(DBR.db.combatAspect.sound, DBR.T("%s is up"):format(name))
+     end
+ end
+ 
+@@ -3271,9 +3273,11 @@ local function SampleText(warning)
+         name = nil
+     end
+     if warning.kind == "fury" then
+-        return (name or "Righteous Fury") .. " is on", "You're not the tank. Turn it off."
++        return DBR.T("%s is on"):format(name or DBR.T("Righteous Fury")),
++            DBR.T("You're not the tank. Turn it off.")
+     end
+-    return "Pet taunt on", (name or "Your pet's taunt") .. " is on autocast in a group. Turn it off."
++    return DBR.T("Pet taunt on"), DBR.T("%s is on autocast in a group. Turn it off.")
++        :format(name or DBR.T("Your pet's taunt"))
+ end
+ 
+ -- The message box shows only while DBR can give a warning, or one still
+@@ -3315,7 +3319,8 @@ local function BuildPop()
+     warnings.pop = {frame = frame, content = content, title = title, line = line, fader = fader}
+     local pop = warnings.pop
+     DBR.toolkit.CreateWidget({
+-        addon = addonName, key = "warnings", title = "Warning messages", frame = frame, store = DBR.db.warningPop,
++        addon = addonName, key = "warnings", title = DBR.T("Warning messages"), frame = frame,
++        store = DBR.db.warningPop,
+         width = POP_WIDTH, height = POP_HEIGHT, point = POP_PLACE, sizes = {scale = true},
+         onUnlock = function(_, unlocked)
+             local sample = unlocked and FirstLiveWarning()
+@@ -3371,14 +3376,14 @@ local function WarningText(warning)
+     if warning.kind == "fury" then
+         local name = not DBR.db.alwaysShow.righteousFury and FuryUp(warning)
+         if name then
+-            return name .. " is on", "You're not the tank. Turn it off."
++            return DBR.T("%s is on"):format(name), DBR.T("You're not the tank. Turn it off.")
+         end
+         return nil
+     end
+     local on = TauntsOn(warning)
+     if #on > 0 then
+-        return "Pet taunt on", table.concat(on, " and ") .. (#on > 1 and " are" or " is")
+-            .. " on autocast in a group. Turn it off."
++        return DBR.T("Pet taunt on"), DBR.T("%s is on autocast in a group. Turn it off.")
++            :format(table.concat(on, DBR.T(" and ")))
+     end
+ end
+ 
+diff --git a/upstream/DyresBuffReminders/Seals.lua b/DyresBuffReminders/Seals.lua
+index b25cf21..776588e 100644
+--- a/upstream/DyresBuffReminders/Seals.lua
++++ b/DyresBuffReminders/Seals.lua
+@@ -246,9 +246,9 @@ local function CreateButton()
+     button.bar = bar
+     button:SetScript("OnEnter", function(self)
+         GameTooltip:SetOwner(self, "ANCHOR_TOP")
+-        GameTooltip:SetText("No seal", GOLD[1], GOLD[2], GOLD[3])
++        GameTooltip:SetText(DBR.T("No seal"), GOLD[1], GOLD[2], GOLD[3])
+         if self.spell then
+-            GameTooltip:AddLine("Click: " .. self.spell .. ".", 0.7, 0.7, 0.7, true)
++            GameTooltip:AddLine(DBR.T("Click: %s."):format(self.spell), 0.7, 0.7, 0.7, true)
+         end
+         GameTooltip:Show()
+     end)
+@@ -260,8 +260,8 @@ local function CreateDisplay()
+     local display = CreateFrame("Frame", "DyresBuffRemindersSeal", UIParent)
+     display:SetScript("OnEnter", function(self)
+         GameTooltip:SetOwner(self, "ANCHOR_TOP")
+-        GameTooltip:SetText("Seal timer", GOLD[1], GOLD[2], GOLD[3])
+-        GameTooltip:AddLine("Drag to move it.", 1, 1, 1, true)
++        GameTooltip:SetText(DBR.T("Seal timer"), GOLD[1], GOLD[2], GOLD[3])
++        GameTooltip:AddLine(DBR.T("Drag to move it."), 1, 1, 1, true)
+         GameTooltip:Show()
+     end)
+     display:SetScript("OnLeave", function() GameTooltip:Hide() end)
+@@ -276,7 +276,7 @@ end
+ -- protected: it moves and resizes only out of combat.
+ local function CreateWidget()
+     DBR.toolkit.CreateWidget({
+-        addon = addonName, key = "seal", title = "Seal timer", frame = seal.display, store = DBR.db.seal,
++        addon = addonName, key = "seal", title = DBR.T("Seal timer"), frame = seal.display, store = DBR.db.seal,
+         width = ICON_SIZE, height = ICON_SIZE, point = DEFAULT_POINT, sizes = DBR.WIDGET_SIZES,
+     })
+ end
+@@ -387,7 +387,7 @@ function DBR.InitializeSeal(class)
+         return
+     end
+     if not HasAuraContainer() then
+-        DBR.Report("The seal timer stays off: this client lacks Blizzard's aura container and aura reads.")
++        DBR.Report(DBR.T("The seal timer stays off: this client lacks Blizzard's aura container and aura reads."))
+         return
+     end
+     events:RegisterEvent("PLAYER_REGEN_ENABLED")
+diff --git a/upstream/DyresBuffReminders/Soulstone.lua b/DyresBuffReminders/Soulstone.lua
+index 4bc8451..331cb97 100644
+--- a/upstream/DyresBuffReminders/Soulstone.lua
++++ b/DyresBuffReminders/Soulstone.lua
+@@ -18,13 +18,13 @@ local CLASS = "WARLOCK"
+ -- Soulstone Resurrection, the Soulstone item's spell, matched by name; its
+ -- length on Forever (Wowhead) and in Classic.
+ local SPELL = 20707
+-local LASTS = 30 * 60
++local LASTS = 2 * 60 * 60
+ local LEAD = 60
+ -- The buff is on the target by then.
+ local READ_DELAY = 1
+ -- After a login inside the last minute: past the loading screen.
+ local LOGIN_DELAY = 5
+-local TITLE = "Soulstone ending"
++local TITLE = DBR.T("Soulstone ending")
+ 
+ DBR.DEFAULT_SOULSTONE_SOUND = "magical"
+ 
+@@ -118,6 +118,10 @@ local function Play()
+ end
+ 
+ local function Line(up, left)
++    if GetLocale() == "zhCN" then
++        local who = up.name and (up.name .. "身上的") or ""
++        return who .. "灵魂石" .. (left > LEAD - 10 and "还剩 1 分钟" or "剩余不足 1 分钟")
++    end
+     local time = left > LEAD - 10 and "1 minute" or "Less than a minute"
+     if not up.name then
+         return time .. " left on your Soulstone."
+@@ -135,7 +139,7 @@ local function Warn()
+     if up.warned then
+         return
+     end
+-    if up.seen and ReadBuff(up) == false then
++    if UnitNamed(up.name) == "player" or up.seen and ReadBuff(up) == false then
+         DBR.db.soulstoneUp = nil
+         return
+     end
+@@ -199,7 +203,7 @@ events:SetScript("OnEvent", function(_, event, _, first, second, third)
+     if IsSoulstone(second) then
+         local target = not DBR.IsSecret(castGUID) and castGUID ~= nil and stone.casts[castGUID] or nil
+         stone.casts = {}
+-        Applied(target)
++        if UnitNamed(target) ~= "player" then Applied(target) end
+     end
+ end)
+ 
+@@ -224,7 +228,7 @@ end
+ 
+ -- The unlocked sample in the message box.
+ function DBR.SoulstoneSample()
+-    return TITLE, "1 minute left on your healer."
++    return TITLE, DBR.T("1 minute left on your healer.")
+ end
+ 
+ function DBR.ReportSoulstoneDebug()
+diff --git a/upstream/DyresBuffReminders/StackCounters.lua b/DyresBuffReminders/StackCounters.lua
+index 7e1f423..42f282e 100644
+--- a/upstream/DyresBuffReminders/StackCounters.lua
++++ b/DyresBuffReminders/StackCounters.lua
+@@ -58,9 +58,9 @@ DBR.SWING_TIMER_FRAME = "DyresCombatToolsSwingTimer"
+ -- "position it right on the top edge of the swing-timer if it's installed"),
+ -- else at the Toolkit's place; it follows the swing timer until dragged.
+ DBR.STACK_COUNTERS = {
+-    arcaneBlastCounter = {key = "arcaneBlastCounter", title = "Arcane Blast counter", cells = 4, target = 2,
++    arcaneBlastCounter = {key = "arcaneBlastCounter", title = DBR.T("Arcane Blast counter"), cells = 4, target = 2,
+         classes = {MAGE = true}, sound = true},
+-    comboCounter = {key = "comboCounter", title = "Combo point counter", cells = 5, target = 5,
++    comboCounter = {key = "comboCounter", title = DBR.T("Combo point counter"), cells = 5, target = 5,
+         classes = {ROGUE = true, DRUID = true},
+         point = {point = "BOTTOM", relativePoint = "TOP", x = 0, y = 0, relativeTo = DBR.SWING_TIMER_FRAME}},
+ }

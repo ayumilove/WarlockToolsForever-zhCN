@@ -98,6 +98,9 @@ DDT.SIZE_SPECS = {
 DDT.NAME_POSITIONS = {compact = {"left", "right", "above", "below"}, bars = {"above", "below"}}
 DDT.DEFAULT_NAME_POSITION = {compact = "left", bars = "above"}
 DDT.HEALTH_TEXTS = {"none", "number", "percent", "both"}
+-- Hide nameplates: which plates go invisible (Engines.lua). An unreleased
+-- draft saved true; SanitizeDB reads it as "all".
+DDT.HIDE_PLATES = {"all", "enemy", "none"}
 DDT.FILLS = {"stripes", "solid", "bar"}
 -- Where DIES goes (Dyre, 2026-11-09), apart for the target and focus frames
 -- and for nameplates: Auto is the Toolkit's choice; X and Y move it, in
@@ -339,7 +342,10 @@ end
 DDT.SanitizeSizes = SanitizeSizes
 
 -- The DoT order: every slot key once, unknown and doubled keys dropped,
--- missing ones added in the class table's order.
+-- missing ones added where the class table puts them: after the slot before
+-- it in the table, else (first in the table) before the next one, so a slot
+-- new to the table (Faerie Fire, first for a Druid as the curse is for a
+-- Warlock; Dyre, 2026-12-09) lands in its place in an older save.
 local function SanitizeOrder(value, slots)
     local valid, seen, order = {}, {}, {}
     for _, slot in ipairs(slots) do
@@ -351,9 +357,32 @@ local function SanitizeOrder(value, slots)
             order[#order + 1] = key
         end
     end
-    for _, slot in ipairs(slots) do
+    local function Position(key)
+        for position, existing in ipairs(order) do
+            if existing == key then
+                return position
+            end
+        end
+    end
+    for index, slot in ipairs(slots) do
         if not seen[slot.key] then
-            order[#order + 1] = slot.key
+            local at
+            for earlier = index - 1, 1, -1 do
+                if seen[slots[earlier].key] then
+                    at = Position(slots[earlier].key) + 1
+                    break
+                end
+            end
+            if not at then
+                for later = index + 1, #slots do
+                    if seen[slots[later].key] then
+                        at = Position(slots[later].key)
+                        break
+                    end
+                end
+            end
+            table.insert(order, at or #order + 1, slot.key)
+            seen[slot.key] = true
         end
     end
     return order
@@ -395,6 +424,18 @@ function DDT.TrackedSlots(slots, riders)
     return kept
 end
 
+-- A control macro's key for its Sticky focus switch, as Dyre's Toolkit
+-- 2.27.0's MacroKey: its spell's control key, else its own (Seduction).
+function DDT.MacroKey(def)
+    return type(def) == "table" and (def.known or def.key) or nil
+end
+
+-- True when Dyre's Toolkit builds both focus forms (2.27.0), so the Sticky
+-- focus rows can change the macros; with an older one they are greyed.
+function DDT.StickyFocusWorks()
+    return (tonumber(DDT.toolkit and DDT.toolkit.STICKY_FOCUS_VERSION) or 0) >= 1
+end
+
 -- The saved settings, repaired; classData is your class's ClassData table
 -- (nil: no table for your class, and only the generic keys are kept).
 function DDT.SanitizeDB(db, classData)
@@ -408,12 +449,17 @@ function DDT.SanitizeDB(db, classData)
     local sections = type(dots.sections) == "table" and dots.sections or {}
     -- New save: the new look; existing save: the old defaults for a missing key.
     local base = type(db.dots) == "table" and DDT.OLD_TRACKER_DEFAULTS or DDT.TRACKER_DEFAULTS
+    -- First load of the icon layout. Later edits to either switch are independent.
+    local firstIcons = dots.plateIcons == nil and #slots > 0
     local clean = {
+        plateIcons = Bool(dots.plateIcons, true),
+        plateIconSize = Whole(dots.plateIconSize, 16, 36, 22),
         enabled = Bool(dots.enabled, true), riders = Bool(dots.riders, false), theme = Choice(dots.theme, {"compact", "bars"}, "bars"),
         sizes = {compact = SanitizeSizes("compact", sizes.compact), bars = SanitizeSizes("bars", sizes.bars)},
         order = SanitizeOrder(dots.order, slots), health = Bool(dots.health, base.health),
         healthText = Choice(dots.healthText, DDT.HEALTH_TEXTS, "none"), position = Place(dots.position),
-        sections = {}, panelOpacity = {}, onPlates = {}, plateDots = Bool(dots.plateDots, false),
+        sections = {}, panelOpacity = {}, onPlates = {}, plateDots = firstIcons or Bool(dots.plateDots, true),
+        hidePlates = Choice(dots.hidePlates == true and "all" or dots.hidePlates, DDT.HIDE_PLATES, "none"),
         plateDotsOffset = Whole(dots.plateDotsOffset, 0, 120, 50),
         plateDotsOpacity = Whole(dots.plateDotsOpacity, 10, 100, 100),
         trackerSize = dots.trackerSize, grow = {},
@@ -433,6 +479,9 @@ function DDT.SanitizeDB(db, classData)
         -- in DDT ... This includes DoT Colors, tracker panels, etc."): each
         -- slot's and panel's color, and the Warlock's smart curse.
         colors = {}, panelColors = {},
+        -- A switch per DoT (a player, 2026-12-14; Toolkit TRACKER_TRACK):
+        -- only false turns one off.
+        track = {},
         curseMode = Choice(dots.curseMode, DDT.CURSE_MODES, "last"),
         curseMarker = dots.curseMarker ~= false,
         -- "! Curse" has its own switch (Dyre, 2026-11-27: "Keep ! Curse
@@ -463,13 +512,15 @@ function DDT.SanitizeDB(db, classData)
     local grow = type(dots.grow) == "table" and dots.grow or {}
     local show = type(dots.show) == "table" and dots.show or {}
     for _, key in ipairs(DDT.PANELS) do
-        clean.show[key] = show[key] ~= false
+        clean.show[key] = show[key] ~= false and not (firstIcons and key == "list")
         clean.grow[key] = Choice(grow[key], DDT.GROW, "down")
         clean.sections[key] = Place(sections[key])
         clean.panelOpacity[key] = Whole(panelOpacity[key], 10, 100, 100)
     end
     local colors = type(dots.colors) == "table" and dots.colors or {}
+    local track = type(dots.track) == "table" and dots.track or {}
     for _, slot in ipairs(slots) do
+        clean.track[slot.key] = track[slot.key] ~= false
         clean.colors[slot.key] = DDT.SanitizeColor(colors[slot.key], DDT.SanitizeColor(slot.color, "ffffffff"))
         clean.onPlates[slot.key] = Bool(onPlates[slot.key], slot.dot ~= false)
         if slot.lastUsed and type(dots[slot.lastUsed]) == "string" then
@@ -517,6 +568,18 @@ function DDT.SanitizeDB(db, classData)
         -- Off by default: a class Tools AddOn's own messages come first.
         cleanControl.announce[spell.key] = Bool(announce[spell.key], false)
         cleanControl.texts[spell.key] = GroupTextOrDefault(texts[spell.key], DDT.DefaultAnnounceText(spell))
+    end
+    -- Sticky focus, per macro (Dyre, 2026-12-11: "Sticky CC focus"): true
+    -- keeps a live focus, false moves it to your target on each press. Each
+    -- spell's default is its old form: Fear moves it (it hits several mobs),
+    -- Polymorph and the rest keep it.
+    local sticky = type(control.sticky) == "table" and control.sticky or {}
+    cleanControl.sticky = {}
+    for _, def in ipairs(type(classData.macros) == "table" and classData.macros or {}) do
+        local key = DDT.MacroKey(def)
+        if key then
+            cleanControl.sticky[key] = Bool(sticky[key], not def.shift)
+        end
     end
     db.control = cleanControl
     -- The Mage's frozen and chilled arcs (Frost.lua); kept for every class, used by Mages.
@@ -837,9 +900,10 @@ end
 
 -- Startup and commands -------------------------------------------------------
 
-local HELP = DDT.T("/ddt opens the settings; /ddt reset puts the frames back; /ddt reset_focus checks the focus again; "
-    .. "/ddt debug shows what the trackers see; /ddt preview brand shows the Demonic Brand pentagram on your "
-    .. "target (Warlocks, WoW: Forever); /ddt preview chill shows the Winter's Chill arc on your target (Mages).")
+local HELP = DDT.T("/ddt opens the settings; /ddt reset puts the frames back; "
+    .. "/ddt reset_focus checks the focus again; /ddt debug shows what the trackers see; "
+    .. "/ddt show brand shows the Demonic Brand pentagram on your target (Warlocks, WoW: Forever); "
+    .. "/ddt show chill shows the Winter's Chill arc on your target (Mages).")
 
 local function HandleCommand(message)
     local command, argument = (message or ""):lower():match("^%s*(%S*)%s*(%S*)")
@@ -857,9 +921,11 @@ local function HandleCommand(message)
         for _, line in ipairs(DDT.DebugLines()) do
             DDT.Report(line)
         end
-    elseif command == "preview" and (argument == "chill" or (argument == "" and DDT.class == "MAGE")) then
+    -- "show" matches /dbr show (Dyre, 2026-12-08); "preview" still works for old habits and older guides.
+    elseif (command == "show" or command == "preview")
+            and (argument == "chill" or (argument == "" and DDT.class == "MAGE")) then
         DDT.PreviewChill()
-    elseif command == "preview" and (argument == "" or argument == "brand") then
+    elseif (command == "show" or command == "preview") and (argument == "" or argument == "brand") then
         DDT.PreviewBrand()
     else
         DDT.Report(HELP)

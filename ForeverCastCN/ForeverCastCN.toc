@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: 无限 · 施法指引
+## Notes: 术士、德鲁伊、圣骑士、牧师中文输出优先级。输入 /fc 查看帮助。
+## Version: 0.21.0
+## SavedVariablesPerCharacter: ForeverCastCNDB
+Rules.lua
+Combat.lua
+Rotation.lua
+Affliction.lua
+Resources.lua
+Procs.lua
+Display.lua
+Channel.lua
+Diagnostics.lua
+OptionsCN.lua
+Guide.lua

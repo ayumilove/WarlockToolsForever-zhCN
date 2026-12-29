@@ -1,0 +1,333 @@
+local addonName, ns = ...
+
+-- Dyre's Toolkit: what Dyre's AddOns share that is code, not sound (sounds
+-- are Dyre's Sounds, apart for licensing). One layout mode for every
+-- Dyre's AddOn's frames, the grid, snapping across AddOns, the minimap menu,
+-- and the "Dyre's AddOns" settings home. Each AddOn keeps its own frames,
+-- positions, and settings; it registers them here. Since 2.9.0 it also has
+-- features of its own for every player: group warnings (threat labels, the
+-- Pet Taunt warning) and tank tools (Tank.lua and the files after it).
+--
+-- The interface (contract 1), reached with DyresToolkit.RequireContract(1):
+--   RegisterAddOn(info)            info.addon (folder), info.title, and optional
+--                                  info.setLocked(locked), info.openSettings()
+--   AddOns()                       the registered AddOns, in order
+--   IsLocked(), SetLocked(locked), Lock(), Unlock(), ToggleLock()
+--   RegisterMovable(frame, save)   save(position) stores {point, relativePoint, x, y}
+--   BeginDrag(frame), EndDrag(frame), ScaleKeepingCenter(frame, scale)
+--   RegisterSettingsCategory(name) a page under "Dyre's AddOns": category, layout
+--   SettingsCategory()             the "Dyre's AddOns" category
+--   OpenSettings(category)         opens a page, never in combat
+--   ResizeFromCenter(frame, scale, width, height)  keeps the center (1.1.0)
+-- Contract 2 (2.0.0) adds widgets, which own all placement for an AddOn:
+--   CreateWidget(spec), AddWidgetSettings(category, layout, widget, opts),
+--   ResetWidgets(addon), Widgets(addon); see Widgets.lua.
+-- 2.14.0 adds ShowWelcome(): false when the player turned off the welcome
+-- line at login. Test for the function; without it, print the line.
+-- 2.28.0 adds "Show nameplates farther away" (Settings.lua): FarNameplates(),
+-- SetFarNameplates(on), and AddNameplateRangeSetting(category, layout, opts),
+-- the same checkbox on an AddOn's page. Test for the function.
+local DyresToolkit = {}
+_G.DyresToolkit = DyresToolkit
+ns.toolkit = DyresToolkit
+
+local CONTRACT = 2
+ns.TITLE = "Dyre's Toolkit"
+ns.PREFIX = "Dyre: "
+-- Grid spacing, in UIParent units.
+ns.GRID_MIN, ns.GRID_MAX, ns.GRID_STEP = 8, 128, 4
+ns.DEFAULT_GRID = 32
+
+function DyresToolkit.RequireContract(required)
+    if type(required) == "number" and required >= 1 and required <= CONTRACT then
+        return DyresToolkit
+    end
+end
+
+function ns.Report(message)
+    DEFAULT_CHAT_FRAME:AddMessage(ns.PREFIX .. tostring(message))
+end
+
+-- Saved settings (account-wide), repaired on load so a damaged or older
+-- table cannot break the toolkit.
+function ns.SanitizeDB(db)
+    db = type(db) == "table" and db or {}
+    if type(db.locked) ~= "boolean" then
+        db.locked = true
+    end
+    if type(db.grid) ~= "boolean" then
+        db.grid = true
+    end
+    if type(db.snapToGrid) ~= "boolean" then
+        db.snapToGrid = true
+    end
+    if type(db.welcome) ~= "boolean" then
+        db.welcome = true
+    end
+    -- The Text to Speech voice for Dyre's AddOns (2.22.0): a voice ID, else
+    -- nil for the game's own Text to Speech voice.
+    if type(db.speechVoice) ~= "number" or db.speechVoice ~= db.speechVoice or db.speechVoice < 0
+            or db.speechVoice ~= math.floor(db.speechVoice) then
+        db.speechVoice = nil
+    end
+    local size = tonumber(db.gridSize)
+    if not size or size ~= size then
+        size = ns.DEFAULT_GRID
+    end
+    db.gridSize = math.max(ns.GRID_MIN, math.min(ns.GRID_MAX, math.floor(size + 0.5)))
+    -- LibDBIcon's own table: hide, and the icon's angle.
+    if type(db.minimap) ~= "table" then
+        db.minimap = {}
+    end
+    if db.minimap.hide ~= nil and type(db.minimap.hide) ~= "boolean" then
+        db.minimap.hide = nil
+    end
+    return db
+end
+
+-- Until SavedVariables load, a fresh table, so early calls are safe.
+ns.db = ns.SanitizeDB(nil)
+
+-- The AddOns that use the toolkit, by folder name, in the order they came.
+local members, order = {}, {}
+
+local function ValidName(value)
+    return type(value) == "string" and value:find("%S") ~= nil
+end
+
+function DyresToolkit.RegisterAddOn(info)
+    if type(info) ~= "table" or not ValidName(info.addon) or not ValidName(info.title) then
+        return false
+    end
+    if not members[info.addon] then
+        order[#order + 1] = info.addon
+    end
+    members[info.addon] = info
+    -- Joining while frames are unlocked: show this AddOn's frames too.
+    if not ns.db.locked and type(info.setLocked) == "function" then
+        info.setLocked(false)
+    end
+    return true
+end
+
+function DyresToolkit.AddOns()
+    local list = {}
+    for _, name in ipairs(order) do
+        list[#list + 1] = members[name]
+    end
+    -- By the name shown under "Dyre's AddOns" (ns.ShortName, in Settings.lua).
+    table.sort(list, function(a, b) return ns.ShortName(a.title):lower() < ns.ShortName(b.title):lower() end)
+    return list
+end
+
+function DyresToolkit.IsLocked()
+    return ns.db.locked
+end
+
+-- One layout mode for every Dyre's AddOn. Each AddOn's own setLocked shows
+-- or hides its samples and outlines; the toolkit says one line for all.
+function DyresToolkit.SetLocked(locked)
+    locked = locked == true
+    ns.db.locked = locked
+    for _, name in ipairs(order) do
+        local info = members[name]
+        if type(info.setLocked) == "function" then
+            info.setLocked(locked)
+        end
+    end
+    ns.RefreshGrid()
+    if ns.RefreshWidgets then
+        ns.RefreshWidgets()
+    end
+    if ns.RefreshMinimap then
+        ns.RefreshMinimap()
+    end
+    if locked then
+        ns.Report("Frames locked.")
+    elseif InCombatLockdown() then
+        ns.Report("Frames unlocked: they can be dragged after combat.")
+    else
+        ns.Report("Frames unlocked: drag them where you want (Shift-drag moves a snapped group), "
+            .. "then type /dyre lock.")
+    end
+end
+
+function DyresToolkit.Lock()
+    DyresToolkit.SetLocked(true)
+end
+
+function DyresToolkit.Unlock()
+    DyresToolkit.SetLocked(false)
+end
+
+function DyresToolkit.ToggleLock()
+    DyresToolkit.SetLocked(not ns.db.locked)
+end
+
+function ns.SetGrid(shown)
+    ns.db.grid = shown == true
+    ns.RefreshGrid()
+end
+
+function ns.SetSnapToGrid(snap)
+    ns.db.snapToGrid = snap == true
+end
+
+-- The welcome line at login (2.14.0; Dyre, 2026-11-23: "toggle off our
+-- welcome messages unless there is an error/problem"). One account-wide
+-- switch for every Dyre's AddOn. An AddOn asks before it prints its
+-- title-and-version line (and any "ready" line); it always prints errors
+-- and problems. Without this function (an older toolkit, or none), it
+-- prints the welcome line as before.
+function DyresToolkit.ShowWelcome()
+    return ns.db.welcome ~= false
+end
+
+function ns.SetWelcome(shown)
+    ns.db.welcome = shown == true
+end
+
+-- The Text to Speech voice (2.22.0; a CurseForge player: "is there a way to
+-- select different voices, like the ingame voice assist provides, I prefer
+-- Zira over the default"; Dyre, 2026-12-01: "Add our own"). One account-wide
+-- choice for every Dyre's AddOn, so the game's own voice (used for chat) can
+-- stay as it is. Dyre's Sounds asks SpeechVoice() before it speaks; nil means
+-- the game's voice. A saved voice the client no longer lists counts as nil.
+-- The toolkit itself still plays nothing.
+DyresToolkit.SPEECH_VOICE_VERSION = 1
+
+-- The client's voices as {voiceID, name} in its order, or an empty list.
+function DyresToolkit.SpeechVoices()
+    local list = {}
+    if type(C_VoiceChat) ~= "table" or type(C_VoiceChat.GetTtsVoices) ~= "function" then
+        return list
+    end
+    local voices = C_VoiceChat.GetTtsVoices()
+    for _, voice in ipairs(type(voices) == "table" and voices or {}) do
+        if type(voice) == "table" and type(voice.voiceID) == "number" and type(voice.name) == "string"
+                and voice.name ~= "" then
+            list[#list + 1] = {voiceID = voice.voiceID, name = voice.name}
+        end
+    end
+    return list
+end
+
+function DyresToolkit.SpeechVoice()
+    local id = ns.db.speechVoice
+    if type(id) ~= "number" then
+        return nil
+    end
+    for _, voice in ipairs(DyresToolkit.SpeechVoices()) do
+        if voice.voiceID == id then
+            return id
+        end
+    end
+    return nil
+end
+
+-- A click slot (a DoT tracker recast slot, a Fear or Banish slot) needs only
+-- the left button. Every other mouse button goes through it to the game, so
+-- turning, mouselook, or a binding on a side button still works with the
+-- pointer over a slot. The game lets this change only out of combat.
+local PASS_BUTTONS = {"RightButton", "MiddleButton", "Button4", "Button5"}
+
+function DyresToolkit.PassOtherButtons(frame)
+    if type(frame) == "table" and type(frame.SetPassThroughButtons) == "function"
+            and not InCombatLockdown() then
+        frame:SetPassThroughButtons(unpack(PASS_BUTTONS))
+        return true
+    end
+    return false
+end
+
+function ns.SetSpeechVoice(id)
+    ns.db.speechVoice = ns.SanitizeDB({speechVoice = tonumber(id)}).speechVoice
+end
+
+function ns.SetGridSize(size)
+    ns.db.gridSize = ns.SanitizeDB({gridSize = size}).gridSize
+    ns.RefreshGrid(true)
+end
+
+-- /dyre, and /dyretoolkit in case another AddOn uses /dyre.
+local USAGE = "Use /dyre (settings), /dyre unlock, /dyre lock, /dyre grid, /dyre snap, /dyre minimap, "
+    .. "or /dyre debug."
+-- The threat, tank, and swing words moved to Dyre's Threat and Combat Tools
+-- in 2.16.0 (Dyre, 2026-11-26). Its own command is /dct.
+ns.MOVED_WORDS = {pull = true, tank_reset = true, tank_debug = true, debug_threat = true, debug_taunts = true,
+    debug_dots = true, threat_debug = true, taunt_debug = true, swing_reset = true, debug_swing = true}
+ns.MOVED = "The threat labels, tank tools, and swing timer are now in Dyre's Threat and Combat Tools: "
+    .. "install it from CurseForge, then use /dct."
+
+function ns.HandleCommand(message)
+    local command = type(message) == "string" and message:match("^%s*(%S*)")
+    command = command and command:lower()
+    if command and ns.MOVED_WORDS[command] then
+        ns.Report(ns.MOVED)
+        return
+    end
+    command = type(message) == "string" and message:match("^%s*(%S*)%s*$")
+    command = command and command:lower()
+    if command == "" then
+        DyresToolkit.OpenSettings()
+    elseif command == "unlock" then
+        DyresToolkit.Unlock()
+    elseif command == "lock" then
+        DyresToolkit.Lock()
+    elseif command == "grid" then
+        ns.SetGrid(not ns.db.grid)
+        ns.Report(ns.db.grid and "The grid shows while frames are unlocked." or "The grid is hidden.")
+    elseif command == "snap" then
+        ns.SetSnapToGrid(not ns.db.snapToGrid)
+        ns.Report(ns.db.snapToGrid and "Frames snap to the grid." or "Frames no longer snap to the grid.")
+    elseif command == "minimap" then
+        ns.SetMinimapShown(ns.db.minimap.hide == true)
+    elseif command == "weapon" and ns.ReportWeaponEnchant then
+        ns.ReportWeaponEnchant()
+    elseif command == "debug" then
+        -- Until reload: failing hooks of other AddOns are said in chat
+        -- (HealthBars.lua), the ones so far first.
+        ns.debug = not ns.debug
+        ns.Report(ns.debug and "Debug mode is on until you reload." or "Debug mode is off.")
+        if ns.debug and ns.ReportProblems then
+            ns.ReportProblems()
+        end
+    else
+        ns.Report(USAGE)
+    end
+end
+
+SLASH_DYRESTOOLKIT1 = "/dyre"
+SLASH_DYRESTOOLKIT2 = "/dyretoolkit"
+SlashCmdList.DYRESTOOLKIT = function(message) ns.HandleCommand(message) end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function(self, event, name)
+    if event == "ADDON_LOADED" then
+        if name == addonName then
+            self:UnregisterEvent("ADDON_LOADED")
+            DyresToolkitDB = ns.SanitizeDB(DyresToolkitDB)
+            ns.db = DyresToolkitDB
+            -- Frames always start locked: an unlocked layout from last time
+            -- would leave every AddOn's samples on screen.
+            ns.db.locked = true
+        end
+        return
+    end
+    self:UnregisterEvent("PLAYER_LOGIN")
+    ns.InitializeSettings()
+    -- The plate distance again at login: the player or another AddOn may have
+    -- changed it (Settings.lua, "Show nameplates farther away").
+    ns.ApplyNameplateRange()
+    ns.InitializeMinimap()
+    -- The toolkit page's end: the link to Dyre's Threat and Combat Tools
+    -- (where its sections were before 2.16.0), then the Profile section.
+    local category, layout = ns.HomeCategory()
+    DyresToolkit.AddSettingsLink(category, layout, {addon = "DyresCombatTools",
+        name = "Threat and Combat Tools", button = "Open",
+        tooltip = "Dyre's Threat and Combat Tools: threat labels and sounds, tank tools, and the swing timer.",
+        missing = "These are now in Dyre's Threat and Combat Tools: install it from CurseForge."})
+    ns.AddProfileSettings(category, layout)
+end)

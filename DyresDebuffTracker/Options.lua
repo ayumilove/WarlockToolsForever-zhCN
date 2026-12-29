@@ -26,6 +26,14 @@ local PANEL_NAMES = {{"target", DDT.T("Target")}, {"focus", DDT.T("Focus")}, {"l
 local PANEL_KEYS = {target = DDT.T("target"), focus = DDT.T("focus"), list = DDT.T("list")}
 local SIZE_LABELS = {iconSize = DDT.T("Icon size"), nameWidth = DDT.T("Name width"),
     textScale = DDT.T("Text size"), barWidth = DDT.T("Bar width"), lineHeight = DDT.T("Line height")}
+-- A look's row names say the look (Dyre, 2026-12-09, after Dyra's page showed
+-- two greyed "Text size" and "Name position" rows: "Yes, rename them").
+local function LookLabel(theme, label)
+    if label:sub(1, 4) == "Bar " then
+        return DDT.T(label)
+    end
+    return DDT.T(theme == "bars" and "Bar " or "Compact ") .. DDT.T(label):lower()
+end
 local SIZE_TIPS = {nameWidth = DDT.T("The room for the mob's name beside the icons.")}
 local NAME_POSITION_LABELS = {left = DDT.T("Left"), right = DDT.T("Right"), above = DDT.T("Above"),
     below = DDT.T("Below")}
@@ -449,7 +457,7 @@ local function ChillSection(category, layout)
     NeedsKnown(Nest(Slider(category, "DDT_CHILL_OFFSET", DDT.T("Height above nameplate"), Chill, "offset",
         offset.default, offset.min, offset.max, Tip(DDT.T("How far above the nameplate the arc sits.")),
         DDT.RefreshChill), master, On), known)
-    NeedsKnown(GreyLabel(Button(layout, DDT.T("Preview Winter's Chill"), DDT.T("Preview"), DDT.PreviewChill,
+    NeedsKnown(GreyLabel(Button(layout, DDT.T("Show on your target"), DDT.T("Show"), DDT.PreviewChill,
         Tip(DDT.T("Shows the arc on your target's nameplate so you can set its size and height. Press again to "
             .. "hide it.")))),
         known)
@@ -511,7 +519,7 @@ local function BrandSection(category, layout)
     NeedsKnown(Nest(Slider(category, "DDT_BRAND_OFFSET", DDT.T("Height above nameplate"), Brand, "offset",
         offset.default, offset.min, offset.max, Tip(DDT.T("How far above the nameplate the pentagram sits.")),
         DDT.RefreshBrand), master, On), known)
-    NeedsKnown(GreyLabel(Button(layout, DDT.T("Preview Demonic Brand"), DDT.T("Preview"), DDT.PreviewBrand,
+    NeedsKnown(GreyLabel(Button(layout, DDT.T("Show on your target"), DDT.T("Show"), DDT.PreviewBrand,
         Tip(DDT.T("Shows the pentagram on your target's nameplate so you can set its size and height. Press "
             .. "again to hide it.")))),
         known)
@@ -615,7 +623,7 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
             for _, spec in ipairs(DDT.SIZE_SPECS[theme]) do
                 local label = SIZE_LABELS[spec.key]
                 local setting = Register(category, id .. theme:upper() .. "_" .. spec.key:upper(),
-                    Settings.VarType.Number, label, spec.default,
+                    Settings.VarType.Number, LookLabel(theme, label), spec.default,
                     function() return Sizes()[spec.key] end,
                     function(value)
                         if type(value) == "number" then
@@ -646,7 +654,7 @@ local function PanelSections(category, layout, master, On, Changed, Rebuilt)
                 positions[#positions + 1] = {position, NAME_POSITION_LABELS[position]}
             end
             Nest(ForLook(OnlyWhenOurs(Choice(category, id .. theme:upper() .. "_NAMEPOSITION",
-                DDT.T("Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
+                LookLabel(theme, "Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
                 DDT.T("Where the mob's name sits in this panel's rows."), Rebuilt), "tracker"), ThisLook), master, On,
                 {"DDT_DOTS_THEME"})
         end
@@ -840,7 +848,8 @@ local function TrackerSection(category, layout, ctx)
         for _, spec in ipairs(DDT.SIZE_SPECS[theme]) do
             local label = SIZE_LABELS[spec.key]
             local setting = Register(category, "DDT_DOTS_" .. theme:upper() .. "_"
-                .. spec.key:upper(), Settings.VarType.Number, label, spec.default,
+                .. spec.key:upper(), Settings.VarType.Number, LookLabel(theme, label),
+                spec.default,
                 function() return Sizes()[spec.key] end,
                 function(value)
                     if type(value) == "number" then
@@ -870,7 +879,7 @@ local function TrackerSection(category, layout, ctx)
             positions[#positions + 1] = {key, NAME_POSITION_LABELS[key]}
         end
         Nest(ForLook(OnlyWhenOurs(Choice(category, "DDT_DOTS_" .. theme:upper() .. "_NAMEPOSITION",
-            DDT.T("Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
+            LookLabel(theme, "Name position"), Sizes, "namePosition", DDT.DEFAULT_NAME_POSITION[theme], positions,
             DDT.T("Where the mob's name sits in each row."), Rebuilt), "tracker"), ThisLook), master, On,
             {"DDT_DOTS_THEME"})
     end
@@ -991,11 +1000,24 @@ local function DotsSection(category, layout, ctx)
     local function Rebuilt() DDT.RefreshDots(true) end
     if dots and (own or Status(layout, "dots", NO_DOTS)) then
     local plates = Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_PLATES", DDT.T("Show DoT dots on nameplates"),
-        Dots, "plateDots", false, DDT.T("Shows a dot above each enemy nameplate for each of your DoTs, lit while "
+        Dots, "plateDots", true, DDT.T("Shows a dot above each enemy nameplate for each of your DoTs, lit while "
             .. "it is up."), Changed), "tracker"), master, On)
+    local function PlateLayout()
+        if DDT.plateDots and DDT.plateDots.ApplyLayout then
+            DDT.plateDots:ApplyLayout()
+        else
+            Changed()
+        end
+    end
     local function PlatesOn() return DDT.db.dots.enabled and DDT.db.dots.plateDots end
+    Nest(OnlyWhenOurs(Flag(category, "DDT_PLATE_ICONS", DDT.T("Spell icons and timers"), Dots,
+        "plateIcons", true, DDT.T("Grey when missing. Your active effects show their icon and remaining time. Turn off for dots."),
+        Changed), "tracker"), plates, PlatesOn)
+    Nest(OnlyWhenOurs(Slider(category, "DDT_PLATE_ICON_SIZE", DDT.T("Nameplate icon size"), Dots,
+        "plateIconSize", 22, 16, 36, DDT.T("Size of the spell icons above enemy nameplates."), PlateLayout),
+        "tracker"), plates, PlatesOn)
     Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PLATES_OFFSET", DDT.T("Dot height above nameplates"), Dots,
-        "plateDotsOffset", 50, 0, 120, DDT.T("How far above the nameplate the dots sit."), Changed), "tracker"),
+        "plateDotsOffset", 50, 0, 120, DDT.T("How far above the nameplate the dots sit."), PlateLayout), "tracker"),
         plates, PlatesOn)
     Nest(OnlyWhenOurs(Slider(category, "DDT_DOTS_PLATES_OPACITY", DDT.T("Nameplate dot opacity"), Dots,
         "plateDotsOpacity", 100, 10, 100, DDT.T("How solid the nameplate dots are."),
@@ -1014,6 +1036,13 @@ local function DotsSection(category, layout, ctx)
     Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_WARN_SOUND", DDT.T("Chime with the DoT warning"), Dots,
         "warnSound", true, DDT.T("Play a sound with the flash."), nil), "tracker"), dotWarn,
         function() return DDT.db.dots.enabled and DDT.db.dots.dotWarn end)
+    -- Hide nameplates (ShadowTech87 on CurseForge, 2026-12-09): the game's
+    -- plates turn invisible but keep working, so the marks on them stay.
+    -- Three choices (Dyre, 2026-12-09: "Hide All, Hide Enemy, or Don't Hide").
+    Nest(Choice(category, "DDT_DOTS_HIDE_PLATES", DDT.T("Hide nameplates"), Dots, "hidePlates", "none",
+        {{"all", DDT.T("Hide all")}, {"enemy", DDT.T("Hide enemy")}, {"none", DDT.T("Don't hide")}},
+        DDT.T("Makes the chosen nameplates invisible, but your DoT dots and timers on them still show."),
+        function() DDT.RefreshHidePlates() end), master, On)
     -- Each DoT's place, color, and nameplate dot (WTF's DoTs page, moved here).
     local slots = DDT.classData.dots or {}
     if #slots > 0 then
@@ -1051,16 +1080,41 @@ local function DotsSection(category, layout, ctx)
         end
         local function Colors() return DDT.db.dots.colors end
         local function OnPlates() return DDT.db.dots.onPlates end
+        -- A switch per DoT (a player, 2026-12-14; Dyre: "a check-box to
+        -- disable/enable tracking for each dot the caster knows"), with a
+        -- Toolkit that has it (TRACKER_TRACK). Greyed until you know the
+        -- spell, and for a side-effect DoT while Side-effect DoTs is off.
+        -- The DoT's color and nameplate rows grey with it.
+        local function Track() return DDT.db.dots.track end
+        local trackable = DDT.toolkit and type(DDT.toolkit.TRACKER_TRACK) == "number"
         for _, slot in ipairs(slots) do
-            Nest(OnlyWhenOurs(Swatch(category, "DDT_DOTS_COLOR_" .. slot.key:upper(),
-                string.format(DDT.T("%s color"), DDT.T(slot.label)), Colors, slot.key,
+            local key, also = slot.key, nil
+            if trackable then
+                local function Allowed() return not slot.rider or DDT.db.dots.riders == true end
+                local function Known() return DDT.dotTracker ~= nil and DDT.dotTracker:KnowsSlot(key) end
+                Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_TRACK_" .. key:upper(),
+                    string.format(DDT.T("Track %s"), DDT.T(slot.label)), Track, key,
+                    true, function()
+                        return string.format(DDT.T("Shows %s on the DoT tracker and on nameplates."),
+                            DDT.T(slot.label))
+                            .. (not Allowed() and DDT.T(" Greyed out: Side-effect DoTs is off.")
+                                or not Known() and DDT.T(" Greyed out until you learn it.") or "")
+                    end, Rebuilt), "tracker"), master, function() return On() and Allowed() and Known() end,
+                    slot.rider and {"DDT_DOTS_RIDERS"} or nil)
+                also = {"DDT_DOTS_TRACK_" .. key:upper()}
+            end
+            local function Tracked() return not trackable or Track()[key] ~= false end
+            Nest(OnlyWhenOurs(Swatch(category, "DDT_DOTS_COLOR_" .. key:upper(),
+                string.format(DDT.T("%s color"), DDT.T(slot.label)), Colors, key,
                 DDT.SanitizeColor(slot.color, "ffffffff"),
                 string.format(DDT.T("The color of %s on the tracker's bars and nameplate dots."),
-                    DDT.T(slot.label)), DDT.RefreshDotColors), "tracker"), master, On)
-            Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_ONPLATE_" .. slot.key:upper(),
-                string.format(DDT.T("%s dot on nameplates"), DDT.T(slot.label)), OnPlates, slot.key,
+                    DDT.T(slot.label)), DDT.RefreshDotColors), "tracker"), master,
+                function() return On() and Tracked() end, also)
+            Nest(OnlyWhenOurs(Flag(category, "DDT_DOTS_ONPLATE_" .. key:upper(),
+                string.format(DDT.T("%s dot on nameplates"), DDT.T(slot.label)), OnPlates, key,
                 slot.dot ~= false, string.format(DDT.T("Shows a %s dot above nameplates."), DDT.T(slot.label)),
-                Changed), "tracker"), plates, PlatesOn)
+                Changed), "tracker"), plates,
+                function() return PlatesOn() and Tracked() end, also)
         end
         Greyed(Button(layout, DDT.T("Each DoT"), DDT.T("Reset order and colors"), function()
             local dots = DDT.db.dots
@@ -1179,12 +1233,32 @@ local function ControlSection(category, layout, ctx)
                 Changed), "control"), macros, MacrosOn)
         end
     end
+    -- Sticky focus, one switch per macro (Dyre, 2026-12-11), greyed with the
+    -- macros off or a Dyre's Toolkit older than 2.27.0.
+    local function Sticky() return DDT.db.control.sticky end
+    local function StickyOn() return MacrosOn() and DDT.StickyFocusWorks() end
+    local labels = {}
+    for _, spell in ipairs(spells) do
+        labels[spell.key] = spell.label
+    end
+    for _, def in ipairs(DDT.classData.macros or {}) do
+        local key = DDT.MacroKey(def)
+        local label = key and (labels[key] or def.label)
+        if label then
+            Nest(OnlyWhenOurs(Flag(category, "DDT_CONTROL_STICKY_" .. key:upper(),
+                string.format(DDT.T("%s sticky focus"), DDT.T(label)), Sticky, key, not def.shift,
+                string.format(DDT.T("When on, the %s macro keeps casting on the same mob until it dies; "
+                    .. "when off, each press casts on your target and makes it the new focus."), DDT.T(label)),
+                Changed), "control"), macros, StickyOn)
+        end
+    end
     Heading(layout, DDT.T("Tell your group"))
     local function Announce() return DDT.db.control.announce end
     for _, spell in ipairs(spells) do
         Nest(OnlyWhenOurs(Flag(category, "DDT_ANNOUNCE_" .. spell.key:upper(), DDT.T(spell.label), Announce,
             spell.key, false, string.format(DDT.T("Tells your party or raid as you cast it: %s"),
-                DDT.db.control.texts[spell.key]), Changed), "control"),
+                DDT.db.control.texts[spell.key]), Changed),
+            "control"),
             master, On)
     end
     Nest(OnlyWhenOurs(Flag(category, "DDT_ANNOUNCE_SAY", DDT.T("Say instead of party or raid"), Control, "say",
@@ -1297,6 +1371,14 @@ function DDT.InitializeOptions()
     else
         Heading(layout, {DDT.T("DoTs, crowd control, and debuff cues for your class."),
             DDT.T("Each has its own page below.")})
+    end
+    -- "Show nameplates farther away" (Dyre, 2026-12-13: "The one owner is the
+    -- Toolkit, but users can set it in either addon"): the toolkit's checkbox
+    -- (Toolkit 2.28.0); an older toolkit has none, and DDT adds nothing.
+    if type(DDT.toolkit.AddNameplateRangeSetting) == "function" then
+        DDT.toolkit.AddNameplateRangeSetting(category, layout, {addon = "DyresDebuffTracker",
+            tooltip = DDT.T("Shows nameplates out to 80 yards instead of the game's usual 41 or 45, so the nameplate "
+                .. "DoT dots show on mobs farther away.")})
     end
     DDT.dotsCategory = Page(category, "tracker")
     if DDT.classData and #(DDT.classData.dots or {}) > 0 then

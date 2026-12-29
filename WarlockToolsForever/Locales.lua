@@ -30,7 +30,7 @@ local enUS = {
         title = "Announce",
         channelLabel = "Group messages go to",
         channelGroup = "Raid or party (nothing when alone)",
-        channelSay = "Say (the game may block it outdoors)",
+        channelSay = "Say (outdoors, at your next key press or click)",
         rows = {
             summonGroup = "Ritual of Summoning: tell the group",
             summonWhisper = "Ritual of Summoning: whisper the target",
@@ -77,7 +77,7 @@ local zhCN = {
         title = "通报",
         channelLabel = "团队消息发送到",
         channelGroup = "团队或小队（单人时不发送）",
-        channelSay = "说（野外可能被系统拦截）",
+        channelSay = "说（野外在下次按键或点击时发送）",
         rows = {
             summonGroup = "召唤仪式：通知团队",
             summonWhisper = "召唤仪式：密语目标",
@@ -110,6 +110,25 @@ WTF.L = WTF.LOCALES[type(GetLocale) == "function" and GetLocale() or "enUS"] or 
 -- Spell and item proper nouns never go through this table: WTF.SpellName and
 -- WTF.ItemName take them from the client, so they match its language exactly.
 local zhText = {
+    ["Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing, and warnings when you have no demon out, your Soulstone is about to end, or your Voidwalker's Torment is on autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge."] = "缺少恶魔护甲、未召唤恶魔、灵魂石即将结束，或非坦克组队时虚空行者自动嘲讽，都会在这里提醒。请从 CurseForge 安装 Dyre’s Buff Reminders。",
+    ["Dyre's Threat and Combat Tools warns you when your pet's taunt is on autocast in a group you don't tank, and adds a swing timer for your wand and threat warnings. Install Dyre's Threat and Combat Tools from CurseForge."] = "非坦克组队时提醒宠物自动嘲讽，并提供魔杖攻击计时与仇恨警告。请从 CurseForge 安装 Dyre’s Threat and Combat Tools。",
+    ["Dyre's Buff Reminders adds the Consumables bar here: a count of your Infernal Stones and Demonic Figurines, and icons when your weapon has no wizard or mana oil or you have no food buff. Install Dyre's Buff Reminders from CurseForge."] = "显示地狱火石和恶魔雕像数量，提醒补充武器油及食物增益。请从 CurseForge 安装 Dyre’s Buff Reminders。",
+    ["Dyre's Buff Reminders adds the low mana warning here: \"Low mana\" on screen, and a sound when a fight starts, while your mana is at or below a set percent, so you can drink first. Install Dyre's Buff Reminders from CurseForge."] = "法力值过低时在屏幕上提醒，进入战斗时播放声音。请从 CurseForge 安装 Dyre’s Buff Reminders。",
+    ["Dyre's Buff Reminders adds the low health warning here: \"Low health\" on screen, and a sound when a fight starts, while your health is at or below a set percent, so you can heal up first. Install Dyre's Buff Reminders from CurseForge."] = "生命值过低时在屏幕上提醒，进入战斗时播放声音。请从 CurseForge 安装 Dyre’s Buff Reminders。",
+    ["Consumables"] = "消耗品",
+    ["Low mana warning"] = "低法力值警告",
+    ["Low health warning"] = "低生命值警告",
+    ["Pet taunt warning"] = "宠物嘲讽提醒",
+    ["Open Threat and Combat settings"] = "打开仇恨与战斗设置",
+    ["the pet taunt warning"] = "宠物嘲讽提醒",
+    ["Open Consumables settings"] = "打开消耗品设置",
+    ["the Consumables bar"] = "消耗品栏",
+    ["Open Low mana settings"] = "打开低法力值设置",
+    ["the low mana warning"] = "低法力值警告",
+    ["Open Low health settings"] = "打开低生命值设置",
+    ["the low health warning"] = "低生命值警告",
+    ["Mute the demon's whip"] = "静音恶魔鞭声",
+    ["Silence the whip cracks of your Succubus or Incubus, and of any other whip that sounds the same."] = "关闭魅魔、夜魔及其他使用相同音效的鞭声。",
     ["%T is your target's full name, and %Z is your zone. Press Enter to keep an edit, or Escape to undo it. "] =
         "%T 是目标的完整名字，%Z 是你所在的区域。按回车保存修改，按 Esc 撤销。",
     ["The Fear and Banish messages are on the %s page."] = "恐惧与放逐的通报在“%s”页面。",

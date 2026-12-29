@@ -1,0 +1,2406 @@
+diff --git a/upstream/WarlockToolsForever/Announce.lua b/WarlockToolsForever/Announce.lua
+index ed72b81..05fdaea 100644
+--- a/upstream/WarlockToolsForever/Announce.lua
++++ b/WarlockToolsForever/Announce.lua
+@@ -169,6 +169,12 @@ local KINDS = {
+ -- Forever character has a first and a last name: in client a whisper to the
+ -- first name alone failed, while "First-Last" reached the player.
+ local function Announce(kind, target, whisperTo)
++    -- A self-cast (Soulstone on yourself) is not news to the person casting
++    -- it, and whispering yourself is noise. The cast filter above normally
++    -- catches this; keep the send path closed too.
++    if WTF.IsPlayerName(target) or WTF.IsPlayerName(whisperTo) then
++        return
++    end
+     local settings = WTF.db.announce
+     local keys = KINDS[kind]
+     if settings[keys.group] then
+@@ -189,6 +195,9 @@ function WTF.WhisperHealthstoneGift(target, whisperTo)
+     if not settings.enabled or not settings.healthstoneWhisper or not target then
+         return
+     end
++    if WTF.IsPlayerName(target) or WTF.IsPlayerName(whisperTo) then
++        return
++    end
+     SendChat(WTF.FormatAnnouncement(settings.healthstoneWhisperText, target), "WHISPER", whisperTo or target)
+     announce.lastWhisper = whisperTo or target
+ end
+@@ -223,9 +232,10 @@ local function KindOf(spellID)
+ end
+ 
+ -- Whether a cast target name is you. In client a Soulstone on yourself was
+--- whispered to you: the cast named you "First-Last", your full name.
++-- whispered to you: the cast named you "First-Last", your full name; other
++-- paths use "player" or only "First", which Core's helper also recognizes.
+ local function IsSelf(target)
+-    return IsSelfName(target)
++    return WTF.IsPlayerName(target)
+ end
+ 
+ local function IsUsableTarget(target)
+@@ -330,10 +340,11 @@ events:SetScript("OnEvent", function(_, event, unit, first, second, third)
+         end
+         if unit == addonName and chatType and not announce.blocked[chatType] then
+             announce.blocked[chatType] = true
++            local page = WTF.L.announcePage
+             if chatType == "SAY" then
+-                WTF.Report("The game blocked the Say announcement. Choose Group in the Announce settings.")
++                WTF.Report(page.blockedSay)
+             else
+-                WTF.Report("The game blocked the " .. chatType:lower() .. " message. Turn it off in the Announce settings.")
++                WTF.Report(string.format(page.blockedChat, page.chatNames[chatType] or chatType:lower()))
+             end
+         end
+         return
+diff --git a/upstream/WarlockToolsForever/Commands.lua b/WarlockToolsForever/Commands.lua
+index 8bbee06..9f8d83a 100644
+--- a/upstream/WarlockToolsForever/Commands.lua
++++ b/WarlockToolsForever/Commands.lua
+@@ -1,9 +1,9 @@
+ local _, WTF = ...
+ 
+-local USAGE = "Use /wtf, /wtf options, /wtf shards, /wtf stones, /wtf unlock, /wtf lock, /wtf reset, "
++local USAGE = WTF.T("Use /wtf, /wtf options, /wtf shards, /wtf stones, /wtf unlock, /wtf lock, /wtf reset, "
+     .. "/wtf debug_shards, /wtf debug_delete, "
+-    .. "/wtf debug_stones, /wtf debug_click, /wtf debug_announce, /wtf debug_emote, or /wtf debug_restrictions."
+-local UNAVAILABLE = "Warlock Tools Forever is unavailable. Check the WTF login message."
++    .. "/wtf debug_stones, /wtf debug_click, /wtf debug_announce, /wtf debug_emote, or /wtf debug_restrictions.")
++local UNAVAILABLE = WTF.T("Warlock Tools Forever is unavailable. Check the WTF login message.")
+ 
+ -- Each command is one word; "" opens the settings. Handlers live in the other
+ -- files. Diagnostics also run when WTF is unavailable, to help explain why.
+diff --git a/upstream/WarlockToolsForever/Core.lua b/WarlockToolsForever/Core.lua
+index 6cbf654..d2f05b9 100644
+--- a/upstream/WarlockToolsForever/Core.lua
++++ b/WarlockToolsForever/Core.lua
+@@ -1,7 +1,7 @@
+ local addonName, WTF = ...
+ 
+ local DEFAULT_TITLE = "Warlock Tools Forever"
+-local READY_MESSAGE = "  Ready. Type /wtf to open the settings."
++local READY_MESSAGE = WTF.T("  Ready. Type /wtf to open the settings.")
+ local SLASH_KEY = "WARLOCKTOOLSFOREVER"
+ local PRIMARY_SLASH = "/wtf"
+ local BACKUP_SLASH = "/warlocktools"
+@@ -37,6 +37,61 @@ function WTF.Describe(value)
+     return tostring(value)
+ end
+ 
++-- Whether a cast's target name is the player. Cast events name a player as
++-- "First-Last" here, but a self-cast may arrive as "player" or just "First";
++-- compare the spellings instead of trusting one. Empty names are left to the
++-- caller, because a missing target is not always a self-cast.
++function WTF.IsPlayerName(value)
++    if WTF.IsSecret(value) or type(value) ~= "string" or value == "" then
++        return false
++    end
++    if value == "player" or value == "PLAYER" then
++        return true
++    end
++    if type(UnitExists) == "function" and UnitExists(value) and UnitIsUnit(value, "player") then
++        return true
++    end
++    local first, last
++    if type(UnitFullName) == "function" then
++        first, last = UnitFullName("player")
++    end
++    if WTF.IsSecret(first) or type(first) ~= "string" or first == "" then
++        first, last = UnitName("player")
++    end
++    if WTF.IsSecret(first) or type(first) ~= "string" or first == "" then
++        return false
++    end
++    local lastKnown = type(last) == "string" and not WTF.IsSecret(last) and last ~= ""
++    local realm = type(GetRealmName) == "function" and GetRealmName() or nil
++    local target = value:gsub("^%s+", ""):gsub("%s+$", ""):lower()
++    local wanted = {[first:lower()] = true}
++    if lastKnown then
++        wanted[(first .. "-" .. last):lower()] = true
++        wanted[(first .. " " .. last):lower()] = true
++    end
++    if type(realm) == "string" and realm ~= "" then
++        wanted[(first .. "-" .. realm):lower()] = true
++    end
++    if wanted[target] then
++        return true
++    end
++    local targetFirst, targetLast = target:match("^([^%-%s]+)%-?(.*)$")
++    if not wanted[targetFirst] then
++        return false
++    end
++    if targetLast == "" then
++        return true
++    end
++    local targetSurname = targetLast:gsub("^%-", ""):gsub("^%s+", "")
++    if not lastKnown then
++        -- No last name to compare: a matching first name is the safest guess
++        -- for a self-cast, which must stay quiet.
++        return true
++    end
++    return targetSurname == last:lower()
++        or (type(realm) == "string" and targetSurname == realm:lower())
++end
++
+ -- When the client refuses AddOn item moves and deletion, also from a key
+ -- press (found in client: DeleteCursorItem raised ADDON_ACTION_BLOCKED in a
+ -- dungeon, BugGrabber 6x): in combat, while the player affects combat (a secret
+@@ -93,8 +148,8 @@ local TOOLKIT_CONTRACT = 1
+ local TOOLKIT_FUNCTIONS = {"RegisterAddOn", "RegisterSettingsCategory", "RegisterMovable", "BeginDrag",
+     "EndDrag", "ScaleKeepingCenter", "IsLocked", "Lock", "Unlock", "OpenSettings"}
+ local TOOLKIT_MESSAGES = {
+-    missing = "Install Dyre's Toolkit from CurseForge for one layout mode and settings home for all Dyre's AddOns.",
+-    old = "Update Dyre's Toolkit from CurseForge: this version is too old for WTF, so WTF uses its own layout.",
++    missing = WTF.T("Install Dyre's Toolkit from CurseForge for one layout mode and settings home for all Dyre's AddOns."),
++    old = WTF.T("Update Dyre's Toolkit from CurseForge: this version is too old for WTF, so WTF uses its own layout."),
+ }
+ 
+ -- Dyre's Toolkit with the contract and functions WTF uses, else nil and why.
+@@ -124,12 +179,12 @@ end
+ -- required, so the app installs them; the TOC keeps them optional, so WTF
+ -- loads without them and says once per session, at login, what to install
+ -- or enable (CurseForge only).
+-WTF.DDT_FEATURES = "the DoT tracker, DoT colors, nameplate DoT dots, DoT damage prediction, the smart curse, "
+-    .. "and the Control bar with its macros and announcements"
++WTF.DDT_FEATURES = WTF.T("the DoT tracker, DoT colors, nameplate DoT dots, DoT damage prediction, the smart curse, "
++    .. "and the Control bar with its macros and announcements")
+ WTF.MOVED_TO = {
+-    {addon = "DyresShieldsUp", title = "Dyre's Shields Up", what = "the shield display"},
++    {addon = "DyresShieldsUp", title = "Dyre's Shields Up", what = WTF.T("the shield display")},
+     {addon = "DyresBuffReminders", title = "Dyre's Buff Reminders",
+-        what = "the cooldown chimes, the Nightfall sound, and the Demon Armor reminder"},
++        what = WTF.T("the cooldown chimes, the Nightfall sound, and the Demon Armor reminder")},
+     {addon = "DyresDebuffTracker", title = "Dyre's Debuff Tracker", what = WTF.DDT_FEATURES},
+ }
+ 
+@@ -154,9 +209,9 @@ function WTF.ReportMovedFeatures()
+     for _, other in ipairs(WTF.MOVED_TO) do
+         local state = AddOnState(other.addon)
+         if state == "disabled" then
+-            WTF.Report("Enable " .. other.title .. " in the AddOn list for " .. other.what .. ".")
++            WTF.Report(string.format(WTF.T("Enable %s in the AddOn list for %s."), other.title, other.what))
+         elseif state == "missing" then
+-            WTF.Report("Install " .. other.title .. " from CurseForge for " .. other.what .. ".")
++            WTF.Report(string.format(WTF.T("Install %s from CurseForge for %s."), other.title, other.what))
+         end
+     end
+ end
+@@ -218,8 +273,8 @@ local REQUIRED_NAMESPACE = {
+ local function CheckInstalledFiles()
+     for _, name in ipairs(REQUIRED_NAMESPACE) do
+         if type(WTF[name]) ~= "function" then
+-            return false, "AddOn files are from different versions (missing " .. name
+-                .. "). Reinstall every Warlock Tools Forever file, then restart the client."
++            return false, string.format(WTF.T("AddOn files are from different versions (missing %s). "
++                .. "Reinstall every Warlock Tools Forever file, then restart the client."), name)
+         end
+     end
+     return true
+@@ -228,7 +283,7 @@ end
+ local function CheckClass()
+     local _, classFile = UnitClass("player")
+     if classFile ~= "WARLOCK" then
+-        return false, "Warlock Tools Forever is for Warlocks, so it stays off on this character."
++        return false, WTF.T("Warlock Tools Forever is for Warlocks, so it stays off on this character.")
+     end
+     return true
+ end
+@@ -292,19 +347,9 @@ end
+ -- Chat messages longer than this are cut by the client.
+ WTF.ANNOUNCE_MAX_LENGTH = 255
+ 
+--- Plain texts that never name the AddOn (Dyre, 2026-11-28, after a player
+--- uninstalled over texts that "advertised the addon": "Tone down the flair a
+--- bit too"). %Z leaves room for long zone names.
+-WTF.ANNOUNCE_DEFAULTS = {
+-    summonGroupText = "Summoning >> %T <<. Please click the portal.",
+-    soulstoneGroupText = "Soulstone on >> %T <<.",
+-    summonWhisperText = "Summoning you to %Z. Accept the summon when it pops up, and tell me if it doesn't.",
+-    soulstoneWhisperText = "I put a Soulstone on you. If you die, you can come back to life right where you fell.",
+-    -- Emotes start with your name: "Dyre creates a Healthstone.".
+-    healthstoneEmoteText = "creates a Healthstone.",
+-    soulstoneEmoteText = "creates a Soulstone.",
+-    healthstoneWhisperText = "Here's a Healthstone. Use it when your health runs low.",
+-}
++-- Plain texts that never name the AddOn upstream (Dyre, 2026-11-28); the
++-- Chinese ones keep their own voice (WTF.L.announceDefaults).
++WTF.ANNOUNCE_DEFAULTS = WTF.L.announceDefaults
+ -- Saved copies of earlier defaults, never edited, become the new ones.
+ local OLD_ANNOUNCE_DEFAULTS = {
+     summonGroupText = {"Summoning >> %T << click please", "Summoning >> %T << click please - via Warlock Tools Forever (WTF)",
+@@ -320,10 +365,49 @@ local OLD_ANNOUNCE_DEFAULTS = {
+     healthstoneEmoteText = {"crushes a Soul Shard and forges a Healthstone from the screaming essence within. - via Warlock Tools Forever (WTF)"},
+     soulstoneEmoteText = {"binds a captured soul into a Soulstone. Someone's afterlife just got an escape hatch. - via Warlock Tools Forever (WTF)"},
+ }
++-- 1.5.1's first Chinese texts, before the Snow White rewrite and the credit's
++-- removal: a copy left at one follows the current defaults too.
++local OLD_ZHCN_DEFAULTS = {
++    summonGroupText = {"仪式开始了！点击传送门，把 >> %T << 从扭曲虚空拽过来 —— 来自 Warlock Tools Forever (WTF)"},
++    soulstoneGroupText = {">> %T << 的一部分灵魂已由我保管。死亡不过是件小麻烦 —— 来自 Warlock Tools Forever (WTF)"},
++    summonWhisperText = {"正在把你召唤到 %Z。就你这腿脚，下周也走不到，还是点传送门吧。弹出提示后请接受，没出现就告诉我。 —— 来自 Warlock Tools Forever (WTF)"},
++    soulstoneWhisperText = {"我把你的一缕灵魂封进了灵魂石。你倒下时，它会在原地把你拉起来。所以要死，也挑个好地方。 —— 来自 Warlock Tools Forever (WTF)"},
++    healthstoneEmoteText = {"捏碎一枚灵魂碎片，用其中尖啸的精华锻造出一块治疗石。 —— 来自 Warlock Tools Forever (WTF)"},
++    soulstoneEmoteText = {"把捕获的灵魂封入灵魂石。某人的来世刚多了一条逃生通道。 —— 来自 Warlock Tools Forever (WTF)"},
++    healthstoneWhisperText = {"给你一块治疗石。某个倒霉蛋的精华，能让你多撑一会儿！ —— 来自 Warlock Tools Forever (WTF)"},
++    fearGroupText = {"正在恐惧 >> %T <<，让它跑，别追 —— 追过去它会带一群朋友回来 —— 来自 Warlock Tools Forever (WTF)"},
++    banishGroupText = {"正在把 >> %T << %M 放逐到扭曲虚空，在它回来之前别碰 —— 来自 Warlock Tools Forever (WTF)"},
++    enslaveGroupText = {"正在奴役 >> %T <<，它现在听我的，别动我的新宠物 —— 来自 Warlock Tools Forever (WTF)"},
++    howlGroupText = {"恐惧嚎叫！附近所有东西马上要尖叫着四散奔逃 —— 来自 Warlock Tools Forever (WTF)"},
++}
++-- The Snow White set after that, before the witch-and-emoji rewrite.
++local OLD_ZHCN_DEFAULTS_2 = {
++    summonGroupText = {"魔镜魔镜，把 >> %T << 带到我面前！点一下传送门，别让大家等成睡美人。"},
++    soulstoneGroupText = {">> %T << 的一缕灵魂已封进苹果。死亡只是沉睡，别怕。"},
++    summonWhisperText = {"正在把你召唤到 %Z。别像小矮人那样慢吞吞地走山路，点传送门过来吧；弹出提示后请接受，没出现就告诉我。"},
++    soulstoneWhisperText = {"我把你的一缕灵魂封进了苹果。你倒下时会像白雪公主一样醒来——只不过这次叫醒你的不是王子，是灵魂石。"},
++    healthstoneEmoteText = {"捏碎一枚灵魂碎片，炼出一块治疗石——放心，不是毒苹果。"},
++    soulstoneEmoteText = {"把捕获的灵魂封进一颗苹果，某人的来世多了一条逃生通道。"},
++    healthstoneWhisperText = {"给你一块治疗石。放心，不是毒苹果——吃下去能多撑一会儿！"},
++    fearGroupText = {"正在恐惧 >> %T <<，让它跑，别追——追进森林，它会带着一群朋友回来。"},
++    banishGroupText = {"正在把 >> %T << %M 送去森林深处沉睡，在它醒来之前别去打扰。"},
++    enslaveGroupText = {"正在奴役 >> %T <<，它现在听我的了，像吃了毒苹果一样乖。别动我的新宠物。"},
++    howlGroupText = {"恐惧嚎叫！附近的家伙都要尖叫着逃进森林了。"},
++}
+ 
++-- A saved text is unedited when it equals an earlier default or any locale's
++-- current default, so a character saved in one language follows the client's
++-- language once that changes.
+ local function IsOldDefault(key, text)
+-    for _, old in ipairs(OLD_ANNOUNCE_DEFAULTS[key] or {}) do
+-        if text == old then
++    for _, set in ipairs({OLD_ANNOUNCE_DEFAULTS, OLD_ZHCN_DEFAULTS, OLD_ZHCN_DEFAULTS_2}) do
++        for _, old in ipairs(set[key] or {}) do
++            if text == old then
++                return true
++            end
++        end
++    end
++    for _, locale in pairs(WTF.LOCALES) do
++        if text ~= nil and text == locale.announceDefaults[key] then
+             return true
+         end
+     end
+@@ -752,10 +836,10 @@ function WTF.SetFramesLocked(locked, quiet)
+         return
+     end
+     if locked then
+-        WTF.Report("All WTF frames locked.")
++        WTF.Report(WTF.T("All WTF frames locked."))
+     else
+-        WTF.Report("All WTF frames unlocked: drag them where you want (Shift-drag moves a snapped group), "
+-            .. "then type /wtf lock.")
++        WTF.Report(WTF.T("All WTF frames unlocked: drag them where you want (Shift-drag moves a snapped "
++            .. "group), then type /wtf lock."))
+     end
+ end
+ 
+@@ -846,7 +930,7 @@ function WTF.ResetPositions()
+     WTF.ResetShardCounterPosition()
+     WTF.ResetStonesPosition()
+     if InCombatLockdown() then
+-        WTF.Report("WTF frames move back to their default places after combat.")
++        WTF.Report(WTF.T("WTF frames move back to their default places after combat."))
+     end
+ end
+ 
+@@ -855,7 +939,7 @@ end
+ -- player's key until Dyre's Debuff Tracker moves it to its own command. These
+ -- are its Key Bindings header and label. A later release removes all three.
+ BINDING_HEADER_WARLOCKTOOLSFOREVER = DEFAULT_TITLE
+-_G["BINDING_NAME_CLICK WarlockToolsForeverSmartCurse:LeftButton"] = "Smart curse (moved to Dyre's Debuff Tracker)"
++_G["BINDING_NAME_CLICK WarlockToolsForeverSmartCurse:LeftButton"] = WTF.T("Smart curse (moved to Dyre's Debuff Tracker)")
+ 
+ SLASH_WARLOCKTOOLSFOREVER1 = PRIMARY_SLASH
+ SLASH_WARLOCKTOOLSFOREVER2 = BACKUP_SLASH
+@@ -907,8 +991,8 @@ events:SetScript("OnEvent", function(self, event, loadedName)
+     ReportLoaded(available)
+     local conflict = FindSlashConflict()
+     if conflict then
+-        WTF.Report("Another AddOn (" .. conflict .. ") also uses " .. PRIMARY_SLASH
+-            .. ". Use " .. BACKUP_SLASH .. " instead.")
++        WTF.Report(string.format(WTF.T("Another AddOn (%s) also uses %s. Use %s instead."), conflict,
++            PRIMARY_SLASH, BACKUP_SLASH))
+     end
+     if not available then
+         WTF.Report(message)
+diff --git a/WarlockToolsForever/Locales.lua b/WarlockToolsForever/Locales.lua
+new file mode 100644
+index 0000000..3df4665
+--- /dev/null
++++ b/WarlockToolsForever/Locales.lua
+@@ -0,0 +1,816 @@
++local _, WTF = ...
++
++-- Text chosen by the client's language. GetLocale returns the locale code
++-- ("enUS", "zhCN", ...); a client without it, or one whose language has no
++-- table here, uses English. WTF.L is the table for this client, and
++-- WTF.LOCALES keeps every table, since SanitizeDB treats a text left at any
++-- locale's default as unedited and swaps in this locale's.
++--
++-- announceDefaults are WTF.ANNOUNCE_DEFAULTS: the same keys, with %T (the
++-- target), %Z (your zone), and %M (a raid marker) kept. One chat line, 255
++-- bytes at most (SanitizeAnnouncement drops longer texts).
++-- announcePage labels the Announce settings page; chatNames names the chat
++-- types in its blocked-message reports.
++
++local enUS = {
++    announceDefaults = {
++        summonGroupText = "Summoning >> %T <<. Please click the portal.",
++        soulstoneGroupText = "Soulstone on >> %T <<.",
++        summonWhisperText = "Summoning you to %Z. Accept the summon when it pops up, and tell me if it doesn't.",
++        soulstoneWhisperText = "I put a Soulstone on you. If you die, you can come back to life right where you fell.",
++        healthstoneEmoteText = "creates a Healthstone.",
++        soulstoneEmoteText = "creates a Soulstone.",
++        healthstoneWhisperText = "Here's a Healthstone. Use it when your health runs low.",
++        fearGroupText = "Fearing >> %T <<. Let it run; chase it and you bring friends - via Warlock Tools Forever (WTF)",
++        banishGroupText = "Banishing >> %T << %M to the Twisting Nether. Hands off until it comes back - via Warlock Tools Forever (WTF)",
++        enslaveGroupText = "Enslaving >> %T <<. It works for me now; leave my new pet alone - via Warlock Tools Forever (WTF)",
++        howlGroupText = "Howl of Terror! Everything nearby is about to run screaming - via Warlock Tools Forever (WTF)",
++    },
++    announcePage = {
++        title = "Announce",
++        channelLabel = "Group messages go to",
++        channelGroup = "Raid or party (nothing when alone)",
++        channelSay = "Say (outdoors, at your next key press or click)",
++        rows = {
++            summonGroup = "Ritual of Summoning: tell the group",
++            summonWhisper = "Ritual of Summoning: whisper the target",
++            soulstoneGroup = "Soulstone: tell the group",
++            soulstoneWhisper = "Soulstone: whisper the target",
++            healthstoneWhisper = "Healthstone trade: whisper the player",
++            healthstoneEmote = "Healthstone created: emote (starts with your name; once a minute)",
++            soulstoneEmote = "Soulstone created: emote (starts with your name; once a minute)",
++            fearGroup = "Fear: tell the group as you start casting",
++            banishGroup = "Banish: tell the group as you start casting (%M: its moon, at your focus)",
++            enslaveGroup = "Enslave Demon: tell the group as you start casting",
++            howlGroup = "Howl of Terror: tell the group",
++        },
++        blockedSay = "The game blocked the Say announcement. Choose Group in the Announce settings.",
++        blockedChat = "The game blocked the %s message. Turn it off in the Announce settings.",
++        chatNames = {PARTY = "party", RAID = "raid", WHISPER = "whisper", SAY = "say"},
++    },
++    mainAnnounce = {
++        name = "Announce",
++        tooltip = "Tell your group and whisper the target when your Ritual of Summoning or a Soulstone use "
++            .. "succeeds, and whisper the player when a Healthstone trade opens.",
++    },
++}
++
++-- Chinese: the player's own Snow White voice (the mirror, the poisoned apple,
++-- the witch), with emoji as asked, and without the credit line: MIT asks for
++-- no attribution in chat messages. If the client shows the emoji as boxes,
++-- remove only the leading symbol; the rest of each text stands alone.
++local zhCN = {
++    announceDefaults = {
++        summonGroupText = "🪞魔镜魔镜，%T 在哪里？传送门已开，快来点门！",
++        soulstoneGroupText = "🍎%T 的灵魂已封入毒苹果，死亡不过是一场沉睡。",
++        summonWhisperText = "🏰小矮人别赶路啦！正在召唤你到 %Z，记得接受哦～",
++        soulstoneWhisperText = "🍎白雪公主，灵魂石已绑好。",
++        healthstoneEmoteText = "🍬魔女开炉做糖啦！放心，不是毒苹果……大概。",
++        soulstoneEmoteText = "🔮魔女将一缕灵魂封入宝石，留作死亡后的退路。",
++        healthstoneWhisperText = "🍬魔女的糖已送达！残血记得吃，毒不毒就看命啦～",
++        fearGroupText = "🌲%T 被吓进黑森林了！",
++        banishGroupText = "🌙%T 已陷入沉睡！",
++        enslaveGroupText = "🍎%T 已被魔女收服！",
++        howlGroupText = "🐺魔女尖叫啦！怪物四散奔逃，别追！",
++    },
++    announcePage = {
++        title = "通报",
++        channelLabel = "团队消息发送到",
++        channelGroup = "团队或小队（单人时不发送）",
++        channelSay = "说（野外在下次按键或点击时发送）",
++        rows = {
++            summonGroup = "召唤仪式：通知团队",
++            summonWhisper = "召唤仪式：密语目标",
++            soulstoneGroup = "灵魂石：通知团队",
++            soulstoneWhisper = "灵魂石：密语目标",
++            healthstoneWhisper = "治疗石交易：密语对方",
++            healthstoneEmote = "制造治疗石：表情（以你的名字开头；每分钟一次）",
++            soulstoneEmote = "制造灵魂石：表情（以你的名字开头；每分钟一次）",
++            fearGroup = "恐惧：开始施法时通知团队",
++            banishGroup = "放逐：开始施法时通知团队（%M：对焦点时为它的月亮标记）",
++            enslaveGroup = "奴役恶魔：开始施法时通知团队",
++            howlGroup = "恐惧嚎叫：通知团队",
++        },
++        blockedSay = "游戏拦截了“说”频道的通报。请在通报设置里改选“团队”。",
++        blockedChat = "游戏拦截了%s消息。请在通报设置里关闭它。",
++        chatNames = {PARTY = "小队", RAID = "团队", WHISPER = "密语", SAY = "说"},
++    },
++    mainAnnounce = {
++        name = "通报",
++        tooltip = "召唤仪式或灵魂石施放成功时通知团队并密语目标；治疗石交易窗口打开时密语对方。",
++    },
++}
++
++WTF.LOCALES = {enUS = enUS, zhCN = zhCN}
++WTF.L = WTF.LOCALES[type(GetLocale) == "function" and GetLocale() or "enUS"] or enUS
++
++-- English UI text -> zhCN, keyed by the English line, so a line missing here
++-- still shows (in English) instead of disappearing. A second argument picks a
++-- context ("fill|Solid" and "outline|Solid" are different Chinese words).
++-- Spell and item proper nouns never go through this table: WTF.SpellName and
++-- WTF.ItemName take them from the client, so they match its language exactly.
++local zhText = {
++    ["Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing, and warnings when you have no demon out, your Soulstone is about to end, or your Voidwalker's Torment is on autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge."] = "缺少恶魔护甲、未召唤恶魔、灵魂石即将结束，或非坦克组队时虚空行者自动嘲讽，都会在这里提醒。请从 CurseForge 安装 Dyre’s Buff Reminders。",
++    ["Dyre's Threat and Combat Tools warns you when your pet's taunt is on autocast in a group you don't tank, and adds a swing timer for your wand and threat warnings. Install Dyre's Threat and Combat Tools from CurseForge."] = "非坦克组队时提醒宠物自动嘲讽，并提供魔杖攻击计时与仇恨警告。请从 CurseForge 安装 Dyre’s Threat and Combat Tools。",
++    ["Dyre's Buff Reminders adds the Consumables bar here: a count of your Infernal Stones and Demonic Figurines, and icons when your weapon has no wizard or mana oil or you have no food buff. Install Dyre's Buff Reminders from CurseForge."] = "显示地狱火石和恶魔雕像数量，提醒补充武器油及食物增益。请从 CurseForge 安装 Dyre’s Buff Reminders。",
++    ["Dyre's Buff Reminders adds the low mana warning here: \"Low mana\" on screen, and a sound when a fight starts, while your mana is at or below a set percent, so you can drink first. Install Dyre's Buff Reminders from CurseForge."] = "法力值过低时在屏幕上提醒，进入战斗时播放声音。请从 CurseForge 安装 Dyre’s Buff Reminders。",
++    ["Dyre's Buff Reminders adds the low health warning here: \"Low health\" on screen, and a sound when a fight starts, while your health is at or below a set percent, so you can heal up first. Install Dyre's Buff Reminders from CurseForge."] = "生命值过低时在屏幕上提醒，进入战斗时播放声音。请从 CurseForge 安装 Dyre’s Buff Reminders。",
++    ["Consumables"] = "消耗品",
++    ["Low mana warning"] = "低法力值警告",
++    ["Low health warning"] = "低生命值警告",
++    ["Pet taunt warning"] = "宠物嘲讽提醒",
++    ["Open Threat and Combat settings"] = "打开仇恨与战斗设置",
++    ["the pet taunt warning"] = "宠物嘲讽提醒",
++    ["Open Consumables settings"] = "打开消耗品设置",
++    ["the Consumables bar"] = "消耗品栏",
++    ["Open Low mana settings"] = "打开低法力值设置",
++    ["the low mana warning"] = "低法力值警告",
++    ["Open Low health settings"] = "打开低生命值设置",
++    ["the low health warning"] = "低生命值警告",
++    ["Mute the demon's whip"] = "静音恶魔鞭声",
++    ["Silence the whip cracks of your Succubus or Incubus, and of any other whip that sounds the same."] = "关闭魅魔、夜魔及其他使用相同音效的鞭声。",
++    ["%T is your target's full name, and %Z is your zone. Press Enter to keep an edit, or Escape to undo it. "] =
++        "%T 是目标的完整名字，%Z 是你所在的区域。按回车保存修改，按 Esc 撤销。",
++    ["The Fear and Banish messages are on the %s page."] = "恐惧与放逐的通报在“%s”页面。",
++    ["Install Dyre's Debuff Tracker to get Fear and Banish messages too."] =
++        "安装 Dyre's Debuff Tracker 后也能获得恐惧与放逐的通报。",
++    ["The bar with your stone buttons."] = "带有你各色石头按钮的栏。",
++    ["Show a Spellstone button on the Stones bar that puts the stone on your weapon or creates one."] =
++        "在石头栏上显示法术石按钮：把法术石涂到武器上，或制造一个。",
++    ["Show a Firestone button on the Stones bar that puts the stone on your weapon or creates one."] =
++        "在石头栏上显示火焰石按钮：把火焰石涂到武器上，或制造一个。",
++    ["Glow when a stone is ready to apply"] = "石头可涂抹时发光",
++    ["Make the Spellstone or Firestone button glow when you carry that stone and your weapon has neither on."] =
++        "当你携带法术石或火焰石、而武器上两者都没涂时，让对应按钮发光。",
++    ["You do not know %s yet."] = "你还不会%s。",
++    ["No %s in your bags. Right-click to create one."] = "背包里没有%s。右键制造一个。",
++    ["Left-click: put %s on your main-hand weapon."] = "左键：把 %s 涂到主手武器上。",
++    ["Right-click: you learn %s at level %d."] = "右键：%d 级学会%s。",
++    ["Right-click deletes the Soul Shards above your limit."] = "右键删除超出上限的灵魂碎片。",
++    ["Spellstone"] = "法术石",
++    ["Firestone"] = "火焰石",
++    ["Create Spellstone"] = "制造法术石",
++    ["Create Firestone"] = "制造火焰石",
++    -- Reused
++    ["None"] = "无",
++    ["you"] = "你",
++    -- Core
++    ["  Ready. Type /wtf to open the settings."] = "  就绪。输入 /wtf 打开设置。",
++    ["Install Dyre's Toolkit from CurseForge for one layout mode and settings home for all Dyre's AddOns."] =
++        "请从 CurseForge 安装 Dyre's Toolkit，让所有 Dyre 插件共用一种布局模式和设置入口。",
++    ["Update Dyre's Toolkit from CurseForge: this version is too old for WTF, so WTF uses its own layout."] =
++        "请从 CurseForge 更新 Dyre's Toolkit：此版本对 WTF 来说太旧，因此 WTF 使用自己的布局。",
++    ["the shield display"] = "护盾显示",
++    ["the cooldown chimes, the Nightfall sound, and the Demon Armor reminder"] =
++        "冷却提示音、夜幕音效和恶魔护甲提醒",
++    ["Enable %s in the AddOn list for %s: it moved there from WTF."] =
++        "请在插件列表中启用 %s，以恢复%s：它已从 WTF 移到那里。",
++    ["Install %s from CurseForge for %s: it moved there from WTF."] =
++        "请从 CurseForge 安装 %s，以恢复%s：它已从 WTF 移到那里。",
++    ["AddOn files are from different versions (missing %s). Reinstall every Warlock Tools Forever file, "
++        .. "then restart the client."] =
++        "插件文件版本不一致（缺少 %s）。请重新安装 Warlock Tools Forever 的全部文件，然后重启客户端。",
++    ["Warlock Tools Forever is for Warlocks, so it stays off on this character."] =
++        "Warlock Tools Forever 是术士专用插件，因此在本角色上保持关闭。",
++    ["All WTF frames locked."] = "已锁定 WTF 的全部框体。",
++    ["All WTF frames unlocked: drag them where you want (Shift-drag moves a snapped group), then type /wtf lock."] =
++        "已解锁 WTF 的全部框体：把它们拖到想要的位置（按住 Shift 拖动可移动吸附在一起的一组），然后输入 /wtf lock。",
++    ["Install or update Dyre's Toolkit (2.5 or later) from CurseForge for the DoT tracker, the nameplate DoT "
++        .. "dots, the Control bar, and DoT damage prediction: they stay off without it."] =
++        "请从 CurseForge 安装或更新 Dyre's Toolkit（2.5 或更高版本），以启用持续伤害追踪、姓名板持续伤害圆点、"
++            .. "控制条和持续伤害预测；没有它这些功能将保持关闭。",
++    ["WTF frames move back to their default places after combat."] = "战斗结束后，WTF 的框体会移回默认位置。",
++    ["Another AddOn (%s) also uses %s. Use %s instead."] = "另一个插件（%s）也在使用 %s。请改用 %s。",
++    ["Drag to move · /wtf lock when done"] = "拖动以移动 · 完成后输入 /wtf lock",
++    -- DoT families and tracker settings
++    ["Curse"] = "诅咒",
++    ["Bane"] = "灾祸",
++    ["Corruption"] = "腐蚀术",
++    ["Immolate"] = "献祭",
++    ["Siphon Life"] = "生命虹吸",
++    ["Fear and control"] = "恐惧与控制",
++    ["Target panel color"] = "目标框体颜色",
++    ["Focus panel color"] = "焦点框体颜色",
++    ["Other mobs panel color"] = "其他怪物框体颜色",
++    ["Target"] = "目标",
++    ["Focus"] = "焦点",
++    ["Others"] = "其他",
++    ["target panel"] = "目标框体",
++    ["focus panel"] = "焦点框体",
++    ["other mobs' panel"] = "其他怪物框体",
++    ["Target panel opacity"] = "目标框体不透明度",
++    ["Focus panel opacity"] = "焦点框体不透明度",
++    ["Other mobs panel opacity"] = "其他怪物框体不透明度",
++    ["Icon size"] = "图标大小",
++    ["Name width"] = "名字宽度",
++    ["The room the name has beside the icons (name Left or Right): the row grows or shrinks with it. "
++        .. "A longer name is cut with \"...\". Above or below the icons, the name spans the row."] =
++        "名字在图标旁占用的宽度（名字在左或右时）；行会随之变宽或变窄。过长的名字用“...”截断。"
++            .. "名字在上方或下方时，会占满整行。",
++    ["Text size"] = "文字大小",
++    ["Bar width"] = "条形宽度",
++    ["Line height"] = "行高",
++    ["Left"] = "左",
++    ["Right"] = "右",
++    ["Above"] = "上",
++    ["Below"] = "下",
++    ["Stripes"] = "条纹",
++    ["Bar texture"] = "条材质",
++    ["fill|Solid"] = "实心",
++    ["outline|Solid"] = "实线",
++    ["Purple"] = "紫色",
++    ["Red"] = "红色",
++    ["Orange"] = "橙色",
++    ["White"] = "白色",
++    ["Green"] = "绿色",
++    ["Number"] = "数字",
++    ["Percent"] = "百分比",
++    ["Number and Percent"] = "数字和百分比",
++    -- Options: page titles and moved-feature pages
++    ["Soul Shards"] = "灵魂碎片",
++    ["Stones"] = "石头",
++    ["DoT Tracker"] = "持续伤害追踪",
++    ["DoTs"] = "持续伤害",
++    ["Alerts"] = "警报",
++    ["Shield"] = "护盾",
++    ["Cooldown Chimes"] = "冷却提示音",
++    ["Demon Armor"] = "恶魔护甲",
++    ["Control"] = "控制",
++    ["The AddOn settings page is unavailable on this client. Use /wtf shards for status."] =
++        "此客户端无法打开插件设置页。可用 /wtf shards 查看状态。",
++    [" (Coming soon)"] = "（即将推出）",
++    ["Shield display"] = "护盾显示",
++    ["Open Shield settings"] = "打开护盾设置",
++    ["The shield display"] = "护盾显示",
++    ["Cooldown chimes"] = "冷却提示音",
++    ["Open Chime settings"] = "打开提示音设置",
++    ["The cooldown chimes"] = "冷却提示音",
++    ["Nightfall sound"] = "夜幕音效",
++    ["Open Proc settings"] = "打开触发音效设置",
++    ["The Nightfall sound (Proc Sounds)"] = "夜幕音效（触发音效）",
++    ["Demon Armor reminder"] = "恶魔护甲提醒",
++    ["Open Reminder settings"] = "打开提醒设置",
++    ["The Demon Armor reminder"] = "恶魔护甲提醒",
++    ["Drain Life flash"] = "吸取生命闪烁",
++    ["Open Drain Life settings"] = "打开吸取生命设置",
++    ["the Drain Life flash"] = "吸取生命闪烁",
++    ["Install %s from CurseForge for %s."] = "请从 CurseForge 安装 %s，以恢复%s。",
++    ["%s moved to %s in WTF %s. This opens its settings."] = "%s已在 WTF %s 中移到 %s。点击打开它的设置。",
++    ["%s (moved to %s)"] = "%s（已移到 %s）",
++    ["%s moved to %s in WTF %s. %s"] = "%s已在 WTF %s 中移到 %s。%s",
++    ["Open Debuff Tracker settings"] = "打开 Debuff Tracker 设置",
++    ["DoT tracker and damage prediction"] = "持续伤害追踪与伤害预测",
++    ["The DoT tracker, DoT damage prediction, and the smart curse"] =
++        "持续伤害追踪、持续伤害预测与智能诅咒",
++    ["DoT colors, order, and nameplate dots"] = "持续伤害颜色、顺序与姓名板圆点",
++    ["The DoT colors, order, and nameplate DoT dots"] = "持续伤害颜色、顺序与姓名板圆点",
++    ["Control bar, macros, and announcements"] = "控制条、宏与通报",
++    ["The Control bar, \"! Fear\", \"! Banish\", \"! Seduction\", and the Fear and Banish announcements"] =
++        "控制条、\"! Fear\"、\"! Banish\"、\"! Seduction\"，以及恐惧与放逐通报",
++    ["the DoT tracker, DoT colors, nameplate DoT dots, DoT damage prediction, the smart curse, "
++        .. "and the Control bar with its macros and announcements"] =
++        "持续伤害追踪、颜色与姓名板圆点、伤害预测、智能诅咒，以及带宏与通报的控制条",
++    ["Smart curse (moved to Dyre's Debuff Tracker)"] = "智能诅咒（已移到 Dyre's Debuff Tracker）",
++    -- Options: Alerts page, the proc's owner (1.10.1)
++    ["%s arcs and sound"] = "%s弧线与音效",
++    ["Open settings"] = "打开设置",
++    ["No AddOn plays it with proc arcs now."] = "现在没有插件用触发弧线播放它。",
++    ["%s plays it with its proc arcs. This opens its settings."] =
++        "%s会用它自己的触发弧线播放。点击打开它的设置。",
++    ["No Dyre's AddOn plays it with proc arcs now."] = "现在没有 Dyre 插件用触发弧线播放它。",
++    ["The settings open out of combat."] = "设置需在战斗结束后打开。",
++    -- Options: Control page
++    ["Fear, Banish, and your focus"] = "恐惧、放逐与你的焦点",
++    ["How Fear and your focus work"] = "恐惧与焦点如何运作",
++    ["Show in chat"] = "在聊天中显示",
++    ["Say in chat how \"! Fear\", the Focus box, and \"! Banish\" use your focus."] =
++        "在聊天中说明“! Fear”、焦点框和“! Banish”如何使用你的焦点。",
++    ["\"! Fear\" makes the mob under your mouse (else your target) your focus and fears it. "
++        .. "Shift-press it to fear another mob and keep your focus."] =
++        "“! Fear”会把鼠标指向的怪物（没有则用你的目标）设为焦点并恐惧它。按住 Shift 按下可恐惧另一只怪物，"
++            .. "同时保留你的焦点。",
++    ["The Focus box above the Control bar shows your focus's Fear. Click it to fear your focus again; "
++        .. "with no focus it does nothing."] =
++        "控制条上方的焦点框会显示你焦点上的恐惧。点击它可再次恐惧你的焦点；没有焦点时不起作用。",
++    ["Every other mob you fear gets its own row, and a Fear timer under its nameplate."] =
++        "你恐惧的每一只其他怪物都会有一行，并在其姓名板下方显示恐惧计时。",
++    ["\"! Banish\" works the same way: it makes the mob your focus, marks it with the moon, and banishes it. "
++        .. "Click its row to banish your focus again."] =
++        "“! Banish”同理：把怪物设为焦点、标记月亮并放逐它。点击它的行可再次放逐你的焦点。",
++    ["Where the game has no focus (Classic Era), the macros fear or banish the mob under your mouse, else "
++        .. "your target; rows show the time left but take no clicks, and there is no Focus box."] =
++        "在游戏没有焦点功能的版本（经典旧世）中，宏会恐惧或放逐鼠标指向的怪物（没有则用你的目标）；"
++            .. "行只显示剩余时间，不能点击，也没有焦点框。",
++    ["%s marker"] = "%s标记",
++    ["The raid marker for a mob you %s: the \"! %s\" macro marks your focus with it, also in combat. "
++        .. "The row click and the plain spell button do not mark. For a Banish at your focus, %%M puts it in "
++        .. "the message. In a raid only the leader and assistants mark."] =
++        "你%s怪物时使用的团队标记：“! %s”宏会用它标记你的焦点，战斗中也可用。点击行和普通法术按钮不会标记。"
++            .. "对焦点放逐时，%%M 会把它写进消息。在团队中只有队长和助理能标记。",
++    ["Keep control macros"] = "保留控制宏",
++    ["Keep \"! Fear\", \"! Banish\", \"! Seduction\", and \"! Curse\" in your character macros for your action bars, "
++        .. "each once you know its spell. \"! Fear\" makes the mob under your mouse (else your target) your "
++        .. "focus and fears it; Shift-press it to fear another mob and keep your focus. The Focus box above "
++        .. "the Control bar shows your focus's Fear; click it to fear your focus again. \"! Banish\" and "
++        .. "\"! Seduction\" focus the hostile mob under your mouse (or your target, out of combat) and cast on "
++        .. "your focus; \"! Banish\" also marks it with the moon. \"! Seduction\" appears once your Succubus "
++        .. "or Incubus has learned Seduction from its Grimoire, and casts only while one is your pet. \"! Curse\" "
++        .. "is the smart curse (DoT Tracker page). Turning this off deletes them."] =
++        "把“! Fear”“! Banish”“! Seduction”和“! Curse”保留在动作条可用的角色宏中；学会对应法术后会各自出现。"
++            .. "“! Fear”会把鼠标指向的怪物（没有则用你的目标）设为焦点并恐惧它；按住 Shift 按下可恐惧另一只怪物，"
++            .. "同时保留你的焦点。控制条上方的焦点框会显示你焦点上的恐惧；点击它可再次恐惧你的焦点。"
++            .. "“! Banish”和“! Seduction”会把鼠标指向的敌对怪物（脱战时为你的目标）设为焦点，并对焦点施放；"
++            .. "“! Banish”还会标记月亮。当你的魅魔或梦魇从魔典学会诱惑后，“! Seduction”才会出现，"
++            .. "且仅在魅魔或梦魇为宠物时施放。“! Curse”是智能诅咒（见“持续伤害追踪”页）。"
++            .. "关闭此选项会删除这些宏。",
++    ["Fear timers on nameplates"] = "姓名板上的恐惧计时",
++    ["A thin bar under each feared mob's nameplate that drains with your Fear's time left, so you see which "
++        .. "one is about to break; click its nameplate to target it."] =
++        "在被恐惧怪物的姓名板下方显示一条细条，随恐惧剩余时间缩短，方便看出哪一只即将脱离；点击其姓名板可选中它。",
++    ["Bar size"] = "控制条大小",
++    ["How big the control bar is, in percent. A change in combat applies when combat ends."] =
++        "控制条的大小，以百分比表示。战斗中的修改会在战斗结束后生效。",
++    -- Options: Shards page
++    ["Match soul bag size"] = "匹配灵魂袋容量",
++    ["Keep as many Soul Shards as your soul bags hold, or 6 without a soul bag."] =
++        "让携带的灵魂碎片数量与灵魂袋容量一致；没有灵魂袋时为 6 枚。",
++    ["Shard limit"] = "碎片上限",
++    ["How many Soul Shards to keep in your bags. Turn off Match soul bag size to change it."] =
++        "背包中保留的灵魂碎片数量。关闭“匹配灵魂袋容量”后可修改。",
++    ["Report deletions in chat"] = "在聊天中报告删除",
++    ["Print one chat line for each Soul Shard WTF deletes."] = "WTF 每删除一枚灵魂碎片，就在聊天中输出一行。",
++    ["Show the shard counter"] = "显示碎片计数器",
++    ["A Soul Shard icon with your shard count: red when low, green at your limit. Drag it to move it."] =
++        "一枚灵魂碎片图标和你的碎片数量：低于警告值时变红，达到上限时变绿。拖动可移动。",
++    ["Low shard warning"] = "低碎片警告",
++    ["The counter turns red at this many Soul Shards or fewer."] = "碎片数量低于或等于此值时，计数器变红。",
++    ["Shard counter size"] = "碎片计数器大小",
++    ["How big the shard counter is, in percent. It keeps its center, and changes at once, also in combat."] =
++        "碎片计数器的大小，以百分比表示。缩放时保持中心不变，并立即生效，战斗中也可以调整。",
++    -- Options: Stones page
++    ["Show the Stones bar"] = "显示石头栏",
++    ["A bar with Soulstone and Healthstone buttons: left-click uses one, right-click creates one."] =
++        "带有灵魂石和治疗石按钮的石头栏：左键使用，右键制造。",
++    ["The bar with the Soulstone and Healthstone buttons. Changes in combat apply when combat ends."] =
++        "带有灵魂石和治疗石按钮的栏。战斗中的修改会在战斗结束后生效。",
++    ["Stones bar size"] = "石头栏大小",
++    ["How big the Stones bar is, in percent. It keeps its center. A change in combat applies when combat ends."] =
++        "石头栏的大小，以百分比表示。缩放时保持中心不变。战斗中的修改会在战斗结束后生效。",
++    ["Keep stone macros"] = "保留石头宏",
++    ["Keep \"! Healthstone\" and \"! Soulstone\" in your character macros for your action bars: "
++        .. "left-click uses your best stone, right-click creates one. Turning this off deletes them."] =
++        "把“! Healthstone”和“! Soulstone”保留在动作条可用的角色宏中：左键使用最好的石头，右键制造一块。"
++            .. "关闭此选项会删除它们。",
++    ["Spellstone button"] = "法术石按钮",
++    ["A Spellstone button and macro: left-click uses it, right-click creates one."] =
++        "一个法术石按钮和宏：左键使用，右键制造。",
++    ["Firestone button"] = "火焰石按钮",
++    ["A Firestone button and macro: left-click uses it, right-click creates one."] =
++        "一个火焰石按钮和宏：左键使用，右键制造。",
++    ["Soulstone reminders"] = "灵魂石提醒",
++    ["Say in chat when your Soulstone ends, and when none is up: on entering an instance, joining a group, "
++        .. "or after a fight, at most every 10 minutes."] =
++        "当你的灵魂石结束或当前没有灵魂石时在聊天中提醒：进入副本、加入队伍或战斗结束后，每 10 分钟最多一次。",
++    ["Healthstone reminders"] = "治疗石提醒",
++    ["Say in chat when you carry no Healthstone, at the same times."] =
++        "当你没有携带治疗石时在聊天中提醒，时机与上面相同。",
++    ["Spellstone reminders"] = "法术石提醒",
++    ["Say in chat when you carry no Spellstone, at the same times."] =
++        "当你没有携带法术石时在聊天中提醒，时机与上面相同。",
++    ["Firestone reminders"] = "火焰石提醒",
++    ["Say in chat when you carry no Firestone, at the same times."] =
++        "当你没有携带火焰石时在聊天中提醒，时机与上面相同。",
++    -- Options: Tracker page
++    ["Name position"] = "名字位置",
++    ["Where the mob's name sits in each row."] = "怪物名字在每一行中的位置。",
++    ["The DoT tracker's %s in the %s theme."] = "持续伤害追踪在%s主题中的%s。",
++    [" A change in combat applies when combat ends."] = "战斗中的修改会在战斗结束后生效。",
++    ["Bars"] = "条形",
++    ["Compact"] = "紧凑",
++    ["Settings for the DoT tracker's %s only."] = "仅用于持续伤害追踪的%s。",
++    -- Options: Tracker page, the panel switches (1.10.1)
++    ["Show the %s"] = "显示%s",
++    ["Show the DoT tracker's %s. Untick it to hide the panel, for example when %s. The other panels stay. "
++        .. "A change in combat may wait until combat ends."] =
++        "显示持续伤害追踪的%s。取消勾选可隐藏此框体，例如当%s时。其他框体不受影响。"
++            .. "战斗中的修改会等到战斗结束后生效。",
++    ["your target frame already shows your DoTs"] = "你的目标框体已经显示你的持续伤害",
++    ["you do not use it"] = "你不需要用它",
++    ["The row border and health fill of the other mobs' rows. It changes at once, also in combat."] =
++        "其他怪物行的边框和生命值填充。立即生效，战斗中也会改变。",
++    ["The outline and health fill of the %s. It changes at once, also in combat."] =
++        "%s的轮廓和生命值填充。立即生效，战斗中也会改变。",
++    ["How solid the %s is, rows and all, in percent. It changes at once, also in combat."] =
++        "%s（包括所有行）的不透明度，以百分比表示。立即生效，战斗中也会改变。",
++    ["General"] = "通用",
++    ["Settings that every DoT tracker panel shares, and the nameplate dots."] =
++        "所有持续伤害追踪框体共用的设置，以及姓名板圆点。",
++    ["Theme"] = "主题",
++    ["Compact: a row per mob with an icon per spell. Bars: a block per mob with a bar per spell you know, "
++        .. "draining as its time runs out. A change in combat applies when combat ends."] =
++        "紧凑：每只怪物一行，每个法术一个图标。条形：每只怪物一个区块，你掌握的每个法术一条计时条，"
++            .. "随剩余时间缩短。战斗中的修改会在战斗结束后生效。",
++    ["Show DoT dots on nameplates"] = "在姓名板上显示持续伤害圆点",
++    ["Hide empty DoT slots"] = "隐藏空的持续伤害栏位",
++    ["Show a DoT only while it is on the mob. The empty places stay, so the DoTs do not move. The target and focus "
++        .. "rows then do not recast a DoT or show the smart curse letter when you click them."] =
++        "只在怪物身上存在持续伤害时显示；空格位仍然保留，因此持续伤害不会移位。"
++            .. "开启后，点击目标或焦点行不会补放持续伤害，也不显示智能诅咒字母。",
++    [" With Curse slot click set to Smart curse, the smart curse still works from its key binding and the \"! Curse\" macro."] =
++        " 当诅咒栏位点击设为“智能诅咒”时，智能诅咒仍可通过其按键绑定和“! Curse”宏使用。",
++    ["In combat, a bubble above each hostile nameplate with a dot per DoT you know: colored while it is up, "
++        .. "grey while it is missing. Needs at least one DoT you know. The DoTs page chooses the dots."] =
++        "战斗中，在每个敌对姓名板上方显示一个气泡，你掌握的每个持续伤害对应一个圆点：存在时显示颜色，"
++            .. "缺失时显示灰色。需要至少掌握一个持续伤害。可在“持续伤害”页选择显示的圆点。",
++    ["Dot height above nameplates"] = "姓名板上方圆点高度",
++    ["How far above the nameplate the dots sit, to clear other nameplate AddOns."] =
++        "圆点位于姓名板上方的高度，以便避开其他姓名板插件。",
++    ["Nameplate dot opacity"] = "姓名板圆点不透明度",
++    ["How solid the bubble of DoT dots above each nameplate is, in percent. It changes at once, also in combat."] =
++        "每个姓名板上方的持续伤害圆点气泡的不透明度，以百分比表示。立即生效，战斗中也会改变。",
++    ["Show mob health"] = "显示怪物生命值",
++    ["Each mob's name line in the DoT tracker is its health bar, in the panel's color, also in combat. "
++        .. "A change in combat applies when combat ends."] =
++        "持续伤害追踪中每只怪物的名字行会变成生命条，使用框体颜色，战斗中也会显示。"
++            .. "战斗中的修改会在战斗结束后生效。",
++    ["Health text"] = "生命值文字",
++    ["The mob's health as text after its name: its number, its percent, or both."] =
++        "在怪物名字后显示生命值文字：数值、百分比或两者。",
++    ["Tracker size"] = "追踪器大小",
++    ["Reset size"] = "重置大小",
++    ["Back to the theme's own sizes and name position."] = "恢复主题自带的大小和名字位置。",
++    -- Options: Tracker page, the smart curse (Dyre's Toolkit 2.7.0)
++    ["Curse slot"] = "诅咒栏位",
++    ["Smart curse: with no modifier, Curse of Tongues on a mob with mana, else Curse of "
++        .. "the Elements, else Curse of Weakness, chosen out of combat as your target changes. Shift casts Weakness, "
++        .. "Ctrl Tongues (Weakness if you do not know Tongues), Alt Recklessness. The \"! Curse\" macro and the "
++        .. "Smart curse key binding (Key Bindings, Warlock Tools Forever) cast it too."] =
++        "智能诅咒：不加修饰键时，对有法力的怪物施放语言诅咒，否则施放元素诅咒，再否则施放虚弱诅咒，"
++            .. "在你切换目标时于脱战状态下选定。按住 Shift 施放虚弱诅咒，按住 Ctrl 施放语言诅咒"
++            .. "（未学会语言诅咒时为虚弱诅咒），按住 Alt 施放鲁莽诅咒。“! Curse”宏和“智能诅咒”按键绑定"
++            .. "（按键设置中的 Warlock Tools Forever）也会施放它。",
++    ["Curse slot click"] = "诅咒栏位点击",
++    ["Last used"] = "上次使用",
++    ["Smart curse"] = "智能诅咒",
++    ["What a click on the target or focus row's Curse slot casts. Last used: the curse you cast last. "
++        .. "Smart curse: with no modifier, Curse of Tongues on a mob with mana, else Curse of "
++        .. "the Elements, else Curse of Weakness, chosen out of combat as your target changes. Shift casts Weakness, "
++        .. "Ctrl Tongues (Weakness if you do not know Tongues), Alt Recklessness. The \"! Curse\" macro and the "
++        .. "Smart curse key binding (Key Bindings, Warlock Tools Forever) cast it too. "
++        .. "A change in combat applies when combat ends."] =
++        "点击目标或焦点行的诅咒栏位时施放什么。上次使用：你上一次施放的诅咒。"
++            .. "智能诅咒：不加修饰键时，对有法力的怪物施放语言诅咒，否则施放元素诅咒，再否则施放虚弱诅咒，"
++            .. "在你切换目标时于脱战状态下选定。按住 Shift 施放虚弱诅咒，按住 Ctrl 施放语言诅咒"
++            .. "（未学会语言诅咒时为虚弱诅咒），按住 Alt 施放鲁莽诅咒。“! Curse”宏和“智能诅咒”按键绑定"
++            .. "（按键设置中的 Warlock Tools Forever）也会施放它。战斗中的修改会在战斗结束后生效。",
++    ["Show the smart curse letter"] = "显示智能诅咒字母",
++    ["With Smart curse, a letter on the Curse slot's icon for that mob's best curse: T Tongues, "
++        .. "E Elements, W Weakness. It changes also in combat."] =
++        "使用智能诅咒时，在诅咒栏位图标上显示该怪物最合适诅咒的字母：T 语言、E 元素、W 虚弱。"
++            .. "战斗中也会变化。",
++    -- Options: Tracker page, the target and focus outline (Dyre's Toolkit 2.8.0, 1.7.1)
++    ["Target and focus outline"] = "目标与焦点描边",
++    ["How thick the solid outline around the target (purple) and focus (red) rows is, in pixels. 0 hides it. "
++        .. "A change in combat applies when combat ends."] =
++        "目标行（紫色）和焦点行（红色）外圈实线描边的粗细，单位为像素。0 表示不描边。"
++            .. "战斗中的修改会在战斗结束后生效。",
++    ["Needs Dyre's Toolkit 2.8 or later."] = "需要 Dyre's Toolkit 2.8 或更高版本。",
++    -- Options: prediction
++    ["DoT damage prediction"] = "持续伤害预测",
++    ["A purple block on the health bar for the damage your DoTs still have to deal."] =
++        "生命条上表示你的持续伤害还将造成的伤害的紫色区块。",
++    [" On WoW: Forever this needs Dyre's Toolkit 2.6 or later."] =
++        " 在魔兽世界：无限中，需要 Dyre's Toolkit 2.6 或更高版本。",
++    ["Show Predictive DoT Damage"] = "显示持续伤害预测",
++    ["Predictive DoT damage: a purple block on your target's health bar, ending where its health ends, "
++        .. "and, with Show mob health on, on each DoT tracker row's, for the damage your "
++        .. "Corruption, Curse of Agony, Immolate, and Siphon Life still have to deal. Each DoT's tick is "
++        .. "learned from its first tick (on WoW: Forever, from the damage meter after combat); until then "
++        .. "it is a guess from its rank and your spell power."] =
++        "持续伤害预测：在你目标的生命条上显示一个紫色区块，止于其当前生命值；开启“显示怪物生命值”后，"
++            .. "也会显示在持续伤害追踪的每一行上，表示你的腐蚀术、痛苦诅咒、献祭和生命虹吸还将造成的伤害。"
++            .. "每个持续伤害的单次伤害会从第一次跳伤中学习（在魔兽世界：无限中，战斗结束后从伤害统计中学习）；"
++            .. "在此之前，按等级和法术强度估算。",
++    ["Also on nameplates"] = "也显示在姓名板上",
++    ["The same block on each hostile nameplate's health bar."] = "在每个敌对姓名板生命条上显示同样的区块。",
++    ["Show DIES"] = "显示“死亡”",
++    ["\"DIES\" in red on the health bar when your DoTs will deal at least the mob's health."] =
++        "当你的持续伤害足以造成不低于怪物生命值的伤害时，在生命条上显示红色“死亡”。",
++    -- DIES place choices (Core.lua: WTF.DIES_PLACES)
++    ["Auto"] = "自动",
++    ["Left of the bar"] = "生命条左侧",
++    ["Right of the bar"] = "生命条右侧",
++    ["Center of the bar"] = "生命条中央",
++    ["Above the bar"] = "生命条上方",
++    ["Below the bar"] = "生命条下方",
++    ["Inside the bar's right end"] = "生命条右端内侧",
++    ["DIES place: target and focus"] = "“死亡”位置：目标与焦点",
++    ["DIES left/right: target and focus"] = "“死亡”左右：目标与焦点",
++    ["DIES down/up: target and focus"] = "“死亡”上下：目标与焦点",
++    ["DIES place: nameplates"] = "“死亡”位置：姓名板",
++    ["DIES left/right: nameplates"] = "“死亡”左右：姓名板",
++    ["DIES down/up: nameplates"] = "“死亡”上下：姓名板",
++    ["Where DIES shows on your target and focus frames. Auto puts it beside the bar, on a side nothing else "
++        .. "uses. Center puts it in the middle of the bar."] =
++        "“死亡”在目标与焦点框体上的显示位置。自动：放在生命条旁边，选择没有其他内容占用的一侧；"
++            .. "中央：放在生命条中间。",
++    ["Moves DIES on your target and focus frames, in pixels: up to 100 left or right."] =
++        "以像素为单位左右移动目标与焦点框体上的“死亡”：最多 100。",
++    ["Moves DIES on your target and focus frames, in pixels: up to 100 down or up."] =
++        "以像素为单位上下移动目标与焦点框体上的“死亡”：最多 100。",
++    ["Where DIES shows on nameplates. Auto puts it beside the bar, on a side nothing else uses. Center puts it "
++        .. "in the middle of the bar."] =
++        "“死亡”在姓名板上的显示位置。自动：放在生命条旁边，选择没有其他内容占用的一侧；中央：放在生命条中间。",
++    ["Moves DIES on nameplates, in pixels: up to 100 left or right."] =
++        "以像素为单位左右移动姓名板上的“死亡”：最多 100。",
++    ["Moves DIES on nameplates, in pixels: up to 100 down or up."] =
++        "以像素为单位上下移动姓名板上的“死亡”：最多 100。",
++    ["Block fill"] = "区块填充",
++    ["Stripes: WTF's diagonal stripes. Solid: one flat color. Bar texture: the texture of the bar it sits on. "
++        .. "The same look on the target frame, nameplates, and DoT tracker rows."] =
++        "条纹：WTF 的斜纹。实心：单一纯色。条材质：使用所在生命条的材质。"
++            .. "目标框体、姓名板和持续伤害追踪行使用相同外观。",
++    ["Block color"] = "区块颜色",
++    ["The block's color. On a bar of the same color, as a DoT tracker row in the panel's purple, the block is "
++        .. "drawn lighter, so it stands out."] =
++        "区块的颜色。在颜色相同的生命条上（例如使用框体紫色的持续伤害追踪行），区块会画得更亮，以便区分。",
++    ["Block opacity"] = "区块不透明度",
++    ["How solid the block is, in percent."] = "区块的不透明度，以百分比表示。",
++    ["Block outline"] = "区块描边",
++    ["A thin line around the block, a little lighter than its color."] = "区块周围的一圈细线，比区块颜色稍亮。",
++    -- Options: DoTs page
++    ["Your DoTs in the order the DoT tracker's rows and the nameplate dots show them, the first one on top "
++        .. "or at the left. Drag a row up or down to move it. A change made in combat reaches the tracker "
++        .. "when combat ends; colors change at once."] =
++        "你的持续伤害，按持续伤害追踪行和姓名板圆点的显示顺序排列，第一项在最上方或最左侧。"
++            .. "上下拖动行可调整顺序。战斗中的修改会在战斗结束后应用到追踪器；颜色则立即生效。",
++    ["On nameplates"] = "姓名板上",
++    ["Drag up or down to move %s."] = "上下拖动以移动%s。",
++    ["Show a %s dot in the nameplate bubble."] = "在姓名板气泡中显示%s圆点。",
++    ["Turn on Show DoT dots on nameplates on the DoT Tracker page to choose the dots."] =
++        "请在“持续伤害追踪”页开启“在姓名板上显示持续伤害圆点”，以选择圆点。",
++    ["The color of %s on the tracker's bars and on nameplate dots. Click to change it."] =
++        "%s在追踪器条形和姓名板圆点上的颜色。点击可更改。",
++    ["Reset order"] = "重置顺序",
++    -- Options: main page
++    ["Soul Shard management"] = "灵魂碎片管理",
++    ["Delete Soul Shards that Drain Soul creates above your limit. Shards you move into your bags are never "
++        .. "deleted."] =
++        "删除吸取灵魂在你超出上限后制造的灵魂碎片。你自己移入背包的碎片永远不会被删除。",
++    ["DoT tracker"] = "持续伤害追踪",
++    ["A row per mob you DoT, with the time left on your DoTs, Bane, Curse, and Fear."] =
++        "每只被你施加持续伤害的怪物一行，显示你的持续伤害、灾祸、诅咒和恐惧剩余时间。",
++    ["Control bar"] = "控制条",
++    ["Bars for the mobs you Fear or Banish, with their time left, and a Focus box above them with your "
++        .. "focus's Fear. Click the Focus box to fear your focus again, or a Banish row to banish your focus "
++        .. "again."] =
++        "为你恐惧或放逐的怪物显示计时条，并在上方显示带有焦点恐惧的焦点框。点击焦点框可再次恐惧你的焦点，"
++            .. "点击放逐行可再次放逐你的焦点。",
++    ["Unlock frames to move them"] = "解锁框体以移动",
++    ["Outline the Stones bar and the shard counter, so you can drag "
++        .. "them; untick to lock them again. /wtf unlock and /wtf lock do the same, and /wtf reset moves "
++        .. "them back."] =
++        "为石头栏和碎片计数器显示轮廓，以便拖动；取消勾选可重新锁定。"
++            .. "/wtf unlock 和 /wtf lock 作用相同，/wtf reset 可将它们移回原位。",
++    ["Show a grid while unlocked"] = "解锁时显示网格",
++    ["While frames are unlocked, draw a faint grid over the screen with the center lines in red, so you can "
++        .. "line frames up."] =
++        "解锁框体时，在屏幕上绘制淡淡的网格，中心线为红色，方便对齐框体。",
++    -- Commands
++    ["Use /wtf, /wtf options, /wtf shards, /wtf stones, /wtf unlock, /wtf lock, /wtf reset, "
++        .. "/wtf debug_shards, /wtf debug_delete, "
++        .. "/wtf debug_stones, /wtf debug_click, /wtf debug_announce, /wtf debug_emote, or /wtf debug_restrictions."] =
++        "使用 /wtf、/wtf options、/wtf shards、/wtf stones、/wtf unlock、/wtf lock、/wtf reset、"
++            .. "/wtf debug_shards、/wtf debug_delete、/wtf debug_stones、/wtf debug_click、"
++            .. "/wtf debug_announce、/wtf debug_emote 或 /wtf debug_restrictions。",
++    ["Warlock Tools Forever is unavailable. Check the WTF login message."] =
++        "Warlock Tools Forever 当前不可用。请查看登录时的 WTF 提示。",
++    -- Shards
++    ["This client lacks %s, so Warlock Tools Forever stays off."] =
++        "此客户端缺少 %s，因此 Warlock Tools Forever 保持关闭。",
++    ["Soul Shard deletion stopped: %s. It stays off until you /reload."] =
++        "已停止删除灵魂碎片：%s。在你输入 /reload 之前不会恢复。",
++    ["the client blocked it"] = "客户端拦截了操作",
++    ["the cursor did not hold one Soul Shard, so nothing was deleted"] =
++        "光标上没有一枚灵魂碎片，因此未删除任何东西",
++    ["Deleted a Soul Shard above your limit of %d."] = "已删除一枚超出上限 %d 的灵魂碎片。",
++    ["No Soul Shards above your limit of %d."] = "没有超出上限 %d 的灵魂碎片。",
++    ["Soul Shards above your limit go after combat."] = "超出上限的灵魂碎片会在战斗结束后删除。",
++    ["Deleting %d Soul Shards above your limit of %d, one per key press or click."] =
++        "正在删除 %d 枚超出上限 %d 的灵魂碎片，每按一次键或点击一次删除一枚。",
++    ["The game does not let AddOns delete items in this dungeon. "
++        .. "Shards above your limit go when you leave it."] =
++        "游戏不允许插件在此副本中删除物品。超出上限的灵魂碎片会在你离开副本后删除。",
++    ["Right-click: delete shards above your limit (none now)"] =
++        "右键：删除超出上限的灵魂碎片（现在没有）",
++    ["Right-click: delete 1 shard above your limit"] = "右键：删除 1 枚超出上限的灵魂碎片",
++    ["Right-click: delete %d shards above your limit"] = "右键：删除 %d 枚超出上限的灵魂碎片",
++    ["%T is the target's full name and %Z your zone. Press Enter to keep an edit, Escape to undo it. "
++        .. "Nothing is sent for yourself or for a cast that fails. The Fear and Banish announcements moved "
++        .. "to Dyre's Debuff Tracker (the Control page)."] =
++        "%T 是目标的全名，%Z 是你的区域。按回车保存修改，按 Esc 撤销。对自己施放或施放失败时不会发送任何"
++            .. "消息。恐惧与放逐的通报已移到 Dyre's Debuff Tracker（控制页）。",
++    ["Drain Soul was not found, so Soul Shard deletion stays off. Run /wtf debug_shards."] =
++        "未找到吸取灵魂，因此灵魂碎片删除保持关闭。可运行 /wtf debug_shards。",
++    ["%d of %d (%s limit)"] = "%d / %d（%s）",
++    ["your soul bag size"] = "灵魂袋容量",
++    ["the default without a soul bag"] = "无灵魂袋时的默认值",
++    ["set by you"] = "你设定的上限",
++    ["Drag to move. /wtf reset moves it back."] = "拖动可移动。输入 /wtf reset 可移回原位。",
++    ["Soul Shards: %d carried, limit %d (%s). Deletion is %s."] =
++        "灵魂碎片：携带 %d 枚，上限 %d（%s）。删除功能：%s。",
++    ["on"] = "开启",
++    ["off"] = "关闭",
++    ["stopped until /reload (%s)"] = "已停止，直到 /reload（%s）",
++    -- Stones
++    ["No free character macro slot for \"%s\"; free one and WTF adds it."] =
++        "没有空余的角色宏栏位给“%s”；请腾出一个，WTF 会自动添加。",
++    ["The game did not let WTF put the Healthstone into the trade window; drag it in yourself."] =
++        "游戏不允许 WTF 把治疗石放入交易窗口；请手动拖进去。",
++    ["Healthstone in the trade window. Press Trade to give it."] =
++        "治疗石已放入交易窗口。点击“交易”交给对方。",
++    ["No Healthstone in your bags. Right-click to create one."] = "背包里没有治疗石。右键点击可制造一个。",
++    ["You do not know Create Soulstone yet."] = "你还没有学会制造灵魂石。",
++    ["You already carry every Healthstone rank you can make here."] =
++        "你已经携带了当前能制造的所有等级的治疗石。",
++    ["You do not know Create Healthstone yet."] = "你还没有学会制造治疗石。",
++    ["Soulstones cannot be applied in combat."] = "战斗中无法施加灵魂石。",
++    ["No Soulstone in your bags. Right-click to create one."] = "背包里没有灵魂石。右键点击可制造一个。",
++    ["a stone"] = "一块石头",
++    ["Soulstone"] = "灵魂石",
++    ["Healthstone"] = "治疗石",
++    ["Left-click: trade %s to your target."] = "左键：把 %s 交易给目标。",
++    ["Left-click: create a Healthstone your target can use, then left-click again to trade it."] =
++        "左键：制造一块目标能使用的治疗石，再左键点击进行交易。",
++    ["Left-click: use %s on your friendly target, or on yourself."] = "左键：对友方目标或你自己使用 %s。",
++    ["Left-click: use %s."] = "左键：使用 %s。",
++    ["Left-click: you carry none."] = "左键：你没有携带。",
++    ["In combat: the button uses this Healthstone when the fight ends."] =
++        "战斗中：等战斗结束，按钮才会用上这块治疗石。",
++    ["Right-click: create %s."] = "右键：制造 %s。",
++    ["Right-click: create %s, the best your friendly player target can use."] =
++        "右键：制造 %s，即友方玩家目标能使用的最高等级。",
++    ["Right-click: you already carry every rank you can make here."] = "右键：你已经携带了当前能制造的所有等级。",
++    ["Right-click: you know no rank yet."] = "右键：你还没有学会任何等级。",
++    ["Middle-click: use your best Healthstone on yourself."] = "中键：对自己使用最好的治疗石。",
++    ["For your action bars: the \"%s\" macro in your character macros does the same, also in combat."] =
++        "动作条可用：角色宏中的“%s”宏效果相同，战斗中也可用。",
++    ["No Soulstone is up. Left-click the Soulstone button to apply one."] =
++        "当前没有灵魂石。左键点击灵魂石按钮施加一个。",
++    ["No Soulstone is up. Right-click the Soulstone button to create one."] =
++        "当前没有灵魂石。右键点击灵魂石按钮制造一个。",
++    ["You carry no Healthstone. Right-click the Healthstone button to create one."] =
++        "你没有携带治疗石。右键点击治疗石按钮制造一个。",
++    ["Your Soulstone on %s has ended."] = "你施加在 %s 身上的灵魂石已结束。",
++    ["Soulstone on %s, %d min left."] = "%s身上的灵魂石还剩 %d 分钟。",
++    ["No Soulstone is up."] = "当前没有灵魂石。",
++    ["You carry %d Soulstone(s) and %d Healthstone(s)."] = "你携带了 %d 块灵魂石和 %d 块治疗石。",
++    ["Stones stay off: this client lacks %s."] = "石头栏保持关闭：此客户端缺少 %s。",
++    ["Stone macros stay off: this client lacks %s."] = "石头宏保持关闭：此客户端缺少 %s。",
++    -- Tracker
++    ["The DoT tracker stays off: this client lacks %s."] = "持续伤害追踪保持关闭：此客户端缺少 %s。",
++    -- Control
++    ["Fear (sample)"] = "恐惧（示例）",
++    ["Banish (sample)"] = "放逐（示例）",
++    ["Click: %s your focus again."] = "点击：再次对焦点施放 %s。",
++    ["No marker and no target change. With no focus it does nothing."] =
++        "不会标记，也不会改变目标。没有焦点时不起作用。",
++    ["Banish your focus (\"! Banish\"), then click its row to cast it again."] =
++        "先对你的焦点施放放逐（“! Banish”），然后点击它的行再次施放。",
++    ["Your Fears and Banishes show here with their time left."] = "你的恐惧和放逐会在这里显示剩余时间。",
++    ["The control bar stays off: this client lacks %s."] = "控制条保持关闭：此客户端缺少 %s。",
++    ["Focus check reset. "] = "焦点检测已重置。",
++    ["Focus check reset for every Dyre's AddOn."] = "已为所有 Dyre 插件重置焦点检测。",
++    ["Focus detection reset for every Dyre's AddOn: it is learned again the first time you set a focus."] =
++        "已为所有 Dyre 插件重置焦点检测：下次设置焦点时会重新检测。",
++    ["WTF's macros try your focus, then the mob under the mouse, then your target, until a focus is seen to work."] =
++        "WTF 的宏会先尝试你的焦点，然后鼠标指向的怪物，最后是你的目标，直到检测到焦点可用。",
++    ["Fear"] = "恐惧",
++    ["Banish"] = "放逐",
++    ["Enslave Demon"] = "奴役恶魔",
++    ["Howl of Terror"] = "恐惧嚎叫",
++    ["Star"] = "星形",
++    ["Circle"] = "圆形",
++    ["Diamond"] = "菱形",
++    ["Triangle"] = "三角形",
++    ["Moon"] = "月亮",
++    ["Square"] = "方形",
++    ["Cross"] = "十字",
++    ["Skull"] = "骷髅",
++    -- WTF 1.14.0: moved sections with primers, short tooltips, the Stones layout
++    ["Enable %s in the AddOn list for %s."] = "请在插件列表中启用 %s，以使用%s。",
++    ["Dyre's Debuff Tracker adds the DoT tracker here: your DoTs and time left on every mob. "
++        .. "A block on the health bar shows the damage your DoTs will still deal, and DIES when that is "
++        .. "enough to kill. Also the smart curse, with its macro and key binding. Install Dyre's Debuff "
++        .. "Tracker from CurseForge."] =
++        "Dyre's Debuff Tracker 会在这里加入持续伤害追踪：每个怪物身上的持续伤害及剩余时间。血条上的方块显示"
++            .. "你的持续伤害还会造成的伤害，足以致命时显示 DIES。还有智能诅咒及其宏与按键。请从 CurseForge 安装 "
++            .. "Dyre's Debuff Tracker。",
++    ["Dyre's Debuff Tracker adds the DoT settings here: the color of each DoT on the bars, the "
++        .. "order of your DoTs, and DoT dots on enemy nameplates, so you see which mobs still need a DoT. "
++        .. "Install Dyre's Debuff Tracker from CurseForge."] =
++        "Dyre's Debuff Tracker 会在这里加入持续伤害设置：计时条上每种持续伤害的颜色、持续伤害的顺序，以及敌人"
++            .. "姓名板上的持续伤害圆点，让你看出哪些怪物还需要补持续伤害。请从 CurseForge 安装 Dyre's Debuff Tracker。",
++    ["Dyre's Debuff Tracker adds the Control bar here: Fear and Banish timers, a Focus box, "
++        .. "Fear timers under nameplates, the \"! Fear\", \"! Banish\", and \"! Seduction\" macros, and "
++        .. "messages to your group for Fear, Banish, Enslave Demon, and Howl of Terror. Install Dyre's Debuff "
++        .. "Tracker from CurseForge."] =
++        "Dyre's Debuff Tracker 会在这里加入控制条：恐惧与放逐计时、焦点框、姓名板下的恐惧计时、“! Fear”"
++            .. "“! Banish”“! Seduction”宏，以及向队伍通报恐惧、放逐、奴役恶魔和恐惧嚎叫。请从 CurseForge 安装 "
++            .. "Dyre's Debuff Tracker。",
++    ["Dyre's Shields Up adds the shield display here: a crescent that shows how much your Shadow "
++        .. "Ward or your Voidwalker's Sacrifice can still absorb, and any other shield on you. Install "
++        .. "Dyre's Shields Up from CurseForge."] =
++        "Dyre's Shields Up 会在这里加入护盾显示：一道新月形，显示你的暗影结界或虚空行者的牺牲还能吸收多少伤害，"
++            .. "以及你身上的其他护盾。请从 CurseForge 安装 Dyre's Shields Up。",
++    ["Dyre's Buff Reminders adds the cooldown chimes here: a sound just before your chosen spells, "
++        .. "such as Death Coil, are ready again, so you can act the moment they are, also in combat. "
++        .. "Install Dyre's Buff Reminders from CurseForge."] =
++        "Dyre's Buff Reminders 会在这里加入冷却提示音：在你选定的法术（如死亡缠绕）就绪前播放声音，让你在就绪的"
++            .. "瞬间行动，战斗中同样有效。请从 CurseForge 安装 Dyre's Buff Reminders。",
++    ["Dyre's Buff Reminders adds your procs here: a sound and arcs on screen when Nightfall makes "
++        .. "your next Shadow Bolt instant, or when Decimation procs. Install Dyre's Buff Reminders from "
++        .. "CurseForge."] =
++        "Dyre's Buff Reminders 会在这里加入你的触发：夜幕使你的下一个暗影箭瞬发，或灭杀触发时，播放声音并在屏幕上"
++            .. "显示弧线。请从 CurseForge 安装 Dyre's Buff Reminders。",
++    ["Dyre's Debuff Tracker adds a red pentagram above an enemy's nameplate while your Demonic "
++        .. "Brand is on it, so you know when to recast it. Install Dyre's Debuff Tracker from "
++        .. "CurseForge."] =
++        "只要你的 Demonic Brand 还在敌人身上，Dyre's Debuff Tracker 就会在它的姓名板上方显示红色五角星，让你知道"
++            .. "何时重新施放。请从 CurseForge 安装 Dyre's Debuff Tracker。",
++    ["Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing (a click "
++        .. "casts it), a warning when you have no demon out, and one when your Voidwalker's Torment is on "
++        .. "autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge."] =
++        "Dyre's Buff Reminders 会在这里加入你的提醒：缺少恶魔护甲时显示图标（点击施放），没有恶魔在场时警告，"
++            .. "以及你不抗怪的小队中虚空行者的折磨开启了自动施放时警告。请从 CurseForge 安装 Dyre's Buff Reminders。",
++    ["Dyre's Buff Reminders adds the Drain Life flash here: an icon flashes while you channel "
++        .. "Drain Life with your health at or above a set percent, so you can stop and save mana. Install "
++        .. "Dyre's Buff Reminders from CurseForge."] =
++        "Dyre's Buff Reminders 会在这里加入吸取生命闪烁：引导吸取生命且生命值不低于设定百分比时图标闪烁，"
++            .. "方便你中断引导节省法力。请从 CurseForge 安装 Dyre's Buff Reminders。",
++    ["Chimes"] = "提示音",
++    ["Procs"] = "触发",
++    ["Reminders"] = "提醒",
++    ["Debuff Cues"] = "减益提示",
++    ["No AddOn shows %s arcs now."] = "现在没有插件显示%s弧线。",
++    ["Opens %s settings for the %s arcs and sound."] = "打开%s的设置，调整%s弧线与音效。",
++    ["No Dyre's AddOn shows %s arcs now."] = "现在没有 Dyre 插件显示%s弧线。",
++    ["Opens %s settings for %s."] = "打开%s的设置，调整%s。",
++    ["%s (in %s)"] = "%s（位于%s）",
++    ["How many Soul Shards to keep in your bags."] = "背包中保留的灵魂碎片数量。",
++    ["A Soul Shard icon with your shard count: red when low, green at your limit."] =
++        "一枚灵魂碎片图标和你的碎片数量：低于警告值时变红，达到上限时变绿。",
++    ["How big the shard counter is, in percent."] = "碎片计数器的大小，以百分比表示。",
++    ["The bar with the Soulstone and Healthstone buttons."] = "带有灵魂石和治疗石按钮的栏。",
++    ["How big the Stones bar is, in percent."] = "石头栏的大小，以百分比表示。",
++    ["Lay the Stones buttons out in a row or a column."] = "石头按钮排成一行或一列。",
++    ["Keep the \"! Healthstone\" and \"! Soulstone\" macros for your action bars: left-click uses your "
++        .. "best stone, right-click creates one. Turning this off deletes them."] =
++        "把“! Healthstone”和“! Soulstone”保留在动作条可用的角色宏中：左键使用最好的石头，右键制造一块。"
++            .. "关闭此选项会删除它们。",
++    ["Say in chat when your Soulstone ends or none is up."] = "当你的灵魂石结束或当前没有灵魂石时在聊天中提醒。",
++    ["Say in chat when you carry no Healthstone."] = "当你没有携带治疗石时在聊天中提醒。",
++    ["Say in chat when you carry no Spellstone."] = "当你没有携带法术石时在聊天中提醒。",
++    ["Say in chat when you carry no Firestone."] = "当你没有携带火焰石时在聊天中提醒。",
++    ["Outline the Stones bar and the shard counter, so you can drag them."] =
++        "为石头栏和碎片计数器显示轮廓，以便拖动。",
++    ["%T is the target's full name and %Z your zone. Press Enter to keep an edit, Escape to undo it. "
++        .. "Nothing is sent for yourself or for a cast that fails. The Fear and Banish announcements are on "
++        .. "the Control page, in Dyre's Debuff Tracker."] =
++        "%T 是目标的全名，%Z 是你的区域。按回车保存修改，按 Esc 撤销。对自己施放或施放失败时不会发送任何消息。"
++            .. "恐惧与放逐的通报在 Dyre's Debuff Tracker 的控制页。",
++}
++
++-- The client's own spell name, so a spell reads as the game names it (zhCN
++-- names on a zhCN client); nil when the client cannot answer.
++function WTF.SpellName(spellID)
++    if type(C_Spell) == "table" and type(C_Spell.GetSpellName) == "function" then
++        local name = C_Spell.GetSpellName(spellID)
++        if type(name) == "string" and name ~= "" then
++            return name
++        end
++    end
++end
++
++-- The client's own item name (Healthstone, Soulstone, ...).
++function WTF.ItemName(itemID)
++    if type(C_Item) == "table" and type(C_Item.GetItemNameByID) == "function" then
++        local name = C_Item.GetItemNameByID(itemID)
++        if type(name) == "string" and name ~= "" then
++            return name
++        end
++    end
++end
++
++function WTF.T(text, context)
++    if type(text) ~= "string" or WTF.L ~= zhCN then
++        return text
++    end
++    if context then
++        local contextual = zhText[context .. "|" .. text]
++        if contextual then
++            return contextual
++        end
++    end
++    return zhText[text] or text
++end
+diff --git a/upstream/WarlockToolsForever/Options.lua b/WarlockToolsForever/Options.lua
+index 1c2a5c5..d0ba749 100644
+--- a/upstream/WarlockToolsForever/Options.lua
++++ b/WarlockToolsForever/Options.lua
+@@ -5,26 +5,28 @@ local _, WTF = ...
+ -- with proxy settings that read and write WarlockToolsForeverDB directly;
+ -- Announce needs text fields, so it is a canvas page. The pages of features
+ -- that moved to other Dyre's AddOns each hold one row that opens that AddOn.
++local ANNOUNCE = WTF.L.announcePage
++local ANNOUNCE_TITLE = ANNOUNCE.title
++local MAIN_ANNOUNCE = WTF.L.mainAnnounce
+ local TITLE = "Warlock Tools Forever"
+-local SHARDS_TITLE = "Soul Shards"
+-local STONES_TITLE = "Stones"
+-local ANNOUNCE_TITLE = "Announce"
++local SHARDS_TITLE = WTF.T("Soul Shards")
++local STONES_TITLE = WTF.T("Stones")
+ -- The moved pages' titles when the owner gives none (Dyre, 2026-11-27: "let's
+ -- use the same name consistently everywhere"): the owner's section title
+ -- (SettingsSectionTitle) names the page, so its own heading, this page, and
+ -- the switch on WTF's top page read the same.
+-local TRACKER_TITLE = "DoT Tracker"
+-local DOTS_TITLE = "DoTs"
+-local PROCS_TITLE = "Procs"
+-local SHIELD_TITLE = "Shield display"
+-local CHIMES_TITLE = "Chimes"
+-local REMINDERS_TITLE = "Reminders"
+-local CONTROL_TITLE = "Control"
+-local DRAIN_LIFE_TITLE = "Drain Life flash"
+-local CONSUMABLES_TITLE = "Consumables"
+-local LOW_MANA_TITLE = "Low mana warning"
+-local LOW_HEALTH_TITLE = "Low health warning"
+-local UNAVAILABLE = "The AddOn settings page is unavailable on this client. Use /wtf shards for status."
++local TRACKER_TITLE = WTF.T("DoT Tracker")
++local DOTS_TITLE = WTF.T("DoTs")
++local PROCS_TITLE = WTF.T("Procs")
++local SHIELD_TITLE = WTF.T("Shield display")
++local CHIMES_TITLE = WTF.T("Chimes")
++local REMINDERS_TITLE = WTF.T("Reminders")
++local CONTROL_TITLE = WTF.T("Control")
++local DRAIN_LIFE_TITLE = WTF.T("Drain Life flash")
++local CONSUMABLES_TITLE = WTF.T("Consumables")
++local LOW_MANA_TITLE = WTF.T("Low mana warning")
++local LOW_HEALTH_TITLE = WTF.T("Low health warning")
++local UNAVAILABLE = WTF.T("The AddOn settings page is unavailable on this client. Use /wtf shards for status.")
+ 
+ local REQUIRED_SETTINGS = {
+     "RegisterVerticalLayoutCategory", "RegisterVerticalLayoutSubcategory", "RegisterCanvasLayoutSubcategory",
+@@ -129,26 +131,30 @@ end
+ -- "people what they get if they install it"): the toolkit shows it above the
+ -- link only while the owner is not loaded. At most 400 characters; the box
+ -- does not grow, so each stays under 300.
+-local DDT = {addon = "DyresDebuffTracker", owner = "Dyre's Debuff Tracker", button = "Open Debuff Tracker settings"}
++local DDT = {addon = "DyresDebuffTracker", owner = "Dyre's Debuff Tracker",
++    button = WTF.T("Open Debuff Tracker settings")}
+ local DDT_PAGES = {
+-    {title = TRACKER_TITLE, variable = "WTF_MOVED_TRACKER", name = "DoT tracker and damage prediction",
+-        section = "tracker", what = "The DoT tracker, DoT damage prediction, and the smart curse",
+-        primer = "Dyre's Debuff Tracker adds the DoT tracker here: your DoTs and time left on every mob. "
++    {title = TRACKER_TITLE, variable = "WTF_MOVED_TRACKER",
++        name = WTF.T("DoT tracker and damage prediction"),
++        section = "tracker", what = WTF.T("The DoT tracker, DoT damage prediction, and the smart curse"),
++        primer = WTF.T("Dyre's Debuff Tracker adds the DoT tracker here: your DoTs and time left on every mob. "
+             .. "A block on the health bar shows the damage your DoTs will still deal, and DIES when that is "
+             .. "enough to kill. Also the smart curse, with its macro and key binding. Install Dyre's Debuff "
+-            .. "Tracker from CurseForge."},
+-    {title = DOTS_TITLE, variable = "WTF_MOVED_DOTS", name = "DoT colors, order, and nameplate dots",
+-        section = "dots", what = "The DoT colors, order, and nameplate DoT dots",
+-        primer = "Dyre's Debuff Tracker adds the DoT settings here: the color of each DoT on the bars, the "
++            .. "Tracker from CurseForge.")},
++    {title = DOTS_TITLE, variable = "WTF_MOVED_DOTS",
++        name = WTF.T("DoT colors, order, and nameplate dots"),
++        section = "dots", what = WTF.T("The DoT colors, order, and nameplate DoT dots"),
++        primer = WTF.T("Dyre's Debuff Tracker adds the DoT settings here: the color of each DoT on the bars, the "
+             .. "order of your DoTs, and DoT dots on enemy nameplates, so you see which mobs still need a DoT. "
+-            .. "Install Dyre's Debuff Tracker from CurseForge."},
+-    {title = CONTROL_TITLE, variable = "WTF_MOVED_CONTROL", name = "Control bar, macros, and announcements",
++            .. "Install Dyre's Debuff Tracker from CurseForge.")},
++    {title = CONTROL_TITLE, variable = "WTF_MOVED_CONTROL",
++        name = WTF.T("Control bar, macros, and announcements"),
+         section = "control",
+-        primer = "Dyre's Debuff Tracker adds the Control bar here: Fear and Banish timers, a Focus box, "
++        primer = WTF.T("Dyre's Debuff Tracker adds the Control bar here: Fear and Banish timers, a Focus box, "
+             .. "Fear timers under nameplates, the \"! Fear\", \"! Banish\", and \"! Seduction\" macros, and "
+             .. "messages to your group for Fear, Banish, Enslave Demon, and Howl of Terror. Install Dyre's Debuff "
+-            .. "Tracker from CurseForge.",
+-        what = "The Control bar, \"! Fear\", \"! Banish\", \"! Seduction\", and the Fear and Banish announcements"},
++            .. "Tracker from CurseForge."),
++        what = WTF.T("The Control bar, \"! Fear\", \"! Banish\", \"! Seduction\", and the Fear and Banish announcements")},
+ }
+ for _, moved in ipairs(DDT_PAGES) do
+     for key, value in pairs(DDT) do
+@@ -157,84 +163,74 @@ for _, moved in ipairs(DDT_PAGES) do
+ end
+ local MOVED_PAGES = {
+     {title = SHIELD_TITLE, variable = "WTF_MOVED_SHIELD", addon = "DyresShieldsUp", owner = "Dyre's Shields Up",
+-        name = "Shield display", button = "Open Shield settings", what = "The shield display", section = "shield",
+-        primer = "Dyre's Shields Up adds the shield display here: a crescent that shows how much your Shadow "
++        name = WTF.T("Shield display"), button = WTF.T("Open Shield settings"), what = WTF.T("The shield display"), section = "shield",
++        primer = WTF.T("Dyre's Shields Up adds the shield display here: a crescent that shows how much your Shadow "
+             .. "Ward or your Voidwalker's Sacrifice can still absorb, and any other shield on you. Install "
+-            .. "Dyre's Shields Up from CurseForge."},
++            .. "Dyre's Shields Up from CurseForge.")},
+     {title = CHIMES_TITLE, variable = "WTF_MOVED_CHIMES", addon = "DyresBuffReminders",
+-        owner = "Dyre's Buff Reminders", name = "Chimes", button = "Open Chime settings",
+-        what = "Chimes", section = "chimes",
+-        primer = "Dyre's Buff Reminders adds the cooldown chimes here: a sound just before your chosen spells, "
++        owner = "Dyre's Buff Reminders", name = WTF.T("Chimes"), button = WTF.T("Open Chime settings"),
++        what = WTF.T("Chimes"), section = "chimes",
++        primer = WTF.T("Dyre's Buff Reminders adds the cooldown chimes here: a sound just before your chosen spells, "
+             .. "such as Death Coil, are ready again, so you can act the moment they are, also in combat. "
+-            .. "Install Dyre's Buff Reminders from CurseForge."},
++            .. "Install Dyre's Buff Reminders from CurseForge.")},
+     -- Every Warlock proc (Dyre, 2026-11-27: "Let's add all the Warlock
+     -- procs/alerts and reminders"): no filter. `also`: Dyre's Debuff Tracker's
+     -- "cues" (the Demonic Brand pentagram) after it, on the same page.
+     {title = PROCS_TITLE, variable = "WTF_MOVED_NIGHTFALL", addon = "DyresBuffReminders",
+-        owner = "Dyre's Buff Reminders", name = "Procs", button = "Open Proc settings",
+-        what = "Procs", procKey = "nightfall", section = "procs",
+-        primer = "Dyre's Buff Reminders adds your procs here: a sound and arcs on screen when Nightfall makes "
++        owner = "Dyre's Buff Reminders", name = WTF.T("Procs"), button = WTF.T("Open Proc settings"),
++        what = WTF.T("Procs"), procKey = "nightfall", section = "procs",
++        primer = WTF.T("Dyre's Buff Reminders adds your procs here: a sound and arcs on screen when Nightfall makes "
+             .. "your next Shadow Bolt instant, or when Decimation procs. Install Dyre's Buff Reminders from "
+-            .. "CurseForge.",
++            .. "CurseForge."),
+         also = {variable = "WTF_MOVED_CUES", addon = "DyresDebuffTracker", owner = "Dyre's Debuff Tracker",
+-            section = "cues", name = "Debuff Cues", button = "Open Debuff Tracker settings",
+-            what = "Debuff Cues",
+-            primer = "Dyre's Debuff Tracker adds a red pentagram above an enemy's nameplate while your Demonic "
++            section = "cues", name = WTF.T("Debuff Cues"), button = WTF.T("Open Debuff Tracker settings"),
++            what = WTF.T("Debuff Cues"),
++            primer = WTF.T("Dyre's Debuff Tracker adds a red pentagram above an enemy's nameplate while your Demonic "
+                 .. "Brand is on it, so you know when to recast it. Install Dyre's Debuff Tracker from "
+-                .. "CurseForge."}},
++                .. "CurseForge.")}},
+     {title = REMINDERS_TITLE, variable = "WTF_MOVED_REMINDER", addon = "DyresBuffReminders",
+-        owner = "Dyre's Buff Reminders", name = "Reminders", button = "Open Reminder settings",
+-        what = "Reminders", section = "reminders",
+-        primer = "Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing, and "
+-            .. "warnings when you have no demon out, your Soulstone is about to end, or your Voidwalker's Torment "
+-            .. "is on autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge.",
++        owner = "Dyre's Buff Reminders", name = WTF.T("Reminders"), button = WTF.T("Open Reminder settings"),
++        what = WTF.T("Reminders"), section = "reminders",
++        primer = WTF.T("Dyre's Buff Reminders adds your reminders here: an icon when Demon Armor is missing, and warnings when you have no demon out, your Soulstone is about to end, or your Voidwalker's Torment is on autocast in a group you don't tank. Install Dyre's Buff Reminders from CurseForge."),
+         -- Dyre, 2026-12-16: "the warlock pet taunt setting should also be
+         -- settable in Warlock Tools Forever". `unless`: from 1.22.1 Dyre's Buff
+         -- Reminders' own row, in "reminders", is the same switch, and its
+         -- "petTaunt" section says so; one switch per page then. Before it, or
+         -- without Dyre's Buff Reminders, this row is the one that works.
+         also = {variable = "WTF_MOVED_PET_TAUNT", addon = "DyresCombatTools",
+-            owner = "Dyre's Threat and Combat Tools", section = "petTaunt", name = "Pet taunt warning",
+-            button = "Open Threat and Combat settings", what = "the pet taunt warning",
++            owner = "Dyre's Threat and Combat Tools", section = "petTaunt", name = WTF.T("Pet taunt warning"),
++            button = WTF.T("Open Threat and Combat settings"), what = WTF.T("the pet taunt warning"),
+             unless = {addon = "DyresBuffReminders", section = "petTaunt"},
+-            primer = "Dyre's Threat and Combat Tools warns you when your pet's taunt is on autocast in a group "
+-                .. "you don't tank, and adds a swing timer for your wand and threat warnings. Install Dyre's "
+-                .. "Threat and Combat Tools from CurseForge."}},
++            primer = WTF.T("Dyre's Threat and Combat Tools warns you when your pet's taunt is on autocast in a group you don't tank, and adds a swing timer for your wand and threat warnings. Install Dyre's Threat and Combat Tools from CurseForge.")}},
+     -- Dyre, 2026-12-06 (ShadowTech87's request): "It belongs in both, so we'll
+     -- let DBR build it, and then WTF will expose it."
+     {title = DRAIN_LIFE_TITLE, variable = "WTF_MOVED_DRAIN_LIFE", addon = "DyresBuffReminders",
+-        owner = "Dyre's Buff Reminders", name = "Drain Life flash", button = "Open Drain Life settings",
+-        what = "the Drain Life flash", section = "drainLife",
+-        primer = "Dyre's Buff Reminders adds the Drain Life flash here: an icon flashes while you channel "
++        owner = "Dyre's Buff Reminders", name = WTF.T("Drain Life flash"),
++        button = WTF.T("Open Drain Life settings"), what = WTF.T("the Drain Life flash"), section = "drainLife",
++        primer = WTF.T("Dyre's Buff Reminders adds the Drain Life flash here: an icon flashes while you channel "
+             .. "Drain Life with your health at or above a set percent, so you can stop and save mana. Install "
+-            .. "Dyre's Buff Reminders from CurseForge."},
++            .. "Dyre's Buff Reminders from CurseForge.")},
+     -- Dyre, 2026-12-26: "yes" to a Consumables page, after a player could not
+     -- find how to turn the bar off. Dyre's Buff Reminders counts a Warlock's
+     -- Infernal Stones and Demonic Figurines. DBR 1.26.0 builds no rows with
+     -- neither spell known, and the toolkit draws the link; 1.27.0 adds Well
+     -- Fed, weapon oil, and weapon stone rows, so the section always has rows.
+     {title = CONSUMABLES_TITLE, variable = "WTF_MOVED_CONSUMABLES", addon = "DyresBuffReminders",
+-        owner = "Dyre's Buff Reminders", name = "Consumables", button = "Open Consumables settings",
+-        what = "the Consumables bar", section = "consumables",
+-        primer = "Dyre's Buff Reminders adds the Consumables bar here: a count of your Infernal Stones and "
+-            .. "Demonic Figurines, and icons when your weapon has no wizard or mana oil or you have no food buff. "
+-            .. "Install Dyre's Buff Reminders from CurseForge."},
++        owner = "Dyre's Buff Reminders", name = WTF.T("Consumables"), button = WTF.T("Open Consumables settings"),
++        what = WTF.T("the Consumables bar"), section = "consumables",
++        primer = WTF.T("Dyre's Buff Reminders adds the Consumables bar here: a count of your Infernal Stones and Demonic Figurines, and icons when your weapon has no wizard or mana oil or you have no food buff. Install Dyre's Buff Reminders from CurseForge.")},
+     -- Dyre, 2026-12-16: the low mana and low health warnings, off by default,
+     -- in every AddOn that depends on Dyre's Buff Reminders. onPage: the whole
+     -- section, top switch too, stays on its page (Dyre, 2026-12-17: players
+     -- would not look for the switch on the top page).
+     {title = LOW_MANA_TITLE, variable = "WTF_MOVED_LOW_MANA", addon = "DyresBuffReminders", onPage = true,
+-        owner = "Dyre's Buff Reminders", name = "Low mana warning", button = "Open Low mana settings",
+-        what = "the low mana warning", section = "lowMana",
+-        primer = "Dyre's Buff Reminders adds the low mana warning here: \"Low mana\" on screen, and a sound "
+-            .. "when a fight starts, while your mana is at or below a set percent, so you can drink first. "
+-            .. "Install Dyre's Buff Reminders from CurseForge."},
++        owner = "Dyre's Buff Reminders", name = WTF.T("Low mana warning"), button = WTF.T("Open Low mana settings"),
++        what = WTF.T("the low mana warning"), section = "lowMana",
++        primer = WTF.T("Dyre's Buff Reminders adds the low mana warning here: \"Low mana\" on screen, and a sound when a fight starts, while your mana is at or below a set percent, so you can drink first. Install Dyre's Buff Reminders from CurseForge.")},
+     {title = LOW_HEALTH_TITLE, variable = "WTF_MOVED_LOW_HEALTH", addon = "DyresBuffReminders", onPage = true,
+-        owner = "Dyre's Buff Reminders", name = "Low health warning", button = "Open Low health settings",
+-        what = "the low health warning", section = "lowHealth",
+-        primer = "Dyre's Buff Reminders adds the low health warning here: \"Low health\" on screen, and a sound "
+-            .. "when a fight starts, while your health is at or below a set percent, so you can heal up first. "
+-            .. "Install Dyre's Buff Reminders from CurseForge."},
++        owner = "Dyre's Buff Reminders", name = WTF.T("Low health warning"), button = WTF.T("Open Low health settings"),
++        what = WTF.T("the low health warning"), section = "lowHealth",
++        primer = WTF.T("Dyre's Buff Reminders adds the low health warning here: \"Low health\" on screen, and a sound when a fight starts, while your health is at or below a set percent, so you can heal up first. Install Dyre's Buff Reminders from CurseForge.")},
+ }
+ 
+ -- The Dyre's AddOn that plays a proc with its arcs (1.10.1): the owner of the
+@@ -282,9 +278,10 @@ end
+ local function ProcOwnerTooltip(key)
+     local owner = WTF.ProcOwner(key)
+     if not owner then
+-        return "No AddOn shows " .. ProcName(key) .. " arcs now."
++        return string.format(WTF.T("No AddOn shows %s arcs now."), ProcName(key))
+     end
+-    return "Opens " .. Possessive(WTF.ProcOwnerTitle(owner)) .. " settings for the " .. ProcName(key) .. " arcs and sound."
++    return string.format(WTF.T("Opens %s settings for the %s arcs and sound."),
++        Possessive(WTF.ProcOwnerTitle(owner)), ProcName(key))
+ end
+ 
+ -- The click asks for the owner again: one row for any owner.
+@@ -292,24 +289,26 @@ local function OpenProcOwner(key)
+     local owner = WTF.ProcOwner(key)
+     local info = owner and Member(owner)
+     if not info or type(info.openSettings) ~= "function" then
+-        WTF.Report("No Dyre's AddOn shows " .. ProcName(key) .. " arcs now.")
++        WTF.Report(string.format(WTF.T("No Dyre's AddOn shows %s arcs now."), ProcName(key)))
+         return
+     end
+     if InCombatLockdown() then
+-        WTF.Report("The settings open out of combat.")
++        WTF.Report(WTF.T("The settings open out of combat."))
+         return
+     end
+     info.openSettings()
+ end
+ 
+ local function Missing(moved)
+-    return "Install " .. moved.owner .. " from CurseForge for " .. moved.what:gsub("^The", "the") .. "."
++    return string.format(WTF.T("Install %s from CurseForge for %s."), moved.owner,
++        moved.what:gsub("^The", "the"))
+ end
+ 
+ -- The Toolkit's AddSettingsLink options for a moved page.
+ local function LinkOptions(moved)
+     return {addon = moved.addon, name = moved.name, button = moved.button, missing = Missing(moved),
+-        tooltip = "Opens " .. Possessive(moved.owner) .. " settings for " .. moved.what:gsub("^The", "the") .. "."}
++        tooltip = string.format(WTF.T("Opens %s settings for %s."), Possessive(moved.owner),
++            moved.what:gsub("^The", "the"))}
+ end
+ 
+ -- The proc row's label, button, and tooltip for the owner now: with an owner,
+@@ -318,7 +317,8 @@ end
+ local function ProcRowText(moved)
+     local key = moved.procKey
+     if WTF.ProcOwner(key) then
+-        return ProcName(key) .. " arcs and sound", "Open settings", ProcOwnerTooltip(key)
++        return string.format(WTF.T("%s arcs and sound"), ProcName(key)), WTF.T("Open settings"),
++            ProcOwnerTooltip(key)
+     end
+     local options = LinkOptions(moved)
+     return options.name, options.button, Member(moved.addon) and options.tooltip or options.missing
+@@ -336,7 +336,7 @@ local function OpenProcRow(moved)
+         return
+     end
+     if InCombatLockdown() then
+-        WTF.Report("The settings open out of combat.")
++        WTF.Report(WTF.T("The settings open out of combat."))
+         return
+     end
+     info.openSettings()
+@@ -382,7 +382,7 @@ local function AddMovedRow(page, layout, moved)
+     if link then
+         return link
+     end
+-    return Notice(page, moved.variable, moved.name .. " (in " .. moved.owner .. ")",
++    return Notice(page, moved.variable, string.format(WTF.T("%s (in %s)"), moved.name, moved.owner),
+         Missing(moved))
+ end
+ 
+@@ -521,7 +521,7 @@ end
+ local function AddShardPage(parent)
+     local page = Settings.RegisterVerticalLayoutSubcategory(parent, SHARDS_TITLE)
+     local auto = Proxy(page, "WTF_SHARDS_AUTO_LIMIT", Settings.VarType.Boolean,
+-        "Match soul bag size", true,
++        WTF.T("Match soul bag size"), true,
+         function() return WTF.db.shards.autoLimit end,
+         function(value)
+             local shards = WTF.db.shards
+@@ -534,11 +534,11 @@ local function AddShardPage(parent)
+             RefreshShardCounter()
+         end)
+     local autoInitializer = Settings.CreateCheckbox(page, auto,
+-        "Keep as many Soul Shards as your soul bags hold, or 6 without a soul bag.")
++        WTF.T("Keep as many Soul Shards as your soul bags hold, or 6 without a soul bag."))
+ 
+     -- Shows the limit in effect, including the soul bag size while matching it.
+     local limit = Proxy(page, "WTF_SHARDS_LIMIT", Settings.VarType.Number,
+-        "Shard limit", WTF.DEFAULT_SHARD_LIMIT,
++        WTF.T("Shard limit"), WTF.DEFAULT_SHARD_LIMIT,
+         function() return (WTF.GetShardLimit()) end,
+         function(value)
+             if not WTF.db.shards.autoLimit then
+@@ -551,18 +551,18 @@ local function AddShardPage(parent)
+         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+     end
+     local limitInitializer = Settings.CreateSlider(page, limit, options,
+-        "How many Soul Shards to keep in your bags.")
++        WTF.T("How many Soul Shards to keep in your bags."))
+     DefaultTick(limitInitializer, WTF.SHARD_LIMIT_MIN, WTF.SHARD_LIMIT_MAX, WTF.DEFAULT_SHARD_LIMIT)
+     limitInitializer:SetParentInitializer(autoInitializer, function()
+         return not WTF.db.shards.autoLimit
+     end)
+ 
+-    Flag(page, "WTF_SHARDS_REPORT", "Report deletions in chat", "shards", "report", true,
+-        "Print one chat line for each Soul Shard WTF deletes.")
+-    local counterInitializer = Flag(page, "WTF_SHARDS_COUNTER", "Show the shard counter", "shards", "counter",
+-        true, "A Soul Shard icon with your shard count: red when low, green at your limit.",
++    Flag(page, "WTF_SHARDS_REPORT", WTF.T("Report deletions in chat"), "shards", "report", true,
++        WTF.T("Print one chat line for each Soul Shard WTF deletes."))
++    local counterInitializer = Flag(page, "WTF_SHARDS_COUNTER", WTF.T("Show the shard counter"), "shards", "counter",
++        true, WTF.T("A Soul Shard icon with your shard count: red when low, green at your limit."),
+         RefreshShardCounter)
+-    local low = Proxy(page, "WTF_SHARDS_COUNTER_LOW", Settings.VarType.Number, "Low shard warning",
++    local low = Proxy(page, "WTF_SHARDS_COUNTER_LOW", Settings.VarType.Number, WTF.T("Low shard warning"),
+         WTF.DEFAULT_SHARD_LOW,
+         function() return WTF.db.shards.counterLow end,
+         function(value)
+@@ -574,16 +574,16 @@ local function AddShardPage(parent)
+         lowOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+     end
+     local lowInitializer = Settings.CreateSlider(page, low, lowOptions,
+-        "The counter turns red at this many Soul Shards or fewer.")
++        WTF.T("The counter turns red at this many Soul Shards or fewer."))
+     DefaultTick(lowInitializer, WTF.SHARD_LOW_MIN, WTF.SHARD_LOW_MAX, WTF.DEFAULT_SHARD_LOW)
+     lowInitializer:SetParentInitializer(counterInitializer, function() return WTF.db.shards.counter end)
+-    local counterScale = Proxy(page, "WTF_SHARDS_COUNTER_SCALE", Settings.VarType.Number, "Shard counter size",
++    local counterScale = Proxy(page, "WTF_SHARDS_COUNTER_SCALE", Settings.VarType.Number, WTF.T("Shard counter size"),
+         WTF.DEFAULT_FRAME_SCALE,
+         function() return WTF.db.shards.counterScale end,
+         function(value) WTF.SetShardCounterScale(value) end)
+     local counterScaleInitializer = Settings.CreateSlider(page, counterScale,
+         SliderOptions(WTF.FRAME_SCALE_MIN, WTF.FRAME_SCALE_MAX, WTF.FRAME_SCALE_STEP, true),
+-        "How big the shard counter is, in percent.")
++        WTF.T("How big the shard counter is, in percent."))
+     DefaultTick(counterScaleInitializer, WTF.FRAME_SCALE_MIN, WTF.FRAME_SCALE_MAX, WTF.DEFAULT_FRAME_SCALE)
+     counterScaleInitializer:SetParentInitializer(counterInitializer, function() return WTF.db.shards.counter end)
+ end
+@@ -605,16 +605,16 @@ end
+ 
+ local function AddStonesPage(parent)
+     local page = Settings.RegisterVerticalLayoutSubcategory(parent, STONES_TITLE)
+-    local shownInitializer = GreyUnless(Flag(page, "WTF_STONES_SHOWN", "Show the Stones bar", "stones", "shown",
+-        true, "The bar with your stone buttons.",
++    local shownInitializer = GreyUnless(Flag(page, "WTF_STONES_SHOWN", WTF.T("Show the Stones bar"), "stones", "shown",
++        true, WTF.T("The bar with your stone buttons."),
+         RefreshStones), StonesOn)
+-    local scale = Proxy(page, "WTF_STONES_SCALE", Settings.VarType.Number, "Stones bar size",
++    local scale = Proxy(page, "WTF_STONES_SCALE", Settings.VarType.Number, WTF.T("Stones bar size"),
+         WTF.DEFAULT_FRAME_SCALE,
+         function() return WTF.db.stones.scale end,
+         function(value) WTF.SetStonesScale(value) end)
+     local scaleInitializer = Settings.CreateSlider(page, scale,
+         SliderOptions(WTF.FRAME_SCALE_MIN, WTF.FRAME_SCALE_MAX, WTF.FRAME_SCALE_STEP, true),
+-        "How big the Stones bar is, in percent.")
++        WTF.T("How big the Stones bar is, in percent."))
+     DefaultTick(scaleInitializer, WTF.FRAME_SCALE_MIN, WTF.FRAME_SCALE_MAX, WTF.DEFAULT_FRAME_SCALE)
+     scaleInitializer:SetParentInitializer(shownInitializer, function() return WTF.db.stones.shown end)
+     GreyUnless(scaleInitializer, StonesOn)
+@@ -623,40 +623,40 @@ local function AddStonesPage(parent)
+     local widget = WTF.StonesWidget and WTF.StonesWidget()
+     if widget then
+         local layoutInitializer = WTF.toolkit.AddBarLayoutSetting(page, nil, widget, {modify = StonesOn,
+-            tooltip = "Lay the Stones buttons out in a row or a column."})
++            tooltip = WTF.T("Lay the Stones buttons out in a row or a column.")})
+         if type(layoutInitializer) == "table" and type(layoutInitializer.SetParentInitializer) == "function" then
+             layoutInitializer:SetParentInitializer(shownInitializer, function() return WTF.db.stones.shown end)
+         end
+     end
+-    Flag(page, "WTF_STONES_MACROS", "Keep stone macros", "stones", "macros", true,
+-        "Keep the \"! Healthstone\" and \"! Soulstone\" macros for your action bars: left-click uses your "
+-            .. "best stone, right-click creates one. Turning this off deletes them.",
++    Flag(page, "WTF_STONES_MACROS", WTF.T("Keep stone macros"), "stones", "macros", true,
++        WTF.T("Keep the \"! Healthstone\" and \"! Soulstone\" macros for your action bars: left-click uses your "
++            .. "best stone, right-click creates one. Turning this off deletes them."),
+         function() WTF.ApplyStoneMacros() end)
+-    GreyUnless(Flag(page, "WTF_STONES_SPELLSTONE", "Spellstone button", "stones", "showSpellstone", true,
+-        "Show a Spellstone button on the Stones bar that puts the stone on your weapon or creates one.",
++    GreyUnless(Flag(page, "WTF_STONES_SPELLSTONE", WTF.T("Spellstone button"), "stones", "showSpellstone", true,
++        WTF.T("Show a Spellstone button on the Stones bar that puts the stone on your weapon or creates one."),
+         RefreshStones), StonesOn)
+-    GreyUnless(Flag(page, "WTF_STONES_FIRESTONE", "Firestone button", "stones", "showFirestone", true,
+-        "Show a Firestone button on the Stones bar that puts the stone on your weapon or creates one.",
++    GreyUnless(Flag(page, "WTF_STONES_FIRESTONE", WTF.T("Firestone button"), "stones", "showFirestone", true,
++        WTF.T("Show a Firestone button on the Stones bar that puts the stone on your weapon or creates one."),
+         RefreshStones), StonesOn)
+-    GreyUnless(Flag(page, "WTF_STONES_REMIND_SOULSTONE", "Soulstone reminders", "stones", "remindSoulstone", true,
+-        "Say in chat when your Soulstone ends or none is up."), StonesOn)
+-    GreyUnless(Flag(page, "WTF_STONES_REMIND_HEALTHSTONE", "Healthstone reminders", "stones", "remindHealthstone",
+-        true, "Say in chat when you carry no Healthstone."), StonesOn)
+-    GreyUnless(Flag(page, "WTF_STONES_GLOW", "Glow when a stone is ready to apply", "stones", "glowStones", true,
+-        "Make the Spellstone or Firestone button glow when you carry that stone and your weapon has neither on.",
++    GreyUnless(Flag(page, "WTF_STONES_REMIND_SOULSTONE", WTF.T("Soulstone reminders"), "stones", "remindSoulstone", true,
++        WTF.T("Say in chat when your Soulstone ends or none is up.")), StonesOn)
++    GreyUnless(Flag(page, "WTF_STONES_REMIND_HEALTHSTONE", WTF.T("Healthstone reminders"), "stones", "remindHealthstone",
++        true, WTF.T("Say in chat when you carry no Healthstone.")), StonesOn)
++    GreyUnless(Flag(page, "WTF_STONES_GLOW", WTF.T("Glow when a stone is ready to apply"), "stones", "glowStones", true,
++        WTF.T("Make the Spellstone or Firestone button glow when you carry that stone and your weapon has neither on."),
+         function() if WTF.RefreshStoneGlows then WTF.RefreshStoneGlows() end end), StonesOn)
+ end
+ 
+ -- Announce page --------------------------------------------------------------
+ 
+ local ANNOUNCE_ROWS = {
+-    {switch = "summonGroup", label = "Ritual of Summoning: tell the group"},
+-    {switch = "summonWhisper", label = "Ritual of Summoning: whisper the target"},
+-    {switch = "soulstoneGroup", label = "Soulstone: tell the group"},
+-    {switch = "soulstoneWhisper", label = "Soulstone: whisper the target"},
+-    {switch = "healthstoneWhisper", label = "Healthstone trade: whisper the player"},
+-    {switch = "healthstoneEmote", label = "Healthstone created: emote (starts with your name; once a minute)"},
+-    {switch = "soulstoneEmote", label = "Soulstone created: emote (starts with your name; once a minute)"},
++    {switch = "summonGroup", label = ANNOUNCE.rows.summonGroup},
++    {switch = "summonWhisper", label = ANNOUNCE.rows.summonWhisper},
++    {switch = "soulstoneGroup", label = ANNOUNCE.rows.soulstoneGroup},
++    {switch = "soulstoneWhisper", label = ANNOUNCE.rows.soulstoneWhisper},
++    {switch = "healthstoneWhisper", label = ANNOUNCE.rows.healthstoneWhisper},
++    {switch = "healthstoneEmote", label = ANNOUNCE.rows.healthstoneEmote},
++    {switch = "soulstoneEmote", label = ANNOUNCE.rows.soulstoneEmote},
+ }
+ local PAGE_LEFT = 16
+ local ROW_GAP = 10
+@@ -709,16 +709,15 @@ end
+ -- WTF's own page shows; without Dyre's Debuff Tracker there are no Fear and
+ -- Banish messages, so the help says what to install.
+ function WTF.AnnounceHelpText()
+-    local text = "%T is your target's full name, and %Z is your zone. "
+-        .. "Press Enter to keep an edit, or Escape to undo it. "
++    local text = WTF.T("%T is your target's full name, and %Z is your zone. Press Enter to keep an edit, or Escape to undo it. ")
+     if Loaded(DDT.addon) then
+         for _, moved in ipairs(DDT_PAGES) do
+             if moved.section == "control" then
+-                return text .. "The Fear and Banish messages are on the " .. PageTitle(moved) .. " page."
++                return text .. string.format(WTF.T("The Fear and Banish messages are on the %s page."), PageTitle(moved))
+             end
+         end
+     end
+-    return text .. "Install Dyre's Debuff Tracker to get Fear and Banish messages too."
++    return text .. WTF.T("Install Dyre's Debuff Tracker to get Fear and Banish messages too.")
+ end
+ 
+ local function CreateAnnouncePage()
+@@ -739,11 +738,11 @@ local function CreateAnnouncePage()
+     help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+     help:SetWidth(EDIT_WIDTH)
+ 
+-    local channelLabel = Text(content, "GameFontNormal", "Group messages go to")
++    local channelLabel = Text(content, "GameFontNormal", ANNOUNCE.channelLabel)
+     channelLabel:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -16)
+     local previous = channelLabel
+-    for _, choice in ipairs({{value = "group", label = "Raid or party (nothing when alone)"},
+-        {value = "say", label = "Say (outdoors, at your next key press or click)"}}) do
++    for _, choice in ipairs({{value = "group", label = ANNOUNCE.channelGroup},
++        {value = "say", label = ANNOUNCE.channelSay}}) do
+         local radio = CheckButton(content, "UIRadioButtonTemplate", choice.label)
+         radio:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -6)
+         radio.value = choice.value
+@@ -854,25 +853,25 @@ function WTF.InitializeOptions()
+         home, homeLayout = WTF.toolkit.RegisterSettingsCategory(TITLE)
+     end
+     category = home or Settings.RegisterVerticalLayoutCategory(TITLE)
+-    Flag(category, "WTF_SHARDS_ENABLED", "Soul Shard management", "shards", "enabled", true,
+-        "Delete Soul Shards that Drain Soul creates above your limit. Shards you move into your bags are never deleted.")
+-    Flag(category, "WTF_STONES_ENABLED", "Stones", "stones", "enabled", true,
+-        "A bar with Soulstone and Healthstone buttons: left-click uses one, right-click creates one.",
++    Flag(category, "WTF_SHARDS_ENABLED", WTF.T("Soul Shard management"), "shards", "enabled", true,
++        WTF.T("Delete Soul Shards that Drain Soul creates above your limit. Shards you move into your bags are "
++            .. "never deleted."))
++    Flag(category, "WTF_STONES_ENABLED", WTF.T("Stones"), "stones", "enabled", true,
++        WTF.T("A bar with Soulstone and Healthstone buttons: left-click uses one, right-click creates one."),
+         RefreshStones)
+-    Flag(category, "WTF_ANNOUNCE_ENABLED", "Announce", "announce", "enabled", true,
+-        "Tell your group and whisper the target when your Ritual of Summoning or a Soulstone use succeeds, "
+-            .. "and whisper the player when a Healthstone trade opens.")
++    Flag(category, "WTF_ANNOUNCE_ENABLED", MAIN_ANNOUNCE.name, "announce", "enabled", true,
++        MAIN_ANNOUNCE.tooltip)
+     if WTF.CanMuteWhip() then
+-        Flag(category, "WTF_MUTE_WHIP", "Mute the demon's whip", "demon", "muteWhip", false,
+-            "Silence the whip cracks of your Succubus or Incubus, and of any other whip that sounds the same.",
++        Flag(category, "WTF_MUTE_WHIP", WTF.T("Mute the demon's whip"), "demon", "muteWhip", false,
++            WTF.T("Silence the whip cracks of your Succubus or Incubus, and of any other whip that sounds the same."),
+             WTF.ApplyWhipMute)
+     end
+     -- With Dyre's Toolkit, its own page has the unlock switch and the grid, for
+     -- every Dyre's AddOn (author-approved: no second switch here); /wtf unlock
+     -- and /wtf lock still work.
+     if not WTF.toolkit then
+-        local unlocked = Proxy(category, "WTF_UNLOCKED", Settings.VarType.Boolean, "Unlock frames to move them",
+-            false,
++        local unlocked = Proxy(category, "WTF_UNLOCKED", Settings.VarType.Boolean,
++            WTF.T("Unlock frames to move them"), false,
+             function() return not WTF.db.locked end,
+             function(value)
+                 if value == true then
+@@ -882,15 +881,16 @@ function WTF.InitializeOptions()
+                 end
+             end)
+         Settings.CreateCheckbox(category, unlocked,
+-            "Outline the Stones bar and the shard counter, so you can drag them.")
+-        local grid = Proxy(category, "WTF_GRID", Settings.VarType.Boolean, "Show a grid while unlocked", true,
++            WTF.T("Outline the Stones bar and the shard counter, so you can drag them."))
++        local grid = Proxy(category, "WTF_GRID", Settings.VarType.Boolean, WTF.T("Show a grid while unlocked"), true,
+             function() return WTF.db.grid end,
+             function(value)
+                 WTF.db.grid = value == true
+                 WTF.RefreshGrid()
+             end)
+-        Settings.CreateCheckbox(category, grid, "While frames are unlocked, draw a faint grid over the screen "
+-            .. "with the center lines in red, so you can line frames up.")
++        Settings.CreateCheckbox(category, grid,
++            WTF.T("While frames are unlocked, draw a faint grid over the screen with the center lines in red, so you "
++                .. "can line frames up."))
+     end
+     -- After WTF's own switches, each moved section's top switch, in the
+     -- sub-pages' order.
+diff --git a/upstream/WarlockToolsForever/Shards.lua b/WarlockToolsForever/Shards.lua
+index d9054bc..dd28ae6 100644
+--- a/upstream/WarlockToolsForever/Shards.lua
++++ b/WarlockToolsForever/Shards.lua
+@@ -125,8 +125,8 @@ function WTF.CheckShardCapabilities()
+         missing[#missing + 1] = "NUM_BAG_SLOTS"
+     end
+     if #missing > 0 then
+-        return false, "This client lacks " .. table.concat(missing, ", ")
+-            .. ", so Warlock Tools Forever stays off."
++        return false, string.format(WTF.T("This client lacks %s, so Warlock Tools Forever stays off."),
++            table.concat(missing, ", "))
+     end
+     return true
+ end
+@@ -230,8 +230,8 @@ local function MapOnly()
+     return WTF.MapRestricted() and not WTF.HardRestricted()
+ end
+ 
+-local MAP_REFUSED_LINE = "The game does not let AddOns delete items in this dungeon. "
+-    .. "Shards above your limit go when you leave it."
++local MAP_REFUSED_LINE = WTF.T("The game does not let AddOns delete items in this dungeon. "
++    .. "Shards above your limit go when you leave it.")
+ 
+ local function InCreationWindow()
+     return state.channeling or GetTime() <= state.windowEnd
+@@ -250,8 +250,8 @@ local function StopDeleting(reason)
+     end
+     state.blocked = true
+     state.stopReason = reason
+-    WTF.Warn("Soul Shard deletion stopped: " .. reason
+-        .. ". It stays off until you /reload.")
++    WTF.Warn(string.format(WTF.T("Soul Shard deletion stopped: %s. It stays off until you /reload."),
++        WTF.T(reason)))
+ end
+ 
+ local function CursorEmpty()
+@@ -399,7 +399,8 @@ local function ProcessDeletions(beforeReport)
+     if result == "deleted" then
+         LogDeletion(target.bag, target.slot, count, keep)
+         if WTF.db.shards.report then
+-            WTF.Report(string.format("Deleted a Soul Shard above your limit of %d.", WTF.GetShardLimit()))
++            WTF.Report(string.format(WTF.T("Deleted a Soul Shard above your limit of %d."),
++                WTF.GetShardLimit()))
+         end
+     elseif result == "held" or (result == "blocked" and DeletionRestricted()) then
+         state.heldAt = GetTime()
+@@ -456,43 +457,47 @@ local function PlaceCounter()
+     end
+ end
+ 
++-- How the limit reads in the counter tooltip and /wtf shards.
++local LIMIT_SOURCES = {
++    ["soul bag"] = WTF.T("your soul bag size"),
++    default = WTF.T("the default without a soul bag"),
++    manual = WTF.T("set by you"),
++}
++
+ local function ShowCounterTooltip(frame)
+     local limit, source = WTF.GetShardLimit()
+     GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+-    GameTooltip:SetText("Soul Shards")
+-    GameTooltip:AddLine(string.format("%d of %d (%s limit)", WTF.CountShards(), limit, source), 1, 1, 1)
++    GameTooltip:SetText(WTF.T("Soul Shards"))
++    GameTooltip:AddLine(string.format(WTF.T("%d of %d (%s limit)"), WTF.CountShards(), limit,
++        LIMIT_SOURCES[source]), 1, 1, 1)
+     local above = math.max(0, WTF.CountShards() - limit)
+     local trimLine
+     if above == 0 then
+-        trimLine = "Right-click: delete shards above your limit (none now)"
++        trimLine = WTF.T("Right-click: delete shards above your limit (none now)")
+     elseif above == 1 then
+-        trimLine = "Right-click: delete 1 shard above your limit"
++        trimLine = WTF.T("Right-click: delete 1 shard above your limit")
+     else
+-        trimLine = string.format("Right-click: delete %d shards above your limit", above)
++        trimLine = string.format(WTF.T("Right-click: delete %d shards above your limit"), above)
+     end
+     GameTooltip:AddLine(trimLine, 0.7, 0.7, 0.7, true)
+     if not WTF.db.shards.counterLocked then
+-        GameTooltip:AddLine("Drag to move. /wtf reset moves it back.", 0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(WTF.T("Drag to move. /wtf reset moves it back."), 0.7, 0.7, 0.7, true)
+     end
+     GameTooltip:Show()
+ end
+ 
+-local function Plural(count, word)
+-    return count .. " " .. word .. (count == 1 and "" or "s")
+-end
+-
+ -- The right-click (1.12.0): every shard above the limit goes, the first now.
+ -- No popup and no question: the click is the request.
+ function WTF.TrimShards()
+     if state.blocked then
+-        WTF.Report("Soul Shard deletion stopped: " .. tostring(state.stopReason)
+-            .. ". It stays off until you /reload.")
++        WTF.Report(string.format(WTF.T("Soul Shard deletion stopped: %s. It stays off until you /reload."),
++            WTF.T(tostring(state.stopReason))))
+         return
+     end
+     local limit = WTF.GetShardLimit()
+     local above = WTF.CountShards() - limit
+     if above <= 0 then
+-        WTF.Report(string.format("No Soul Shards above your limit of %d.", limit))
++        WTF.Report(string.format(WTF.T("No Soul Shards above your limit of %d."), limit))
+         return
+     end
+     state.keep = limit
+@@ -503,7 +508,7 @@ function WTF.TrimShards()
+     end
+     if WTF.HardRestricted() then
+         state.heldAt = GetTime()
+-        WTF.Report("Soul Shards above your limit go after combat.")
++        WTF.Report(WTF.T("Soul Shards above your limit go after combat."))
+         return
+     end
+     if WTF.MapRestricted() and state.mapResult == "refused" then
+@@ -514,8 +519,8 @@ function WTF.TrimShards()
+     local said = false
+     local function Say()
+         said = true
+-        WTF.Report(string.format("Deleting %s above your limit of %d, one per key press or click.",
+-            Plural(above, "Soul Shard"), limit))
++        WTF.Report(string.format(WTF.T("Deleting %d Soul Shards above your limit of %d, one per key press or click."),
++            above, limit))
+     end
+     ProcessDeletions(Say)
+     if not said and state.mapResult ~= "refused" then
+@@ -565,8 +570,8 @@ local function CreateCounter()
+     end)
+     counter:SetScript("OnEnter", ShowCounterTooltip)
+     counter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+-    counter.mover = WTF.CreateMover(counter, "Soul Shards",
+-        {"Right-click deletes the Soul Shards above your limit."})
++    counter.mover = WTF.CreateMover(counter, WTF.T("Soul Shards"),
++        {WTF.T("Right-click deletes the Soul Shards above your limit.")})
+     -- The saved place is in the counter's own scale, so the scale comes first.
+     counter:SetScale(WTF.db.shards.counterScale / 100)
+     PlaceCounter()
+@@ -699,7 +704,8 @@ function WTF.InitializeShards()
+         end
+     end
+     if next(state.sourceWindows) == nil then
+-        WTF.Report("Drain Soul was not found, so Soul Shard deletion stays off. Run /wtf debug_shards.")
++        WTF.Report(WTF.T("Drain Soul was not found, so Soul Shard deletion stays off. "
++            .. "Run /wtf debug_shards."))
+     end
+     state.count = WTF.CountShards()
+     state.keep = state.count
+@@ -754,19 +760,13 @@ function WTF.DebugDeleteShard()
+     end
+ end
+ 
+-local LIMIT_SOURCES = {
+-    ["soul bag"] = "your soul bag size",
+-    default = "the default without a soul bag",
+-    manual = "set by you",
+-}
+-
+ function WTF.ReportShardStatus()
+     local limit, source = WTF.GetShardLimit()
+-    local deletion = WTF.db.shards.enabled and "on" or "off"
++    local deletion = WTF.db.shards.enabled and WTF.T("on") or WTF.T("off")
+     if state.blocked then
+-        deletion = "stopped until /reload (" .. tostring(state.stopReason) .. ")"
++        deletion = string.format(WTF.T("stopped until /reload (%s)"), WTF.T(tostring(state.stopReason)))
+     end
+-    WTF.Report(string.format("Soul Shards: %d carried, limit %d (%s). Deletion is %s.",
++    WTF.Report(string.format(WTF.T("Soul Shards: %d carried, limit %d (%s). Deletion is %s."),
+         WTF.CountShards(), limit, LIMIT_SOURCES[source], deletion))
+ end
+ 
+diff --git a/upstream/WarlockToolsForever/Stones.lua b/WarlockToolsForever/Stones.lua
+index aaa29e6..524afaf 100644
+--- a/upstream/WarlockToolsForever/Stones.lua
++++ b/WarlockToolsForever/Stones.lua
+@@ -134,6 +134,38 @@ local function CountCarried(ranks)
+     return total
+ end
+ 
++-- The shared cooldown of a stone type, from the item cooldown of every rank:
++-- a used Healthstone puts the others on the same cooldown, so show it even
++-- when the rank you still carry is a different one.
++local function StoneCooldown(ranks)
++    local getCooldown
++    if type(C_Container) == "table" and type(C_Container.GetItemCooldown) == "function" then
++        getCooldown = C_Container.GetItemCooldown
++    elseif type(C_Item) == "table" and type(C_Item.GetItemCooldown) == "function" then
++        getCooldown = C_Item.GetItemCooldown
++    elseif type(GetItemCooldown) == "function" then
++        getCooldown = GetItemCooldown
++    end
++    if not getCooldown then
++        return 0, 0
++    end
++    local now = GetTime()
++    local bestStart, bestDuration, bestRemaining = 0, 0, 0
++    for _, rank in ipairs(ranks) do
++        for _, itemID in ipairs(rank.items) do
++            local start, duration = getCooldown(itemID)
++            if not WTF.IsSecret(start) and not WTF.IsSecret(duration) then
++                start, duration = tonumber(start) or 0, tonumber(duration) or 0
++                local remaining = duration > 0 and start + duration - now or 0
++                if remaining > bestRemaining then
++                    bestStart, bestDuration, bestRemaining = start, duration, remaining
++                end
++            end
++        end
++    end
++    return bestStart, bestDuration
++end
++
+ local function MinLevel(itemID)
+     local _, _, _, _, minLevel = C_Item.GetItemInfo(itemID)
+     return minLevel
+@@ -347,7 +379,8 @@ local function WriteMacro(name, body, oldNames)
+         if CharacterMacroLimit() - numCharacter <= MACRO_SLOT_CUSHION then
+             if not macros.warned then
+                 macros.warned = true
+-                WTF.Warn("No free character macro slot for \"" .. name .. "\"; free one and WTF adds it.")
++                WTF.Warn(string.format(WTF.T("No free character macro slot for \"%s\"; free one and WTF adds it."),
++                    name))
+             end
+             return
+         end
+@@ -465,6 +498,70 @@ local function WatchWeapon()
+     end
+ end
+ 
++
++-- What the buttons look like follows your bags, in combat or out; only the
++-- secure actions wait for combat. A stone you carry shows its own icon and a
++-- gold count; none carried shows the game's red pass mark, a dim icon, a red
++-- count and a red border, with one flash when the count changes.
++local function UpdateVisuals()
++    local soul, health = buttons.soulstone, buttons.healthstone
++    if not soul or not health then
++        return
++    end
++    local function Apply(button, item, rank, count, fallback, ranks, weapon)
++        local icon = item and C_Item.GetItemIconByID(item)
++        button.icon:SetTexture(icon or fallback)
++        button.icon:SetDesaturated(count == 0)
++        button.empty:SetShown(count == 0)
++        button.count:SetText(count)
++        if count == 0 then
++            button.count:SetTextColor(1, 0.25, 0.25)
++            button.border:SetBackdropBorderColor(0.8, 0.15, 0.15)
++            button.cooldown:SetCooldown(0, 0)
++        else
++            button.count:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
++            button.border:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3])
++            button.cooldown:SetCooldown(StoneCooldown(ranks))
++        end
++        button.itemID = item
++        -- The right-click spell is frozen in combat; keep the tooltip and the
++        -- click check on what the secure action will really cast. A weapon
++        -- stone has no usable rank: leave its frozen rank alone.
++        if not weapon then
++            if InCombatLockdown() then
++                button.rank = button.usableRank
++                if item ~= button.usableItem then
++                    stones.pending = true
++                end
++            else
++                button.rank = rank
++            end
++        end
++        button.pendingUse = button.kind == "healthstone" and InCombatLockdown() and item ~= nil
++            and item ~= button.usableItem
++        local changed = button.shownCount ~= nil and (button.shownCount ~= count or button.shownItem ~= item)
++        button.shownCount, button.shownItem = count, item
++        if changed then
++            button.flashGroup:Stop()
++            button.flash:Hide()
++            button.flashGroup:Play()
++        end
++    end
++    Apply(soul, BestCarriedItem(SOULSTONES), BestKnownRank(SOULSTONES), CountCarried(SOULSTONES),
++        SOULSTONE_ICON, SOULSTONES)
++    Apply(health, BestCarriedItem(HEALTHSTONES), WTF.HealthstoneRankForTarget(), CountCarried(HEALTHSTONES),
++        HEALTHSTONE_ICON, HEALTHSTONES)
++    for _, kind in ipairs(WEAPON_KINDS) do
++        local line, button = WEAPON_STONES[kind], buttons[kind]
++        if button then
++            local rank = BestKnownRank(line.ranks)
++            local rankIcon = rank and C_Item.GetItemIconByID(rank.items[1]) or line.icon
++            Apply(button, BestCarriedItem(line.ranks), rank, CountCarried(line.ranks),
++                rankIcon or line.icon, line.ranks, true)
++        end
++    end
++end
++
+ local function ApplyActions()
+     -- Bags change in combat too; the glow can follow, the actions cannot.
+     UpdateGlows()
+@@ -524,12 +621,16 @@ local function ApplyActions()
+         button:SetAttribute("type2", rank and "spell" or nil)
+         button:SetAttribute("spell2", rank and rank.spell or nil)
+         button.itemID, button.rank = item, rank
+-        local icon = item or (rank and rank.items[1])
+-        button.icon:SetTexture(icon and C_Item.GetItemIconByID(icon) or line.icon)
++        local icon = item and C_Item.GetItemIconByID(item)
++        local rankIcon = rank and C_Item.GetItemIconByID(rank.items[1])
++        button.icon:SetTexture(icon or rankIcon or line.icon)
+         -- Listed and greyed, never hidden: a stone you have not learned yet.
+         button.icon:SetDesaturated(not item and not rank)
+         button.count:SetText(CountCarried(line.ranks))
+     end
++    soul.usableItem, health.usableItem = soulItem, healthItem
++    soul.usableRank, health.usableRank = soulRank, healthRank
++    UpdateVisuals()
+     UpdateMacros(soulRank, healthRank)
+ end
+ 
+@@ -551,6 +652,7 @@ end
+ 
+ local function Refresh()
+     ApplyActions()
++    UpdateVisuals()
+     UpdateVisibility()
+ end
+ WTF.RefreshStones = Refresh
+@@ -609,7 +711,8 @@ end
+ -- silent (1.7.1, Dyre: the trade opened with nothing in it): each tries
+ -- again or warns, and the trade log of /wtf debug_stones names the reason
+ -- ("place <reason> <detail>").
+-local DRAG_YOURSELF = "The game did not let WTF put the Healthstone into the trade window; drag it in yourself."
++local DRAG_YOURSELF = WTF.T("The game did not let WTF put the Healthstone into the trade window; "
++    .. "drag it in yourself.")
+ local PlaceTradeStone
+ 
+ local function LogPlace(reason, detail)
+@@ -690,7 +793,7 @@ function PlaceTradeStone(retry)
+     end
+     LogPlace("placed", tradeSlot)
+     stones.pendingTrade = nil
+-    WTF.Report("Healthstone in the trade window. Press Trade to give it.")
++    WTF.Report(WTF.T("Healthstone in the trade window. Press Trade to give it."))
+ end
+ 
+ -- Explains a click that did nothing, and starts a Healthstone trade; the
+@@ -710,54 +813,55 @@ local function PostClick(button, mouseButton, down)
+     local line = WEAPON_STONES[kind]
+     if line then
+         if mouseButton == "RightButton" and not button.rank then
+-            Say("You do not know " .. line.create .. " yet.")
++            Say(string.format(WTF.T("You do not know %s yet."), WTF.T(line.create)))
+         elseif mouseButton == "LeftButton" and not button.itemID then
+-            Say("No " .. line.title .. " in your bags. Right-click to create one.")
++            Say(string.format(WTF.T("No %s in your bags. Right-click to create one."), WTF.T(line.title)))
+         end
+         return
+     end
+     if mouseButton == "MiddleButton" then
+         if kind == "healthstone" and not button.itemID then
+-            Say("No Healthstone in your bags. Right-click to create one.")
++            Say(WTF.T("No Healthstone in your bags. Right-click to create one."))
+         end
+         return
+     end
+     if mouseButton == "RightButton" then
+         if not button.rank then
+             if kind == "soulstone" then
+-                Say("You do not know Create Soulstone yet.")
++                Say(WTF.T("You do not know Create Soulstone yet."))
+             elseif BestKnownRank(HEALTHSTONES) then
+-                Say("You already carry every Healthstone rank you can make here.")
++                Say(WTF.T("You already carry every Healthstone rank you can make here."))
+             else
+-                Say("You do not know Create Healthstone yet.")
++                Say(WTF.T("You do not know Create Healthstone yet."))
+             end
+         end
+     elseif kind == "soulstone" and InCombatLockdown() then
+-        Say("Soulstones cannot be applied in combat.")
++        Say(WTF.T("Soulstones cannot be applied in combat."))
+     elseif not button.itemID then
+-        Say(kind == "soulstone" and "No Soulstone in your bags. Right-click to create one."
+-            or "No Healthstone in your bags. Right-click to create one.")
++        Say(kind == "soulstone" and WTF.T("No Soulstone in your bags. Right-click to create one.")
++            or WTF.T("No Healthstone in your bags. Right-click to create one."))
+     end
+ end
+ 
+ local function ItemName(itemID)
+     local name = itemID and C_Item.GetItemInfo(itemID)
+-    return name or "a stone"
++    return name or WTF.T("a stone")
+ end
+ 
+ local function ShowWeaponStoneTooltip(button, line)
+-    GameTooltip:SetText(line.title, GOLD[1], GOLD[2], GOLD[3])
++    GameTooltip:SetText(WTF.T(line.title), GOLD[1], GOLD[2], GOLD[3])
+     if button.itemID then
+-        GameTooltip:AddLine("Left-click: put " .. ItemName(button.itemID) .. " on your main-hand weapon.",
+-            1, 1, 1, true)
++        GameTooltip:AddLine(string.format(WTF.T("Left-click: put %s on your main-hand weapon."),
++            ItemName(button.itemID)), 1, 1, 1, true)
+     else
+-        GameTooltip:AddLine("Left-click: you carry none.", 0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(WTF.T("Left-click: you carry none."), 0.7, 0.7, 0.7, true)
+     end
+     if button.rank then
+-        GameTooltip:AddLine("Right-click: create " .. ItemName(button.rank.items[1]) .. ".", 1, 1, 1, true)
++        GameTooltip:AddLine(string.format(WTF.T("Right-click: create %s."), ItemName(button.rank.items[1])),
++            1, 1, 1, true)
+     else
+-        GameTooltip:AddLine("Right-click: you learn " .. line.create .. " at level " .. line.level .. ".",
+-            0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(string.format(WTF.T("Right-click: you learn %s at level %d."),
++            WTF.T(line.create), line.level), 0.7, 0.7, 0.7, true)
+     end
+     GameTooltip:Show()
+ end
+@@ -770,31 +874,39 @@ local function ShowTooltip(button)
+         return
+     end
+     local soulstone = button.kind == "soulstone"
+-    GameTooltip:SetText(soulstone and "Soulstone" or "Healthstone", GOLD[1], GOLD[2], GOLD[3])
++    GameTooltip:SetText(soulstone and WTF.T("Soulstone") or WTF.T("Healthstone"), GOLD[1], GOLD[2], GOLD[3])
+     if not soulstone and button.mode == "trade" then
+-        GameTooltip:AddLine("Left-click: trade " .. ItemName(button.tradeItem) .. " to your target.", 1, 1, 1, true)
++        GameTooltip:AddLine(string.format(WTF.T("Left-click: trade %s to your target."),
++            ItemName(button.tradeItem)), 1, 1, 1, true)
+     elseif not soulstone and button.mode == "create" then
+-        GameTooltip:AddLine("Left-click: create a Healthstone your target can use, then left-click again to "
+-            .. "trade it.", 1, 1, 1, true)
++        GameTooltip:AddLine(WTF.T("Left-click: create a Healthstone your target can use, then left-click again to "
++            .. "trade it."), 1, 1, 1, true)
+     elseif button.itemID then
+-        GameTooltip:AddLine(soulstone and ("Left-click: use " .. ItemName(button.itemID)
+-            .. " on your friendly target, or on yourself.")
+-            or ("Left-click: use " .. ItemName(button.itemID) .. "."), 1, 1, 1, true)
++        GameTooltip:AddLine(soulstone and string.format(WTF.T("Left-click: use %s on your friendly target, or on "
++            .. "yourself."), ItemName(button.itemID))
++            or string.format(WTF.T("Left-click: use %s."), ItemName(button.itemID)), 1, 1, 1, true)
+     else
+-        GameTooltip:AddLine("Left-click: you carry none.", 0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(WTF.T("Left-click: you carry none."), 0.7, 0.7, 0.7, true)
++    end
++    if button.pendingUse then
++        GameTooltip:AddLine(WTF.T("In combat: the button uses this Healthstone when the fight ends."),
++            GOLD[1], GOLD[2], GOLD[3], true)
+     end
+     if button.rank then
+-        GameTooltip:AddLine("Right-click: create " .. ItemName(button.rank.items[1])
+-            .. (soulstone and "." or ", the best your friendly player target can use."), 1, 1, 1, true)
++        GameTooltip:AddLine(soulstone and string.format(WTF.T("Right-click: create %s."),
++            ItemName(button.rank.items[1]))
++            or string.format(WTF.T("Right-click: create %s, the best your friendly player target can use."),
++                ItemName(button.rank.items[1])), 1, 1, 1, true)
+     elseif not soulstone and BestKnownRank(HEALTHSTONES) then
+-        GameTooltip:AddLine("Right-click: you already carry every rank you can make here.", 0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(WTF.T("Right-click: you already carry every rank you can make here."),
++            0.7, 0.7, 0.7, true)
+     else
+-        GameTooltip:AddLine("Right-click: you know no rank yet.", 0.7, 0.7, 0.7, true)
++        GameTooltip:AddLine(WTF.T("Right-click: you know no rank yet."), 0.7, 0.7, 0.7, true)
+     end
+     -- Click hints only (Dyre, 2026-11-27: no follow-on text). A Soulstone
+     -- click in combat says in chat that it cannot be applied.
+     if not soulstone then
+-        GameTooltip:AddLine("Middle-click: use your best Healthstone on yourself.", 1, 1, 1, true)
++        GameTooltip:AddLine(WTF.T("Middle-click: use your best Healthstone on yourself."), 1, 1, 1, true)
+     end
+     GameTooltip:Show()
+ end
+@@ -832,12 +944,43 @@ local function CreateStoneButton(bar, name, kind, index)
+     button.icon:SetAllPoints()
+     button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
++    -- The game's red pass mark, so a stone you do not carry cannot look
++    -- usable: dim icon, red X, red count, red border.
++    button.empty = button:CreateTexture(nil, "OVERLAY")
++    button.empty:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
++    button.empty:SetSize(24, 24)
++    button.empty:SetPoint("CENTER")
++    button.empty:Hide()
++    button.flash = button:CreateTexture(nil, "OVERLAY")
++    button.flash:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
++    button.flash:SetBlendMode("ADD")
++    button.flash:SetAllPoints()
++    button.flash:SetAlpha(0)
++    button.flash:Hide()
++    local flashGroup = button.flash:CreateAnimationGroup()
++    local fade = flashGroup:CreateAnimation("Alpha")
++    fade:SetFromAlpha(0.9)
++    fade:SetToAlpha(0)
++    fade:SetDuration(0.6)
++    flashGroup:SetScript("OnPlay", function() button.flash:Show() end)
++    flashGroup:SetScript("OnFinished", function() button.flash:Hide() end)
++    button.flashGroup = flashGroup
++    -- The shared stone cooldown sweeps over the icon; the count stays above it.
++    button.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
++    button.cooldown:SetAllPoints(button.icon)
++    button.cooldown:SetFrameLevel(button:GetFrameLevel() + 1)
++    button.cooldown:SetHideCountdownNumbers(false)
++    button.cooldown:EnableMouse(false)
++    local countFrame = CreateFrame("Frame", nil, button)
++    countFrame:SetAllPoints()
++    countFrame:SetFrameLevel(button:GetFrameLevel() + 2)
+     local border = CreateFrame("Frame", nil, button, "BackdropTemplate")
+     border:SetPoint("TOPLEFT", -3, 3)
+     border:SetPoint("BOTTOMRIGHT", 3, -3)
+     border:SetBackdrop({edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10})
+     border:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3])
+-    button.count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
++    button.border = border
++    button.count = countFrame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+     button.count:SetPoint("BOTTOMRIGHT", -2, 2)
+     if WEAPON_STONES[kind] then
+         local glow = button:CreateTexture(nil, "OVERLAY")
+@@ -945,9 +1088,9 @@ end
+ -- at most once per REMIND_INTERVAL for each.
+ 
+ -- Soulstone Resurrection, the Soulstone item's spell, by name; and how long it
+--- lasts in Classic.
++-- lasts on Forever (two hours, longer than Classic's 30 minutes).
+ local SOULSTONE_SPELL_ID = 20707
+-local SOULSTONE_SECONDS = 30 * 60
++local SOULSTONE_SECONDS = 2 * 60 * 60
+ local REMIND_INTERVAL = 10 * 60
+ 
+ local status = {casts = {}, reminded = {}}
+@@ -959,7 +1102,7 @@ end
+ 
+ -- Your whole name, never the first name alone (Announce.lua's check).
+ local function IsYou(castName)
+-    return type(WTF.IsSelfName) == "function" and WTF.IsSelfName(castName) == true
++    return WTF.IsPlayerName(castName)
+ end
+ 
+ function WTF.OnStoneCast(event, ...)
+@@ -982,8 +1125,16 @@ function WTF.OnStoneCast(event, ...)
+     if not target then
+         return
+     end
+-    local name = (target == "" or IsYou(target)) and "you" or DisplayName(target)
+-    WTF.db.stones.soulstone = {name = name, ends = time() + SOULSTONE_SECONDS}
++    -- A Soulstone on yourself is kept quietly, so the "no Soulstone" reminder
++    -- stays truthful and /wtf stones can show it; it never overwrites a
++    -- Soulstone you placed on someone else, and its end sends nothing.
++    local selfCast = target == "" or IsYou(target)
++    local current = WTF.db.stones.soulstone
++    if selfCast and current and current.name ~= "you" and current.ends > time() then
++        return
++    end
++    WTF.db.stones.soulstone = {name = selfCast and "you" or DisplayName(target),
++        ends = time() + SOULSTONE_SECONDS}
+     WTF.ScheduleSoulstoneEnd()
+ end
+ 
+@@ -1009,11 +1160,11 @@ function WTF.RemindStones()
+     end
+     if settings.remindSoulstone and BestKnownRank(SOULSTONES) and not SoulstoneUp() then
+         Remind("soulstone", CountCarried(SOULSTONES) > 0
+-            and "No Soulstone is up. Left-click the Soulstone button to apply one."
+-            or "No Soulstone is up. Right-click the Soulstone button to create one.")
++            and WTF.T("No Soulstone is up. Left-click the Soulstone button to apply one.")
++            or WTF.T("No Soulstone is up. Right-click the Soulstone button to create one."))
+     end
+     if settings.remindHealthstone and BestKnownRank(HEALTHSTONES) and CountCarried(HEALTHSTONES) == 0 then
+-        Remind("healthstone", "You carry no Healthstone. Right-click the Healthstone button to create one.")
++        Remind("healthstone", WTF.T("You carry no Healthstone. Right-click the Healthstone button to create one."))
+     end
+ end
+ 
+@@ -1023,8 +1174,13 @@ local function OnSoulstoneEnd()
+         return
+     end
+     WTF.db.stones.soulstone = nil
++    -- Older saves may still hold a Soulstone on you; drop it silently.
++    if soulstone.name == "you" then
++        status.reminded.soulstone = nil
++        return
++    end
+     if WTF.db.stones.enabled and WTF.db.stones.remindSoulstone then
+-        WTF.Report("Your Soulstone on " .. soulstone.name .. " has ended.")
++        WTF.Report(string.format(WTF.T("Your Soulstone on %s has ended."), soulstone.name))
+         status.reminded.soulstone = nil
+         WTF.RemindStones()
+     end
+@@ -1043,16 +1199,46 @@ function WTF.StartStoneStatus()
+     WTF.ScheduleSoulstoneEnd()
+ end
+ 
++-- A created stone reaches the bags a moment after the cast event, and on this
++-- client the item count settles about a second after the bags change, so one
++-- look right after the event can still see 0. Look again a few times, without
++-- stacking timers; a newer event restarts the checks with a fresh token.
++local VISUAL_CHECKS = 3
++local function ScheduleVisualRefresh(checks)
++    local after = type(C_Timer) == "table" and C_Timer.After
++    if type(after) ~= "function" then
++        return
++    end
++    stones.visualToken = (stones.visualToken or 0) + 1
++    local token = stones.visualToken
++    checks = checks or VISUAL_CHECKS
++    local function Check(step)
++        if stones.visualToken ~= token then
++            return
++        end
++        UpdateVisuals()
++        if step < checks then
++            after(1, function()
++                Check(step + 1)
++            end)
++        end
++    end
++    after(1, function()
++        Check(1)
++    end)
++end
++
+ -- /wtf stones: who has your Soulstone, and the stones you carry.
+ function WTF.ReportStoneStatus()
+     local soulstone = SoulstoneUp()
+     if soulstone then
+-        WTF.Report(string.format("Soulstone on %s, %d min left.", soulstone.name,
++        local name = soulstone.name == "you" and WTF.T("you") or soulstone.name
++        WTF.Report(string.format(WTF.T("Soulstone on %s, %d min left."), name,
+             math.ceil((soulstone.ends - time()) / 60)))
+     else
+-        WTF.Report("No Soulstone is up.")
++        WTF.Report(WTF.T("No Soulstone is up."))
+     end
+-    WTF.Report(string.format("You carry %d Soulstone(s) and %d Healthstone(s).",
++    WTF.Report(string.format(WTF.T("You carry %d Soulstone(s) and %d Healthstone(s)."),
+         CountCarried(SOULSTONES), CountCarried(HEALTHSTONES)))
+ end
+ 
+@@ -1085,6 +1271,12 @@ events:SetScript("OnEvent", function(_, event, ...)
+         return
+     elseif event == "UNIT_SPELLCAST_SENT" or event == "UNIT_SPELLCAST_SUCCEEDED" then
+         WTF.OnStoneCast(event, ...)
++        -- The count can move at once when the cast uses a stone; a created one
++        -- lands in the bags a moment later, so look again then too.
++        UpdateVisuals()
++        if event == "UNIT_SPELLCAST_SUCCEEDED" then
++            ScheduleVisualRefresh()
++        end
+         return
+     elseif event == "PLAYER_REGEN_ENABLED" then
+         if stones.profilePending then
+@@ -1100,6 +1292,7 @@ events:SetScript("OnEvent", function(_, event, ...)
+         if stones.pending then
+             Refresh()
+         end
++        UpdateVisuals()
+         WTF.RemindStones()
+     elseif event == "GROUP_JOINED" then
+         WTF.RemindStones()
+@@ -1110,6 +1303,13 @@ events:SetScript("OnEvent", function(_, event, ...)
+         end
+     elseif event == "GET_ITEM_INFO_RECEIVED" or event == "PLAYER_TARGET_CHANGED" then
+         ApplyActions()
++        UpdateVisuals()
++    elseif event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
++        UpdateVisuals()
++    elseif event == "BAG_UPDATE_DELAYED" then
++        Refresh()
++        -- The bags report before the item count catches up; look again.
++        ScheduleVisualRefresh()
+     else
+         Refresh()
+     end
+@@ -1118,7 +1318,7 @@ end)
+ function WTF.InitializeStones()
+     local available, missing = WTF.CheckStoneCapabilities()
+     if not available then
+-        WTF.Report("Stones stay off: this client lacks " .. missing .. ".")
++        WTF.Report(string.format(WTF.T("Stones stay off: this client lacks %s."), missing))
+         return
+     end
+     macros.missing = nil
+@@ -1133,7 +1333,7 @@ function WTF.InitializeStones()
+     end
+     macros.available = macros.missing == nil
+     if not macros.available and WTF.db.stones.macros then
+-        WTF.Report("Stone macros stay off: this client lacks " .. macros.missing .. ".")
++        WTF.Report(string.format(WTF.T("Stone macros stay off: this client lacks %s."), macros.missing))
+     end
+     local height = PADDING * 2 + BUTTON_SIZE
+     local bar = CreateFrame("Frame", "WarlockToolsForeverStones", UIParent, "BackdropTemplate")
+@@ -1168,7 +1368,7 @@ function WTF.InitializeStones()
+         bar:RegisterForDrag("LeftButton")
+         bar:SetScript("OnDragStart", StartDrag)
+         bar:SetScript("OnDragStop", StopDrag)
+-        bar.mover = WTF.CreateMover(bar, "Stones")
++        bar.mover = WTF.CreateMover(bar, WTF.T("Stones"))
+         WTF.RegisterMovable(bar, function(position) WTF.db.stones.position = position end)
+         -- The saved place is in the bar's own scale, so the scale comes first.
+         bar:SetScale(WTF.db.stones.scale / 100)
+@@ -1181,9 +1381,10 @@ function WTF.InitializeStones()
+             C_Item.RequestLoadItemDataByID(rank.items[1])
+         end
+     end
+-    for _, event in ipairs({"BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "PLAYER_TARGET_CHANGED",
+-        "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED", "PLAYER_LEVEL_UP", "TRADE_SHOW", "TRADE_CLOSED",
+-        "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "PLAYER_ENTERING_WORLD", "GROUP_JOINED"}) do
++    for _, event in ipairs({"BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN",
++        "SPELLS_CHANGED", "PLAYER_TARGET_CHANGED", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED",
++        "PLAYER_LEVEL_UP", "TRADE_SHOW", "TRADE_CLOSED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
++        "PLAYER_ENTERING_WORLD", "GROUP_JOINED"}) do
+         events:RegisterEvent(event)
+     end
+     for _, event in ipairs({"UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED"}) do
+diff --git a/upstream/WarlockToolsForever/WarlockToolsForever.toc b/WarlockToolsForever/WarlockToolsForever.toc
+index d4d9f3a..2115569 100644
+--- a/upstream/WarlockToolsForever/WarlockToolsForever.toc
++++ b/WarlockToolsForever/WarlockToolsForever.toc
+@@ -1,8 +1,11 @@
+ ## Interface: 16001, 11509
+ ## Title: Warlock Tools Forever
++## Title-zhCN: Warlock Tools Forever
+ ## Notes: Quality-of-life tools for Warlocks in WoW Forever
++## Notes-zhCN: 魔兽世界：无限 术士助手：灵魂碎片管理、石头按钮与团队通报（汉化增强版）
+ ## Author: Dyre
+ ## Version: 1.21.1
++## X-WTF-Fork: 1.21.1-fork.1
+ ## IconTexture: Interface\Icons\INV_Misc_Gem_Amethyst_02
+ ## Category: Warlock
+ ## Group: DyresToolkit
+@@ -10,6 +13,7 @@
+ ## SavedVariablesPerCharacter: WarlockToolsForeverDB
+ ## OptionalDeps: DyresToolkit, DyresShieldsUp, DyresBuffReminders, DyresDebuffTracker, DyresCombatTools
+ 
++Locales.lua
+ Commands.lua
+ Core.lua
+ Layout.lua
